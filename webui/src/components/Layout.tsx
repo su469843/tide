@@ -304,6 +304,16 @@ function MobileNav({ onSearch }: { onSearch: () => void }) {
     return () => window.removeEventListener("keydown", onKey)
   }, [open])
 
+  function bangTheme() {
+    const ripple = document.createElement("span")
+    ripple.className = "theme-bang"
+    ripple.style.left = `${window.innerWidth - 46}px`
+    ripple.style.top = `${window.innerHeight - 46}px`
+    document.body.appendChild(ripple)
+    window.setTimeout(() => ripple.remove(), 620)
+    toggleDark()
+  }
+
   const items: { label: string; icon: typeof Home; to?: string; onClick?: () => void; badge?: boolean }[] = [
     { label: "首页", icon: Home, to: "/" },
     { label: "标签", icon: Hash, to: "/tags" },
@@ -312,7 +322,7 @@ function MobileNav({ onSearch }: { onSearch: () => void }) {
     { label: "通知", icon: Bell, to: "/notifications", badge: unread > 0 },
     { label: "收藏", icon: Bookmark, to: "/bookmarks" },
     { label: "我的", icon: UserIcon, to: user ? `/u/${user.id}` : "/login" },
-    { label: dark ? "浅色" : "深色", icon: dark ? Sun : Moon, onClick: toggleDark },
+    { label: dark ? "浅色" : "深色", icon: dark ? Sun : Moon, onClick: bangTheme },
   ]
 
   const glass =
