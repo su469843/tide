@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom"
-import { GitBranch, Server, Palette } from "lucide-react"
+import { ArrowUpRight, GitBranch, Server, Palette } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { TideMark } from "@/components/TideMark"
+import { SYSTEM_OFFICIAL_LABEL, SYSTEM_OFFICIAL_URL, SYSTEM_REPO_LABEL, SYSTEM_REPO_URL } from "@/lib/site-meta"
 
 export function AboutPage() {
   const { site } = useApp()
@@ -51,9 +52,29 @@ export function AboutPage() {
         ))}
       </div>
 
-      <Card className="flex flex-row items-center gap-3 rounded-xl border-dashed p-4 text-sm text-muted-foreground shadow-none">
-        <GitBranch className="size-4 shrink-0" />
-        <p>Tide 是一个开源社区项目，欢迎参与共建。</p>
+      <Card className="rounded-xl border-dashed p-4 text-sm text-muted-foreground shadow-none">
+        <div className="flex items-center gap-2">
+          <GitBranch className="size-4 shrink-0" />
+          <p>Tide 是一个开源社区项目，欢迎参与共建。</p>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 pl-6 text-[13px]">
+          <a
+            href={SYSTEM_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-foreground transition-colors hover:underline"
+          >
+            开源地址 <span className="font-mono">{SYSTEM_REPO_LABEL}</span> <ArrowUpRight className="size-3.5" />
+          </a>
+          <a
+            href={SYSTEM_OFFICIAL_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-foreground transition-colors hover:underline"
+          >
+            官方地址 <span className="font-mono">{SYSTEM_OFFICIAL_LABEL}</span> <ArrowUpRight className="size-3.5" />
+          </a>
+        </div>
       </Card>
     </div>
   )

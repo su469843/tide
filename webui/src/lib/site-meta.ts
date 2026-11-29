@@ -1,0 +1,5 @@
+export const SYSTEM_NAME = "Tide"
+export const SYSTEM_REPO_URL = "https://gitea.com/xkd/bbs"
+export const SYSTEM_REPO_LABEL = "gitea.com/xkd/bbs"
+export const SYSTEM_OFFICIAL_URL = "https://bbs.lc"
+export const SYSTEM_OFFICIAL_LABEL = "bbs.lc"

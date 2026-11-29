@@ -11,6 +11,8 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
+const appVersion = "0.3.0"
+
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
 	if db == nil {
@@ -21,6 +23,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 			"registrationOpen": true,
 			"stats":            map[string]any{"users": 0, "topics": 0, "posts": 0, "categories": 0},
 			"theme":            defaultTheme(),
+			"version":          appVersion,
 		})
 		return
 	}
@@ -38,7 +41,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
 		"theme":            readTheme(db),
-		"version":          "0.2.0",
+		"version":          appVersion,
 	})
 }
 

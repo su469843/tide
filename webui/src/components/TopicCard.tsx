@@ -9,13 +9,19 @@ import { cn } from "@/lib/utils"
 
 export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
   const { site } = useApp()
-  const excerpt = (topic.rawBody || "").replace(/[#>*`_\-\[\]\(\)]/g, " ").replace(/\s+/g, " ").trim()
+  const excerpt = (topic.rawBody || "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[#>*`_\-\[\]\(\)]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
   const cover = site?.theme?.feedImages === "none" ? "" : topic.cover
   return (
     <Link
       to={`/t/${topic.id}`}
       className={cn(
-        "feed-item relative block overflow-hidden px-1 py-5 sm:px-2",
+        "feed-item group relative block overflow-hidden px-1 py-5 sm:px-2",
         typeof index === "number" && "sm:grid sm:grid-cols-[30px_minmax(0,1fr)] sm:gap-4",
       )}
     >
@@ -27,7 +33,7 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
           {String(index).padStart(2, "0")}
         </span>
       )}
-      <div className={cn("min-w-0", cover && "pr-[86px] sm:pr-[126px]")}>
+      <div className={cn("min-w-0", cover && "pr-[104px] sm:pr-[132px]")}>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <CategoryBadge category={topic.category} linked={false} />
           <span className="inline-flex items-center gap-1.5">
@@ -63,13 +69,15 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
         </div>
       </div>
       {cover && (
-        <img
-          src={cover}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="pointer-events-none absolute inset-y-0 right-0 h-full w-[78px] object-cover sm:w-[116px]"
-        />
+        <span className="pointer-events-none absolute inset-y-3 right-1 w-[84px] overflow-hidden rounded-lg border border-border/80 bg-secondary shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:inset-y-4 sm:right-2 sm:w-[112px]">
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          />
+        </span>
       )}
     </Link>
   )

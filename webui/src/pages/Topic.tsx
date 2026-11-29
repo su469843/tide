@@ -326,6 +326,8 @@ export function TopicPage() {
           <Markdown html={topic.bodyHtml} />
         </div>
 
+        <Signature bio={topic.user?.bio} className="mt-6" />
+
         <div className="mt-8 flex items-center gap-5 border-y border-border py-3 text-[13px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <MessageSquare className="size-4" /> {topic.replyCount} 回复
@@ -609,6 +611,22 @@ export function TopicPage() {
   )
 }
 
+
+function Signature({ bio, className }: { bio?: string; className?: string }) {
+  const text = bio?.trim()
+  if (!text) return null
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2.5 border-l-2 border-border pl-3 text-[12.5px] leading-relaxed text-muted-foreground",
+        className,
+      )}
+    >
+      <span className="mt-[2px] shrink-0 font-mono text-[10px] tracking-[0.14em] text-muted-foreground/55">签名</span>
+      <span className="min-w-0">{text}</span>
+    </div>
+  )
+}
 
 function ReadingProgress() {
   const [progress, setProgress] = useState(0)

@@ -23,6 +23,7 @@ import {
   Tags,
   KeyRound,
   Palette,
+  ExternalLink,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, User } from "@/lib/types"
@@ -47,6 +48,7 @@ import { displayName, numberShort, timeAgo } from "@/lib/format"
 import { useToast } from "@/components/Toast"
 import { clearEmojiCache } from "@/lib/emoji"
 import { ThemeSection } from "@/pages/admin/ThemeSection"
+import { SYSTEM_NAME, SYSTEM_OFFICIAL_LABEL, SYSTEM_OFFICIAL_URL, SYSTEM_REPO_LABEL, SYSTEM_REPO_URL } from "@/lib/site-meta"
 import { cn } from "@/lib/utils"
 
 const COLORS = ["sky", "violet", "emerald", "amber", "rose", "cyan"]
@@ -1461,6 +1463,7 @@ function SettingsSection({
   }) => void
   onSave: (e: React.FormEvent) => void
 }) {
+  const { site } = useApp()
   const [tab, setTab] = useState<"basic" | "account" | "system">("basic")
   const tabs = [
     { key: "basic" as const, label: "站点信息" },
@@ -1489,8 +1492,34 @@ function SettingsSection({
       {tab === "system" ? (
         <div className="divide-y divide-border rounded-xl border border-border text-[13px]">
           <div className="flex items-center justify-between gap-4 px-4 py-3">
-            <span className="text-muted-foreground">站点版本</span>
-            <span className="font-mono">0.2.0</span>
+            <span className="text-muted-foreground">系统名称</span>
+            <span className="font-medium">{SYSTEM_NAME}</span>
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-muted-foreground">系统版本</span>
+            <span className="font-mono">{site?.version || "—"}</span>
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-muted-foreground">官方地址</span>
+            <a
+              href={SYSTEM_OFFICIAL_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-foreground transition-colors hover:underline"
+            >
+              {SYSTEM_OFFICIAL_LABEL} <ExternalLink className="size-3" />
+            </a>
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-muted-foreground">开源地址</span>
+            <a
+              href={SYSTEM_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-foreground transition-colors hover:underline"
+            >
+              {SYSTEM_REPO_LABEL} <ExternalLink className="size-3" />
+            </a>
           </div>
           <div className="flex items-center justify-between gap-4 px-4 py-3">
             <span className="text-muted-foreground">部署方式</span>

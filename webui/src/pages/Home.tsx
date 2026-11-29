@@ -10,7 +10,6 @@ import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
 import { Pagination } from "@/components/Pagination"
 import { cn } from "@/lib/utils"
-import { numberShort } from "@/lib/format"
 
 const SIZE = 15
 
@@ -70,7 +69,6 @@ export function HomePage() {
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  const totalTopics = categories.reduce((n, c) => n + (c.topicCount || 0), 0)
   const activeCat = categories.find((c) => c.slug === category)
 
   const tabClass = (on: boolean) =>
@@ -135,12 +133,10 @@ export function HomePage() {
         <div className="-mx-4 mt-2.5 flex snap-x snap-mandatory items-center gap-5 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
           <button onClick={() => setCategory("")} className={tabClass(!category)}>
             全部
-            <span className="ml-1.5 font-mono text-[10px] text-muted-foreground/60">{numberShort(totalTopics)}</span>
           </button>
           {categories.map((c) => (
             <button key={c.id} onClick={() => setCategory(c.slug)} className={tabClass(category === c.slug)}>
               {c.name}
-              <span className="ml-1.5 font-mono text-[10px] text-muted-foreground/60">{numberShort(c.topicCount || 0)}</span>
             </button>
           ))}
           <Link
