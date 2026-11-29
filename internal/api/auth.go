@@ -25,6 +25,7 @@ const (
 var (
 	usernameRe = regexp.MustCompile(`^[\p{Han}A-Za-z0-9_-]{2,24}$`)
 	emailRe    = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+	qqRe       = regexp.MustCompile(`^[1-9][0-9]{4,11}$`)
 )
 
 func currentUser(r *http.Request) *store.User {
@@ -116,6 +117,7 @@ type registerReq struct {
 	Nickname string `json:"nickname"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	QQ       string `json:"qq"`
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
@@ -152,6 +154,11 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "密码至少 8 位")
 		return
 	}
+	req.QQ = strings.TrimSpace(req.QQ)
+	if req.QQ != "" && !qqRe.MatchString(req.QQ) {
+		fail(w, http.StatusBadRequest, "QQ 号格式不正确")
+		return
+	}
 	var exists int64
 	db.Model(&store.User{}).Where("username = ?", req.Username).Count(&exists)
 	if exists > 0 {
@@ -175,12 +182,17 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		role = "admin"
 	}
 	now := time.Now()
+	mode := store.GetSetting(db, "site.avatar_mode", "cartoon")
+	custom := store.GetSetting(db, "site.avatar_custom", "")
+	avatar := resolveAvatar(mode, req.Email, req.QQ, custom, req.Email+req.Username)
 	user := store.User{
 		Username:     req.Username,
 		Nickname:     req.Nickname,
 		Email:        req.Email,
+		QQ:           req.QQ,
 		PasswordHash: string(hash),
 		Role:         role,
+		Avatar:       avatar,
 		Bio:          "",
 		Status:       "active",
 		CreatedAt:    now,

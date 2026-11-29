@@ -173,6 +173,7 @@ func (s *Server) performInstall(req *installReq) error {
 			Username:     req.Admin.Username,
 			Email:        req.Admin.Email,
 			PasswordHash: string(hash),
+			Avatar:       cartoonAvatar(req.Admin.Username + req.Admin.Email),
 			Role:         "admin",
 			Status:       "active",
 			CreatedAt:    now,

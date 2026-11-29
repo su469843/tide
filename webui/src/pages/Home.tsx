@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { PenLine } from "lucide-react"
+import { Hash } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { api } from "@/lib/api"
 import type { Category, Paged, Topic } from "@/lib/types"
 import { Button } from "@/components/ui/button"
-import { UserAvatar } from "@/components/UserAvatar"
 import { TopicCard } from "@/components/TopicCard"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
@@ -20,6 +19,7 @@ export function HomePage() {
   const [params, setParams] = useSearchParams()
   const q = params.get("q") || ""
   const tag = params.get("tag") || ""
+  const category = params.get("category") || ""
   const sort = params.get("sort") || "latest"
   const page = Math.max(1, Number(params.get("page") || 1))
   const [data, setData] = useState<Paged<Topic>>({ items: [], total: 0 })
@@ -32,6 +32,7 @@ export function HomePage() {
     const qs = new URLSearchParams({ sort, page: String(page), size: String(SIZE) })
     if (q) qs.set("q", q)
     if (tag) qs.set("tag", tag)
+    if (category) qs.set("category", category)
     api<Paged<Topic>>(`/topics?${qs.toString()}`)
       .then((d) => alive && setData(d))
       .catch(() => alive && setData({ items: [], total: 0 }))
@@ -39,7 +40,7 @@ export function HomePage() {
     return () => {
       alive = false
     }
-  }, [q, tag, sort, page])
+  }, [q, tag, category, sort, page])
 
   useEffect(() => {
     api<{ items: Category[] }>("/categories")
@@ -53,6 +54,15 @@ export function HomePage() {
     p.delete("page")
     setParams(p)
   }
+
+  function setCategory(next: string) {
+    const p = new URLSearchParams(params)
+    if (next) p.set("category", next)
+    else p.delete("category")
+    p.delete("page")
+    setParams(p)
+  }
+
   function setPage(next: number) {
     const p = new URLSearchParams(params)
     p.set("page", String(next))
@@ -61,17 +71,32 @@ export function HomePage() {
   }
 
   const totalTopics = categories.reduce((n, c) => n + (c.topicCount || 0), 0)
+  const activeCat = categories.find((c) => c.slug === category)
+
+  const tabClass = (on: boolean) =>
+    cn(
+      "relative shrink-0 snap-start pb-2 pt-0.5 text-[13px] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px",
+      on
+        ? "font-medium text-foreground after:bg-foreground"
+        : "text-muted-foreground after:bg-transparent hover:text-foreground",
+    )
 
   return (
     <div className="mx-auto w-full max-w-[720px]">
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Tide · Discussion</p>
-          <h1 className="mt-2 text-[30px] font-semibold leading-[1.05] tracking-[-0.02em]">
+          <h1 className="text-[21px] font-semibold leading-tight tracking-[-0.02em] sm:text-[25px]">
             {q ? `搜索 “${q}”` : tag ? `#${tag}` : "最新讨论"}
           </h1>
-          <p className="mt-2 truncate text-[13px] leading-[1.4] text-muted-foreground">
-            {q || tag ? `找到 ${data.total} 个相关主题` : site?.tagline || "分享想法，参与讨论"}
+          <p
+            className={cn(
+              "mt-1 truncate text-[12.5px] leading-[1.4] text-muted-foreground",
+              !q && !tag && !category && "hidden sm:block",
+            )}
+          >
+            {q || tag || category
+              ? `找到 ${data.total} 个相关主题`
+              : activeCat?.description || site?.tagline || "分享想法，参与讨论"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 pb-0.5 font-mono text-[11px] uppercase tracking-[0.12em]">
@@ -96,7 +121,7 @@ export function HomePage() {
       </div>
 
       {tag && (
-        <div className="mt-4 flex items-center justify-between rounded-lg border border-border px-3 py-2 text-[13px]">
+        <div className="mt-3 flex items-center justify-between rounded-lg border border-border px-3 py-2 text-[13px]">
           <span className="text-muted-foreground">
             正在查看标签 <span className="font-mono text-foreground">#{tag}</span>
           </span>
@@ -107,55 +132,32 @@ export function HomePage() {
       )}
 
       {!q && !tag && categories.length > 0 && (
-        <div className="-mx-4 mt-5 flex snap-x snap-mandatory items-center gap-5 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <Link
-            to="/"
-            className="relative shrink-0 snap-start pb-2.5 pt-1 text-[13px] font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-foreground"
-          >
+        <div className="-mx-4 mt-2.5 flex snap-x snap-mandatory items-center gap-5 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <button onClick={() => setCategory("")} className={tabClass(!category)}>
             全部
             <span className="ml-1.5 font-mono text-[10px] text-muted-foreground/60">{numberShort(totalTopics)}</span>
-          </Link>
+          </button>
           {categories.map((c) => (
-            <Link
-              key={c.id}
-              to={`/c/${c.slug}`}
-              className="group relative shrink-0 snap-start pb-2.5 pt-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-            >
+            <button key={c.id} onClick={() => setCategory(c.slug)} className={tabClass(category === c.slug)}>
               {c.name}
-              <span className="ml-1.5 font-mono text-[10px] text-muted-foreground/60 group-hover:text-muted-foreground">{numberShort(c.topicCount || 0)}</span>
-            </Link>
+              <span className="ml-1.5 font-mono text-[10px] text-muted-foreground/60">{numberShort(c.topicCount || 0)}</span>
+            </button>
           ))}
-        </div>
-      )}
-
-      {!q && !tag && (
-        <div className="mt-5 flex items-center gap-3 border-b border-border pb-4">
-          {user ? (
-            <UserAvatar user={user} className="size-8" />
-          ) : (
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-muted-foreground">
-              <PenLine className="size-3.5" />
-            </span>
-          )}
-          <Link to={user ? "/new" : "/login"} className="flex-1 truncate text-[15px] text-muted-foreground transition-colors hover:text-foreground">
-            {user ? "写下你的想法…" : "登录后即可发起讨论"}
-          </Link>
           <Link
-            to={user ? "/new" : "/login"}
-            aria-label="发帖"
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform hover:scale-105 active:scale-95"
+            to="/tags"
+            className="ml-auto hidden shrink-0 snap-start items-center gap-1 pb-2 pt-0.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
           >
-            <PenLine className="size-4" />
+            <Hash className="size-3.5" /> 标签
           </Link>
         </div>
       )}
 
-      <div className={cn(q || tag ? "mt-6 border-t border-border" : "mt-2")}>
+      <div className={cn("border-t border-border", q || tag ? "mt-4" : "mt-0")}>
         {loading ? (
           <Spinner />
         ) : data.items.length === 0 ? (
           <Empty
-            title={q || tag ? "没有找到相关主题" : "这里还很安静"}
+            title={q || tag || category ? "没有找到相关主题" : "这里还很安静"}
             description={q || tag ? "换个关键词或标签试试，或者发布一个新的主题。" : "成为第一个在这里发声的人。"}
             action={
               <Button asChild size="sm" variant={user ? "default" : "outline"}>

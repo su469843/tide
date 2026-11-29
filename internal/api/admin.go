@@ -27,6 +27,8 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
 		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
 		"domain":           store.GetSetting(db, "site.domain", ""),
+		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
+		"avatarCustom":     store.GetSetting(db, "site.avatar_custom", ""),
 		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
 	})
 }
@@ -35,6 +37,8 @@ type settingsReq struct {
 	Name             string `json:"name"`
 	Tagline          string `json:"tagline"`
 	Domain           string `json:"domain"`
+	AvatarMode       string `json:"avatarMode"`
+	AvatarCustom     string `json:"avatarCustom"`
 	RegistrationOpen bool   `json:"registrationOpen"`
 }
 
@@ -53,6 +57,25 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "站点标语不能超过 80 字")
 		return
 	}
+	avatarMode := strings.TrimSpace(req.AvatarMode)
+	if avatarMode == "" {
+		avatarMode = "cartoon"
+	}
+	switch avatarMode {
+	case "cartoon", "custom", "gravatar", "qq":
+	default:
+		fail(w, http.StatusBadRequest, "无效的头像来源")
+		return
+	}
+	avatarCustom := strings.TrimSpace(req.AvatarCustom)
+	if avatarCustom != "" && !validAvatarURL(avatarCustom) {
+		fail(w, http.StatusBadRequest, "自定义头像地址需为 http(s) 链接")
+		return
+	}
+	if avatarMode == "custom" && avatarCustom == "" {
+		fail(w, http.StatusBadRequest, "请填写自定义头像地址")
+		return
+	}
 	domain := normalizeDomain(req.Domain)
 	if strings.TrimSpace(req.Domain) != "" && domain == "" {
 		fail(w, http.StatusBadRequest, "站点域名格式不正确")
@@ -62,6 +85,8 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "site.name", req.Name)
 	store.SetSetting(db, "site.tagline", req.Tagline)
 	store.SetSetting(db, "site.domain", domain)
+	store.SetSetting(db, "site.avatar_mode", avatarMode)
+	store.SetSetting(db, "site.avatar_custom", avatarCustom)
 	store.SetSetting(db, "site.registration_open", boolStr(req.RegistrationOpen))
 	s.cfg.SiteName = req.Name
 	s.cfg.Tagline = req.Tagline

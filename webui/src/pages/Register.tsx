@@ -17,6 +17,7 @@ export function RegisterPage() {
   const [nickname, setNickname] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [qq, setQq] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
@@ -39,7 +40,7 @@ export function RegisterPage() {
     setError("")
     setLoading(true)
     try {
-      const user = await api<User>("/auth/register", { json: { username, nickname, email, password } })
+      const user = await api<User>("/auth/register", { json: { username, nickname, email, password, qq } })
       setUser(user)
       await refreshSite()
       navigate("/", { replace: true })
@@ -83,6 +84,20 @@ export function RegisterPage() {
             <Label htmlFor="email">邮箱</Label>
             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
           </div>
+          {site?.avatarMode === "qq" && (
+            <div className="space-y-2">
+              <Label htmlFor="qq">
+                QQ 号 <span className="font-normal text-muted-foreground">（选填，用于生成头像）</span>
+              </Label>
+              <Input
+                id="qq"
+                value={qq}
+                onChange={(e) => setQq(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                placeholder="留空则使用随机卡通头像"
+                inputMode="numeric"
+              />
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="password">密码</Label>
             <Input

@@ -34,6 +34,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
 		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
 		"domain":           store.GetSetting(db, "site.domain", ""),
+		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
 		"version":          "0.2.0",
 	})

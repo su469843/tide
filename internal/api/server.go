@@ -146,7 +146,7 @@ func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
 	}
 	if data, err := fs.ReadFile(dist, name); err == nil {
 		w.Header().Set("Content-Type", contentType(name))
-		if strings.HasPrefix(name, "assets/") {
+		if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "avatars/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
 		_, _ = w.Write(data)

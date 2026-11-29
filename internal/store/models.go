@@ -7,6 +7,7 @@ type User struct {
 	Username     string    `gorm:"uniqueIndex;size:32;not null" json:"-"`
 	Nickname     string    `gorm:"size:32" json:"nickname"`
 	Email        string    `gorm:"uniqueIndex;size:160;not null" json:"-"`
+	QQ           string    `gorm:"size:20" json:"-"`
 	PasswordHash string    `gorm:"size:255;not null" json:"-"`
 	Role         string    `gorm:"size:16;default:member;index" json:"role"`
 	Avatar       string    `gorm:"size:255" json:"avatar"`

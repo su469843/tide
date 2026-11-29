@@ -63,7 +63,7 @@ const sections: { key: Section; label: string; desc: string; icon: typeof Users 
   { key: "members", label: "成员", desc: "角色与账号状态", icon: Users },
   { key: "reports", label: "举报", desc: "处理用户举报", icon: Flag },
   { key: "audit", label: "审计", desc: "管理员操作日志", icon: ScrollText },
-  { key: "settings", label: "设置", desc: "站点名称、域名与注册策略", icon: SettingsIcon },
+  { key: "settings", label: "设置", desc: "站点名称、头像、域名与注册策略", icon: SettingsIcon },
 ]
 
 export function AdminPage() {
@@ -76,7 +76,14 @@ export function AdminPage() {
   const [cats, setCats] = useState<Category[]>([])
   const [users, setUsers] = useState<User[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
-  const [settings, setSettings] = useState({ name: "", tagline: "", domain: "", registrationOpen: true })
+  const [settings, setSettings] = useState({
+    name: "",
+    tagline: "",
+    domain: "",
+    avatarMode: "cartoon",
+    avatarCustom: "",
+    registrationOpen: true,
+  })
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
@@ -94,7 +101,14 @@ export function AdminPage() {
         api<Stats>("/admin/stats"),
         api<{ items: Category[] }>("/categories"),
         api<{ items: User[] }>("/admin/users"),
-        api<{ name: string; tagline: string; domain: string; registrationOpen: boolean }>("/admin/settings"),
+        api<{
+          name: string
+          tagline: string
+          domain: string
+          avatarMode: string
+          avatarCustom: string
+          registrationOpen: boolean
+        }>("/admin/settings"),
       ])
       setStats(s)
       setCats(c.items || [])
@@ -807,8 +821,22 @@ function SettingsSection({
   setSettings,
   onSave,
 }: {
-  settings: { name: string; tagline: string; domain: string; registrationOpen: boolean }
-  setSettings: (s: { name: string; tagline: string; domain: string; registrationOpen: boolean }) => void
+  settings: {
+    name: string
+    tagline: string
+    domain: string
+    avatarMode: string
+    avatarCustom: string
+    registrationOpen: boolean
+  }
+  setSettings: (s: {
+    name: string
+    tagline: string
+    domain: string
+    avatarMode: string
+    avatarCustom: string
+    registrationOpen: boolean
+  }) => void
   onSave: (e: React.FormEvent) => void
 }) {
   return (
@@ -821,6 +849,50 @@ function SettingsSection({
         <Label htmlFor="tagline">站点标语</Label>
         <Input id="tagline" value={settings.tagline} onChange={(e) => setSettings({ ...settings, tagline: e.target.value })} />
       </div>
+      <div className="space-y-2">
+        <Label htmlFor="avatarMode">新用户默认头像</Label>
+        <select
+          id="avatarMode"
+          value={settings.avatarMode}
+          onChange={(e) => setSettings({ ...settings, avatarMode: e.target.value })}
+          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <option value="cartoon">随机卡通头像</option>
+          <option value="custom">指定头像地址</option>
+          <option value="gravatar">Gravatar 邮箱头像</option>
+          <option value="qq">QQ 头像（注册时填写 QQ 号）</option>
+        </select>
+        <p className="text-xs text-muted-foreground">仅影响新注册用户；用户可在账号设置中随时更换头像。</p>
+        {settings.avatarMode === "cartoon" && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {Array.from({ length: 12 }, (_, i) => (
+              <img
+                key={i}
+                src={`/avatars/${String(i + 1).padStart(2, "0")}.svg`}
+                alt=""
+                className="size-8 rounded-full border border-border"
+                loading="lazy"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      {settings.avatarMode === "custom" && (
+        <div className="space-y-2">
+          <Label htmlFor="avatarCustom">自定义头像地址</Label>
+          <Input
+            id="avatarCustom"
+            value={settings.avatarCustom}
+            onChange={(e) => setSettings({ ...settings, avatarCustom: e.target.value })}
+            placeholder="https://example.com/avatar.png"
+          />
+        </div>
+      )}
+      {settings.avatarMode === "qq" && (
+        <p className="rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
+          注册页会显示 QQ 号选填项；未填写 QQ 号的新用户将获得随机卡通头像。
+        </p>
+      )}
       <div className="space-y-2">
         <Label htmlFor="domain">站点域名</Label>
         <Input

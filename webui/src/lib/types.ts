@@ -65,6 +65,7 @@ export interface SiteInfo {
   name: string
   tagline: string
   domain?: string
+  avatarMode?: "cartoon" | "custom" | "gravatar" | "qq"
   registrationOpen: boolean
   version: string
   stats: { users: number; topics: number; posts: number; categories: number }

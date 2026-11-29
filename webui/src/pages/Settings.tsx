@@ -103,7 +103,7 @@ export function SettingsPage() {
         <Separator className="my-4" />
 
         <div className="mb-5 flex items-center gap-4">
-          <UserAvatar user={{ nickname, avatar }} className="size-14 text-lg" />
+          <UserAvatar user={{ id: user?.id, nickname, avatar }} className="size-14 text-lg" />
           <div className="min-w-0">
             <p className="truncate text-lg font-semibold">{displayName({ nickname })}</p>
             <p className="truncate text-sm text-muted-foreground">UID {user.id}</p>
