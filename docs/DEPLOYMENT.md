@@ -1,0 +1,195 @@
+# 部署与运维
+
+## 环境要求
+
+- 构建机：Go 1.23+、Node.js 20+、npm
+- 运行机：Linux（x86_64/arm64），仅需二进制与可写目录
+- 反向代理：nginx 或 Caddy
+
+## 构建
+
+```bash
+cd webui
+npm install
+npm run build
+
+cd ..
+go build -o tide .
+```
+
+`webui/embed.go` 使用 `//go:embed all:dist`，因此必须先生成 `webui/dist` 再编译 Go。
+
+交叉编译示例：
+
+```bash
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o tide-linux-amd64 .
+```
+
+## 目录布局
+
+```
+/opt/tide/
+├── tide               # 可执行文件
+├── data/
+│   ├── config.json    # 安装后生成，含会话密钥，权限 600
+│   ├── tide.db        # SQLite 数据库
+│   └── uploads/       # 上传文件
+└── .admin-initial     # 可选：首装管理员信息（自行妥善保管）
+```
+
+进程工作目录必须是 `/opt/tide`，`data/` 是相对路径。
+
+## 首次安装
+
+1. 启动服务（见下节）。
+2. 浏览器访问站点，自动跳转 `/install`。
+3. 选择数据库、填写站点信息与管理员账号。
+4. 完成后自动写入 `data/config.json` 并热切换数据库连接。
+
+如需无人值守安装：
+
+```bash
+export TIDE_AUTO_INSTALL=1
+export TIDE_SITE_NAME="潮汐 Tide"
+export TIDE_TAGLINE="让每一次讨论都泛起涟漪"
+export TIDE_ADMIN_USER=admin
+export TIDE_ADMIN_EMAIL=admin@example.com
+export TIDE_ADMIN_PASSWORD='强密码'
+```
+
+`TIDE_ADMIN_PASSWORD` 缺省时生成随机密码并输出到日志。
+
+## systemd
+
+`/etc/systemd/system/tide.service`：
+
+```ini
+[Unit]
+Description=Tide forum
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/tide
+ExecStart=/opt/tide/tide
+Environment=PORT=3910
+Restart=on-failure
+RestartSec=3
+User=www-data
+Group=www-data
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+systemctl daemon-reload
+systemctl enable --now tide
+systemctl status tide
+```
+
+使用 PM2 时：
+
+```bash
+cd /opt/tide
+pm2 start ./tide --name tide
+pm2 save
+```
+
+## nginx 反向代理
+
+```nginx
+server {
+    listen 80;
+    server_name bbs.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name bbs.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/bbs.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/bbs.example.com/privkey.pem;
+
+    client_max_body_size 20m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3910;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+```
+
+旧版 nginx 需要在 `listen` 行直接写 `http2`；较新版本可用独立的 `http2 on;`。若出现 `unknown directive "http2"`，改回 `listen 443 ssl http2;`。
+
+## TLS
+
+```bash
+certbot certonly --webroot -w /var/www/html -d bbs.example.com
+```
+
+确认续期钩子存在（`certbot renew --dry-run`），并在续期后重载 nginx。
+
+## 升级
+
+替换二进制时直接覆盖可能报 `Text file busy`，先写临时文件再原子替换：
+
+```bash
+cp tide /opt/tide/tide.new
+mv -f /opt/tide/tide.new /opt/tide/tide
+pm2 restart tide
+```
+
+systemd：
+
+```bash
+cp tide /opt/tide/tide.new
+mv -f /opt/tide/tide.new /opt/tide/tide
+systemctl restart tide
+```
+
+升级前备份数据目录。数据库结构由 `AutoMigrate` 自动补齐，回滚只需换回旧二进制与旧数据库。
+
+## SQLite 备份
+
+```bash
+sqlite3 /opt/tide/data/tide.db ".backup '/opt/backup/tide-$(date +%F).db'"
+```
+
+在线备份请使用 `.backup`，不要直接复制正在写入的数据库文件。
+
+迁移到 MySQL/PostgreSQL 时，修改 `data/config.json` 的 `db.driver` 与 `db.dsn` 后重启，首次启动会建表，但历史数据需自行迁移。
+
+## 日志与排查
+
+```bash
+pm2 logs tide --lines 100
+# 或
+journalctl -u tide -n 100 --no-pager
+```
+
+常见问题：
+
+| 现象 | 原因与处理 |
+| --- | --- |
+| 首页 500 `frontend unavailable` | 编译时缺少 `webui/dist`，重新构建前端后再 `go build` |
+| 一直跳 `/install` | `data/config.json` 不存在或 `installed` 为 false |
+| 登录后立即失效 | 反向代理未透传 Cookie，检查 `Host` 与协议头；确认未跨域 |
+| `Text file busy` | 用临时文件 + `mv` 替换二进制 |
+| 上传 404 | 确认工作目录下存在 `data/uploads`，进程有写权限 |
+| 502 | 进程未启动或端口不一致，检查 `config.json` 的 `port` 与 `-port` 参数 |
+
+## 健康检查
+
+```bash
+curl -fsS http://127.0.0.1:3910/api/health
+```
+
+返回 `{"ok":true,"data":{"status":"up"}}` 即正常。

@@ -1,0 +1,89 @@
+import { lazy, Suspense, useEffect } from "react"
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
+import { Waves } from "lucide-react"
+import { AppProvider, useApp } from "@/context/AppContext"
+import { Layout } from "@/components/Layout"
+import { HomePage } from "@/pages/Home"
+import { CategoryPage } from "@/pages/Category"
+import { TopicPage } from "@/pages/Topic"
+import { LoginPage } from "@/pages/Login"
+
+const ComposePage = lazy(() => import("@/pages/Compose").then((m) => ({ default: m.ComposePage })))
+const RegisterPage = lazy(() => import("@/pages/Register").then((m) => ({ default: m.RegisterPage })))
+const ProfilePage = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.ProfilePage })))
+const SettingsPage = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.SettingsPage })))
+const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })))
+const AboutPage = lazy(() => import("@/pages/About").then((m) => ({ default: m.AboutPage })))
+const InstallPage = lazy(() => import("@/pages/Install").then((m) => ({ default: m.InstallPage })))
+const NotFoundPage = lazy(() => import("@/pages/NotFound").then((m) => ({ default: m.NotFoundPage })))
+
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+  return null
+}
+
+function Splash() {
+  return (
+    <div className="grid min-h-dvh place-items-center">
+      <div className="flex flex-col items-center gap-5 text-muted-foreground">
+        <span className="grid size-12 place-items-center rounded-xl bg-primary text-primary-foreground">
+          <Waves className="size-6" />
+        </span>
+        <span className="size-5 animate-spin rounded-full border-2 border-border border-t-primary" />
+      </div>
+    </div>
+  )
+}
+
+function RouteFallback() {
+  return (
+    <div className="grid min-h-[40vh] place-items-center">
+      <span className="size-5 animate-spin rounded-full border-2 border-border border-t-primary" />
+    </div>
+  )
+}
+
+function Shell() {
+  const { site, loading } = useApp()
+  const location = useLocation()
+
+  if (loading) return <Splash />
+  if (site && !site.installed && location.pathname !== "/install") {
+    return <Navigate to="/install" replace />
+  }
+
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/install" element={<InstallPage />} />
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+          <Route path="c/:slug" element={<CategoryPage />} />
+          <Route path="t/:id" element={<TopicPage />} />
+          <Route path="new" element={<ComposePage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
+          <Route path="u/:id" element={<ProfilePage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="admin" element={<AdminPage />} />
+          <Route path="about" element={<AboutPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppProvider>
+        <ScrollToTop />
+        <Shell />
+      </AppProvider>
+    </BrowserRouter>
+  )
+}

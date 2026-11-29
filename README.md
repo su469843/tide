@@ -1,0 +1,95 @@
+# 潮汐 Tide
+
+一个用 Go 编写的轻量开源社区论坛。单二进制部署，前端资源内嵌其中。界面采用极简的黑白阅读流：单列 720px 版心、发丝线分隔、顶部固定导航与移动端底部 dock，完整适配手机与桌面。
+
+- 演示站：https://bbs.hk0.cc
+- 仓库：https://gitea.com/xkd/bbs
+
+## 特性
+
+- 版块、主题、回复、点赞，支持 Markdown（goldmark 渲染 + bluemonday 过滤）
+- 会话登录（bcrypt 密码哈希、HttpOnly Cookie）
+- 管理后台：站点设置、版块管理、用户管理、内容删除
+- 首装向导 `/install`，支持 SQLite / MySQL / PostgreSQL
+- 单文件部署：前端构建产物通过 `//go:embed` 打进二进制
+- 明暗双主题，极简黑白排版与响应式布局
+- 无外部服务依赖，SQLite 开箱即用
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 后端 | Go 1.24、chi、GORM |
+| 数据库 | SQLite（默认）/ MySQL / PostgreSQL |
+| 渲染 | goldmark + bluemonday |
+| 前端 | React 19、Vite 6、Tailwind CSS v4、shadcn/ui |
+| 部署 | 单个静态二进制 + 反向代理 |
+
+## 快速开始
+
+```bash
+# 1. 构建前端
+cd webui
+npm install
+npm run build
+
+# 2. 构建二进制（会把 webui/dist 一起打包）
+cd ..
+go build -o tide .
+
+# 3. 运行
+./tide
+```
+
+首次启动后访问 `http://localhost:3910`，会自动跳转到 `/install` 完成初始化。
+
+可用参数：
+
+```bash
+./tide -port 8080
+```
+
+## 无人值守安装
+
+适合容器或自动化部署，设置环境变量后启动即可：
+
+```bash
+export TIDE_AUTO_INSTALL=1
+export TIDE_SITE_NAME="潮汐 Tide"
+export TIDE_TAGLINE="让每一次讨论都泛起涟漪"
+export TIDE_ADMIN_USER=admin
+export TIDE_ADMIN_EMAIL=admin@example.com
+export TIDE_ADMIN_PASSWORD='请替换为强密码'
+./tide
+```
+
+未提供 `TIDE_ADMIN_PASSWORD` 时会生成临时密码并写入日志。
+
+## 目录结构
+
+```
+.
+├── main.go                     # 入口：加载配置、连接数据库、启动 HTTP
+├── internal/
+│   ├── config/                 # data/config.json 的读写与默认值
+│   ├── store/                  # GORM 模型、连接、迁移、种子数据
+│   ├── render/                 # Markdown 渲染与 XSS 过滤
+│   └── api/                    # 路由、中间件、JSON 接口
+├── webui/
+│   ├── embed.go                # //go:embed all:dist
+│   └── src/                    # React 前端源码
+└── data/                       # 运行时生成：config.json、数据库、上传文件
+```
+
+## 文档
+
+- `docs/ARCHITECTURE.md` 架构与数据模型
+- `docs/API.md` HTTP 接口说明
+- `docs/DEPLOYMENT.md` 部署、反向代理与升级
+- `docs/THEMES.md` 主题与设计令牌
+- `docs/PLUGINS.md` 扩展与插件设计
+- `docs/ROADMAP.md` 路线图
+
+## 许可证
+
+MIT

@@ -1,0 +1,331 @@
+package api
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/hk0/tide/internal/store"
+)
+
+const (
+	sessionCookie = "tide_sess"
+	sessionTTL    = 30 * 24 * time.Hour
+	ctxUserKey    = "tide.user"
+)
+
+var (
+	usernameRe = regexp.MustCompile(`^[\p{Han}A-Za-z0-9_-]{2,24}$`)
+	emailRe    = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+)
+
+func currentUser(r *http.Request) *store.User {
+	u, _ := r.Context().Value(ctxUserKey).(*store.User)
+	return u
+}
+
+func randomToken() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func (s *Server) loadUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		db := s.DB()
+		if db == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
+			var sess store.Session
+			if db.First(&sess, "token = ?", c.Value).Error == nil && sess.ExpiresAt.After(time.Now()) {
+				var u store.User
+				if db.First(&u, sess.UserID).Error == nil && u.Status == "active" {
+					r = r.WithContext(context.WithValue(r.Context(), ctxUserKey, &u))
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if currentUser(r) == nil {
+			fail(w, http.StatusUnauthorized, "请先登录")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u := currentUser(r)
+		if u == nil {
+			fail(w, http.StatusUnauthorized, "请先登录")
+			return
+		}
+		if u.Role != "admin" {
+			fail(w, http.StatusForbidden, "需要管理员权限")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID uint) error {
+	ua := r.UserAgent()
+	if len(ua) > 255 {
+		ua = ua[:255]
+	}
+	sess := store.Session{
+		Token:     randomToken(),
+		UserID:    userID,
+		ExpiresAt: time.Now().Add(sessionTTL),
+		IP:        r.RemoteAddr,
+		UserAgent: ua,
+	}
+	if err := s.DB().Create(&sess).Error; err != nil {
+		return err
+	}
+	secure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    sess.Token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   secure,
+		MaxAge:   int(sessionTTL.Seconds()),
+	})
+	return nil
+}
+
+type registerReq struct {
+	Username string `json:"username"`
+	Nickname string `json:"nickname"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (s *Server) register(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	if db == nil {
+		fail(w, http.StatusServiceUnavailable, "站点尚未安装")
+		return
+	}
+	if store.GetSetting(db, "site.registration_open", "true") == "false" {
+		fail(w, http.StatusForbidden, "当前已关闭注册")
+		return
+	}
+	var req registerReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.Username = trim(req.Username)
+	req.Email = strings.ToLower(trim(req.Email))
+	if !usernameRe.MatchString(req.Username) {
+		fail(w, http.StatusBadRequest, "用户名需为 2-24 位中英文、数字、下划线或短横线")
+		return
+	}
+	req.Nickname = trim(req.Nickname)
+	if len([]rune(req.Nickname)) > 32 {
+		fail(w, http.StatusBadRequest, "昵称不能超过 32 字")
+		return
+	}
+	if !emailRe.MatchString(req.Email) {
+		fail(w, http.StatusBadRequest, "邮箱格式不正确")
+		return
+	}
+	if len(req.Password) < 8 {
+		fail(w, http.StatusBadRequest, "密码至少 8 位")
+		return
+	}
+	var exists int64
+	db.Model(&store.User{}).Where("username = ?", req.Username).Count(&exists)
+	if exists > 0 {
+		fail(w, http.StatusConflict, "用户名已被占用")
+		return
+	}
+	db.Model(&store.User{}).Where("email = ?", req.Email).Count(&exists)
+	if exists > 0 {
+		fail(w, http.StatusConflict, "邮箱已被注册")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "注册失败")
+		return
+	}
+	role := "member"
+	var total int64
+	db.Model(&store.User{}).Count(&total)
+	if total == 0 {
+		role = "admin"
+	}
+	now := time.Now()
+	user := store.User{
+		Username:     req.Username,
+		Nickname:     req.Nickname,
+		Email:        req.Email,
+		PasswordHash: string(hash),
+		Role:         role,
+		Bio:          "",
+		Status:       "active",
+		CreatedAt:    now,
+		LastSeenAt:   now,
+	}
+	if err := db.Create(&user).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "注册失败")
+		return
+	}
+	if user.Nickname == "" {
+		user.Nickname = "用户" + strconv.Itoa(int(user.ID))
+		db.Model(&user).Update("nickname", user.Nickname)
+	}
+	if err := s.createSession(w, r, user.ID); err != nil {
+		fail(w, http.StatusInternalServerError, "登录状态创建失败")
+		return
+	}
+	ok(w, user)
+}
+
+type loginReq struct {
+	Identity string `json:"identity"`
+	Password string `json:"password"`
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	if db == nil {
+		fail(w, http.StatusServiceUnavailable, "站点尚未安装")
+		return
+	}
+	var req loginReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	identity := trim(req.Identity)
+	var user store.User
+	err := db.First(&user, "username = ? OR email = ?", identity, strings.ToLower(identity)).Error
+	if err != nil {
+		fail(w, http.StatusUnauthorized, "账号或密码错误")
+		return
+	}
+	if user.Status != "active" {
+		fail(w, http.StatusForbidden, "该账号已被禁用")
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
+		fail(w, http.StatusUnauthorized, "账号或密码错误")
+		return
+	}
+	db.Model(&user).Update("last_seen_at", time.Now())
+	if err := s.createSession(w, r, user.ID); err != nil {
+		fail(w, http.StatusInternalServerError, "登录失败")
+		return
+	}
+	ok(w, user)
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		if db := s.DB(); db != nil {
+			db.Delete(&store.Session{}, "token = ?", c.Value)
+		}
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+	})
+	ok(w, map[string]any{"loggedOut": true})
+}
+
+func (s *Server) me(w http.ResponseWriter, r *http.Request) {
+	ok(w, currentUser(r))
+}
+
+type profileReq struct {
+	Nickname string `json:"nickname"`
+	Bio      string `json:"bio"`
+	Avatar   string `json:"avatar"`
+}
+
+func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var req profileReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.Nickname = trim(req.Nickname)
+	if len([]rune(req.Nickname)) > 32 {
+		fail(w, http.StatusBadRequest, "昵称不能超过 32 字")
+		return
+	}
+	req.Bio = trim(req.Bio)
+	if len([]rune(req.Bio)) > 200 {
+		fail(w, http.StatusBadRequest, "签名不能超过 200 字")
+		return
+	}
+	avatar := trim(req.Avatar)
+	if len(avatar) > 255 {
+		fail(w, http.StatusBadRequest, "头像地址过长")
+		return
+	}
+	s.DB().Model(u).Updates(map[string]any{"nickname": req.Nickname, "bio": req.Bio, "avatar": avatar})
+	u.Nickname = req.Nickname
+	u.Bio = req.Bio
+	u.Avatar = avatar
+	ok(w, u)
+}
+
+type passwordReq struct {
+	OldPassword string `json:"oldPassword"`
+	NewPassword string `json:"newPassword"`
+}
+
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var req passwordReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.OldPassword)) != nil {
+		fail(w, http.StatusBadRequest, "原密码不正确")
+		return
+	}
+	if len(req.NewPassword) < 8 {
+		fail(w, http.StatusBadRequest, "新密码至少 8 位")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "修改失败")
+		return
+	}
+	s.DB().Model(u).Update("password_hash", string(hash))
+	ok(w, map[string]any{"changed": true})
+}
+
+func topicIDParam(r *http.Request) (uint, bool) {
+	id, err := strconvUint(chi.URLParam(r, "id"))
+	return id, err
+}

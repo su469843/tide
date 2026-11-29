@@ -1,0 +1,329 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/hk0/tide/internal/store"
+)
+
+func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	if db == nil {
+		ok(w, map[string]any{
+			"installed":        false,
+			"name":             s.cfg.SiteName,
+			"tagline":          s.cfg.Tagline,
+			"registrationOpen": true,
+			"stats":            map[string]any{"users": 0, "topics": 0, "posts": 0, "categories": 0},
+		})
+		return
+	}
+	var users, topics, posts, cats int64
+	db.Model(&store.User{}).Count(&users)
+	db.Model(&store.Topic{}).Where("deleted = ?", false).Count(&topics)
+	db.Model(&store.Post{}).Where("deleted = ?", false).Count(&posts)
+	db.Model(&store.Category{}).Count(&cats)
+	ok(w, map[string]any{
+		"installed":        true,
+		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
+		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
+		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
+		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
+		"version":          "0.1.0",
+	})
+}
+
+func (s *Server) listCategories(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	if db == nil {
+		ok(w, map[string]any{"items": []store.Category{}})
+		return
+	}
+	var cats []store.Category
+	db.Order("position asc, id asc").Find(&cats)
+	ok(w, map[string]any{"items": cats})
+}
+
+func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	if db == nil {
+		ok(w, map[string]any{"items": []store.Topic{}, "total": 0})
+		return
+	}
+	page, size := pageParams(r)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	category := strings.TrimSpace(r.URL.Query().Get("category"))
+	author := strings.TrimSpace(r.URL.Query().Get("author"))
+	sortBy := r.URL.Query().Get("sort")
+
+	tx := db.Model(&store.Topic{}).Where("topics.deleted = ?", false)
+	if category != "" {
+		tx = tx.Where("topics.category_id = (SELECT id FROM categories WHERE slug = ?)", category)
+	}
+	if author != "" {
+		tx = tx.Where("topics.user_id = (SELECT id FROM users WHERE username = ?)", author)
+	}
+	if q != "" {
+		like := "%" + q + "%"
+		tx = tx.Where("topics.title LIKE ? OR topics.raw_body LIKE ?", like, like)
+	}
+	var total int64
+	tx.Count(&total)
+
+	var topics []store.Topic
+	order := "topics.pinned desc, topics.last_post_at desc"
+	if sortBy == "hot" {
+		order = "topics.pinned desc, (topics.reply_count * 3 + topics.views + topics.like_count * 2) desc, topics.last_post_at desc"
+	} else if sortBy == "new" {
+		order = "topics.pinned desc, topics.created_at desc"
+	}
+	tx.Preload("Category").Preload("User").
+		Order(order).
+		Offset((page - 1) * size).Limit(size).
+		Find(&topics)
+
+	ok(w, map[string]any{"items": topics, "total": total, "page": page, "size": size})
+}
+
+func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	if db == nil {
+		fail(w, http.StatusServiceUnavailable, "站点尚未安装")
+		return
+	}
+	id, valid := topicIDParam(r)
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的主题编号")
+		return
+	}
+	var topic store.Topic
+	if err := db.Preload("Category").Preload("User").First(&topic, id).Error; err != nil || topic.Deleted {
+		fail(w, http.StatusNotFound, "主题不存在")
+		return
+	}
+	db.Model(&store.Topic{}).Where("id = ?", topic.ID).UpdateColumn("views", topic.Views+1)
+	topic.Views++
+
+	var posts []store.Post
+	db.Preload("User").Where("topic_id = ? AND deleted = ?", topic.ID, false).Order("floor asc, id asc").Find(&posts)
+
+	liked := false
+	likedPosts := []uint{}
+	if u := currentUser(r); u != nil {
+		var c int64
+		db.Model(&store.Reaction{}).Where("user_id = ? AND target_type = ? AND target_id = ?", u.ID, "topic", topic.ID).Count(&c)
+		liked = c > 0
+		if len(posts) > 0 {
+			ids := make([]uint, 0, len(posts))
+			for _, p := range posts {
+				ids = append(ids, p.ID)
+			}
+			var rs []store.Reaction
+			db.Where("user_id = ? AND target_type = ? AND target_id IN ?", u.ID, "post", ids).Find(&rs)
+			for _, rr := range rs {
+				likedPosts = append(likedPosts, rr.TargetID)
+			}
+		}
+	}
+	ok(w, map[string]any{"topic": topic, "posts": posts, "liked": liked, "likedPosts": likedPosts})
+}
+
+type createTopicReq struct {
+	CategoryID uint   `json:"categoryId"`
+	Title      string `json:"title"`
+	Body       string `json:"body"`
+}
+
+func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var req createTopicReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.Title = trim(req.Title)
+	req.Body = trim(req.Body)
+	if l := len([]rune(req.Title)); l < 2 || l > 120 {
+		fail(w, http.StatusBadRequest, "标题需为 2-120 字")
+		return
+	}
+	if l := len([]rune(req.Body)); l < 1 || l > 20000 {
+		fail(w, http.StatusBadRequest, "正文需为 1-20000 字")
+		return
+	}
+	db := s.DB()
+	var cat store.Category
+	if err := db.First(&cat, req.CategoryID).Error; err != nil {
+		fail(w, http.StatusBadRequest, "版块不存在")
+		return
+	}
+	now := time.Now()
+	topic := store.Topic{
+		CategoryID:     cat.ID,
+		UserID:         u.ID,
+		Title:          req.Title,
+		RawBody:        req.Body,
+		BodyHTML:       s.r.HTML(req.Body),
+		LastPostAt:     now,
+		LastPostUserID: u.ID,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+	if err := db.Create(&topic).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "发布失败")
+		return
+	}
+	db.Model(&store.Category{}).Where("id = ?", cat.ID).UpdateColumn("topic_count", cat.TopicCount+1)
+	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("topic_count", u.TopicCount+1)
+	topic.Category = &cat
+	topic.User = u
+	ok(w, topic)
+}
+
+type createPostReq struct {
+	Body string `json:"body"`
+}
+
+func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	id, valid := topicIDParam(r)
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的主题编号")
+		return
+	}
+	var req createPostReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.Body = trim(req.Body)
+	if l := len([]rune(req.Body)); l < 1 || l > 20000 {
+		fail(w, http.StatusBadRequest, "回复内容需为 1-20000 字")
+		return
+	}
+	db := s.DB()
+	var topic store.Topic
+	if err := db.First(&topic, id).Error; err != nil || topic.Deleted {
+		fail(w, http.StatusNotFound, "主题不存在")
+		return
+	}
+	if topic.Locked {
+		fail(w, http.StatusForbidden, "主题已被锁定")
+		return
+	}
+	now := time.Now()
+	post := store.Post{
+		TopicID:   topic.ID,
+		UserID:    u.ID,
+		RawBody:   req.Body,
+		BodyHTML:  s.r.HTML(req.Body),
+		Floor:     topic.ReplyCount + 1,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := db.Create(&post).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "回复失败")
+		return
+	}
+	db.Model(&store.Topic{}).Where("id = ?", topic.ID).Updates(map[string]any{
+		"reply_count":        topic.ReplyCount + 1,
+		"last_post_at":       now,
+		"last_post_user_id":  u.ID,
+		"updated_at":         now,
+	})
+	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", u.PostCount+1)
+	post.User = u
+	ok(w, post)
+}
+
+func (s *Server) likeTopic(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	id, valid := topicIDParam(r)
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的主题编号")
+		return
+	}
+	db := s.DB()
+	var topic store.Topic
+	if err := db.First(&topic, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "主题不存在")
+		return
+	}
+	liked := s.toggleReaction(u.ID, "topic", topic.ID)
+	delta := 1
+	if !liked {
+		delta = -1
+	}
+	nv := topic.LikeCount + delta
+	if nv < 0 {
+		nv = 0
+	}
+	db.Model(&store.Topic{}).Where("id = ?", topic.ID).UpdateColumn("like_count", nv)
+	ok(w, map[string]any{"liked": liked, "likeCount": nv})
+}
+
+func (s *Server) likePost(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	id, valid := topicIDParam(r)
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的回复编号")
+		return
+	}
+	db := s.DB()
+	var post store.Post
+	if err := db.First(&post, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "回复不存在")
+		return
+	}
+	liked := s.toggleReaction(u.ID, "post", post.ID)
+	delta := 1
+	if !liked {
+		delta = -1
+	}
+	nv := post.LikeCount + delta
+	if nv < 0 {
+		nv = 0
+	}
+	db.Model(&store.Post{}).Where("id = ?", post.ID).UpdateColumn("like_count", nv)
+	ok(w, map[string]any{"liked": liked, "likeCount": nv})
+}
+
+func (s *Server) toggleReaction(userID uint, targetType string, targetID uint) bool {
+	db := s.DB()
+	var r store.Reaction
+	err := db.First(&r, "user_id = ? AND target_type = ? AND target_id = ? AND kind = ?", userID, targetType, targetID, "like").Error
+	if err == nil {
+		db.Delete(&r)
+		return false
+	}
+	db.Create(&store.Reaction{UserID: userID, TargetType: targetType, TargetID: targetID, Kind: "like", CreatedAt: time.Now()})
+	return true
+}
+
+func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	if db == nil {
+		fail(w, http.StatusServiceUnavailable, "站点尚未安装")
+		return
+	}
+	key := chi.URLParam(r, "id")
+	var user store.User
+	var err error
+	if id, valid := strconvUint(key); valid {
+		err = db.First(&user, id).Error
+	} else {
+		err = db.First(&user, "username = ?", key).Error
+	}
+	if err != nil {
+		fail(w, http.StatusNotFound, "用户不存在")
+		return
+	}
+	var topics []store.Topic
+	db.Preload("Category").Preload("User").Where("user_id = ? AND deleted = ?", user.ID, false).
+		Order("last_post_at desc").Limit(20).Find(&topics)
+	ok(w, map[string]any{"user": user, "topics": topics})
+}

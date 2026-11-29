@@ -1,0 +1,11 @@
+# 运行时数据（数据库、配置、上传文件）
+/data/
+
+# 前端依赖与构建产物
+/webui/node_modules/
+/webui/dist/
+
+# 构建产物与日志
+/tide
+*.log
+.DS_Store

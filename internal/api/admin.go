@@ -1,0 +1,289 @@
+package api
+
+import (
+	"net/http"
+	"regexp"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/hk0/tide/internal/store"
+)
+
+func (s *Server) adminStats(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	var users, topics, posts, cats, active int64
+	db.Model(&store.User{}).Count(&users)
+	db.Model(&store.Topic{}).Where("deleted = ?", false).Count(&topics)
+	db.Model(&store.Post{}).Where("deleted = ?", false).Count(&posts)
+	db.Model(&store.Category{}).Count(&cats)
+	db.Model(&store.User{}).Where("last_seen_at > ?", nowMinusDays(7)).Count(&active)
+	ok(w, map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats, "activeUsers7d": active})
+}
+
+func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	ok(w, map[string]any{
+		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
+		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
+		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
+	})
+}
+
+type settingsReq struct {
+	Name             string `json:"name"`
+	Tagline          string `json:"tagline"`
+	RegistrationOpen bool   `json:"registrationOpen"`
+}
+
+func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
+	var req settingsReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.Name = trim(req.Name)
+	if l := len([]rune(req.Name)); l < 1 || l > 40 {
+		fail(w, http.StatusBadRequest, "站点名称需为 1-40 字")
+		return
+	}
+	if l := len([]rune(req.Tagline)); l > 80 {
+		fail(w, http.StatusBadRequest, "站点标语不能超过 80 字")
+		return
+	}
+	db := s.DB()
+	store.SetSetting(db, "site.name", req.Name)
+	store.SetSetting(db, "site.tagline", req.Tagline)
+	store.SetSetting(db, "site.registration_open", boolStr(req.RegistrationOpen))
+	s.cfg.SiteName = req.Name
+	s.cfg.Tagline = req.Tagline
+	_ = s.cfg.Save()
+	ok(w, map[string]any{"saved": true})
+}
+
+var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,31}$`)
+
+type categoryReq struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
+	Color       string `json:"color"`
+	Position    int    `json:"position"`
+}
+
+func (s *Server) createCategory(w http.ResponseWriter, r *http.Request) {
+	var req categoryReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.Name = trim(req.Name)
+	req.Slug = strings.ToLower(trim(req.Slug))
+	req.Description = trim(req.Description)
+	if l := len([]rune(req.Name)); l < 1 || l > 20 {
+		fail(w, http.StatusBadRequest, "版块名称需为 1-20 字")
+		return
+	}
+	if !slugRe.MatchString(req.Slug) {
+		fail(w, http.StatusBadRequest, "版块标识需为 2-32 位小写字母、数字或短横线")
+		return
+	}
+	db := s.DB()
+	var exists int64
+	db.Model(&store.Category{}).Where("slug = ?", req.Slug).Count(&exists)
+	if exists > 0 {
+		fail(w, http.StatusConflict, "版块标识已存在")
+		return
+	}
+	cat := store.Category{
+		Name:        req.Name,
+		Slug:        req.Slug,
+		Description: req.Description,
+		Color:       trim(req.Color),
+		Position:    req.Position,
+	}
+	if err := db.Create(&cat).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "创建失败")
+		return
+	}
+	ok(w, cat)
+}
+
+func (s *Server) updateCategory(w http.ResponseWriter, r *http.Request) {
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的版块编号")
+		return
+	}
+	var req categoryReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	db := s.DB()
+	var cat store.Category
+	if err := db.First(&cat, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "版块不存在")
+		return
+	}
+	updates := map[string]any{}
+	if n := trim(req.Name); n != "" {
+		if l := len([]rune(n)); l > 20 {
+			fail(w, http.StatusBadRequest, "版块名称不能超过 20 字")
+			return
+		}
+		updates["name"] = n
+	}
+	if d := trim(req.Description); d != "" {
+		updates["description"] = d
+	}
+	if c := trim(req.Color); c != "" {
+		updates["color"] = c
+	}
+	updates["position"] = req.Position
+	db.Model(&cat).Updates(updates)
+	ok(w, cat)
+}
+
+func (s *Server) deleteCategory(w http.ResponseWriter, r *http.Request) {
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的版块编号")
+		return
+	}
+	db := s.DB()
+	var cat store.Category
+	if err := db.First(&cat, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "版块不存在")
+		return
+	}
+	var count int64
+	db.Model(&store.Topic{}).Where("category_id = ? AND deleted = ?", cat.ID, false).Count(&count)
+	if count > 0 {
+		fail(w, http.StatusBadRequest, "该版块下仍有主题，无法删除")
+		return
+	}
+	db.Delete(&cat)
+	ok(w, map[string]any{"deleted": true})
+}
+
+func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	page, size := pageParams(r)
+	q := trim(r.URL.Query().Get("q"))
+	tx := db.Model(&store.User{})
+	if q != "" {
+		like := "%" + q + "%"
+		tx = tx.Where("username LIKE ? OR email LIKE ?", like, like)
+	}
+	var total int64
+	tx.Count(&total)
+	var users []store.User
+	tx.Order("id asc").Offset((page - 1) * size).Limit(size).Find(&users)
+	ok(w, map[string]any{"items": users, "total": total})
+}
+
+type adminUserReq struct {
+	Role     string `json:"role"`
+	Status   string `json:"status"`
+	Nickname string `json:"nickname"`
+}
+
+func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
+	me := currentUser(r)
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的用户编号")
+		return
+	}
+	var req adminUserReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	db := s.DB()
+	var user store.User
+	if err := db.First(&user, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "用户不存在")
+		return
+	}
+	updates := map[string]any{}
+	if req.Role != "" {
+		if req.Role != "admin" && req.Role != "member" {
+			fail(w, http.StatusBadRequest, "无效的角色")
+			return
+		}
+		if user.ID == me.ID && req.Role != "admin" {
+			fail(w, http.StatusBadRequest, "不能取消自己的管理员身份")
+			return
+		}
+		updates["role"] = req.Role
+	}
+	if req.Nickname != "" {
+		req.Nickname = trim(req.Nickname)
+		if len([]rune(req.Nickname)) > 32 {
+			fail(w, http.StatusBadRequest, "昵称不能超过 32 字")
+			return
+		}
+		updates["nickname"] = req.Nickname
+	}
+	if req.Status != "" {
+		if req.Status != "active" && req.Status != "banned" {
+			fail(w, http.StatusBadRequest, "无效的状态")
+			return
+		}
+		if user.ID == me.ID && req.Status != "active" {
+			fail(w, http.StatusBadRequest, "不能禁用自己的账号")
+			return
+		}
+		updates["status"] = req.Status
+	}
+	db.Model(&user).Updates(updates)
+	ok(w, user)
+}
+
+func (s *Server) adminDeleteTopic(w http.ResponseWriter, r *http.Request) {
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的主题编号")
+		return
+	}
+	db := s.DB()
+	var topic store.Topic
+	if err := db.Preload("Category").Preload("User").First(&topic, id).Error; err != nil || topic.Deleted {
+		fail(w, http.StatusNotFound, "主题不存在")
+		return
+	}
+	db.Model(&topic).Update("deleted", true)
+	if topic.Category != nil && topic.Category.TopicCount > 0 {
+		db.Model(&store.Category{}).Where("id = ?", topic.CategoryID).UpdateColumn("topic_count", topic.Category.TopicCount-1)
+	}
+	if u := topic.User; u != nil && u.TopicCount > 0 {
+		db.Model(&store.User{}).Where("id = ?", topic.UserID).UpdateColumn("topic_count", u.TopicCount-1)
+	}
+	ok(w, map[string]any{"deleted": true})
+}
+
+func (s *Server) adminDeletePost(w http.ResponseWriter, r *http.Request) {
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的回复编号")
+		return
+	}
+	db := s.DB()
+	var post store.Post
+	if err := db.First(&post, id).Error; err != nil || post.Deleted {
+		fail(w, http.StatusNotFound, "回复不存在")
+		return
+	}
+	db.Model(&post).Update("deleted", true)
+	var topic store.Topic
+	if err := db.First(&topic, post.TopicID).Error; err == nil {
+		n := topic.ReplyCount - 1
+		if n < 0 {
+			n = 0
+		}
+		db.Model(&store.Topic{}).Where("id = ?", topic.ID).UpdateColumn("reply_count", n)
+	}
+	ok(w, map[string]any{"deleted": true})
+}

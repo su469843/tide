@@ -1,0 +1,88 @@
+package store
+
+import "time"
+
+type User struct {
+	ID           uint      `gorm:"primaryKey" json:"id"`
+	Username     string    `gorm:"uniqueIndex;size:32;not null" json:"-"`
+	Nickname     string    `gorm:"size:32" json:"nickname"`
+	Email        string    `gorm:"uniqueIndex;size:160;not null" json:"-"`
+	PasswordHash string    `gorm:"size:255;not null" json:"-"`
+	Role         string    `gorm:"size:16;default:member;index" json:"role"`
+	Avatar       string    `gorm:"size:255" json:"avatar"`
+	Bio          string    `gorm:"size:255" json:"bio"`
+	Status       string    `gorm:"size:16;default:active" json:"status"`
+	TopicCount   int       `json:"topicCount"`
+	PostCount    int       `json:"postCount"`
+	CreatedAt    time.Time `json:"createdAt"`
+	LastSeenAt   time.Time `json:"lastSeenAt"`
+}
+
+type Session struct {
+	Token     string    `gorm:"primaryKey;size:64"`
+	UserID    uint      `gorm:"index;not null"`
+	ExpiresAt time.Time `gorm:"index"`
+	IP        string    `gorm:"size:64"`
+	UserAgent string    `gorm:"size:255"`
+	CreatedAt time.Time
+}
+
+type Category struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	Slug        string    `gorm:"uniqueIndex;size:64;not null" json:"slug"`
+	Name        string    `gorm:"size:64;not null" json:"name"`
+	Description string    `gorm:"size:255" json:"description"`
+	Color       string    `gorm:"size:32" json:"color"`
+	Position    int       `gorm:"default:0" json:"position"`
+	TopicCount  int       `json:"topicCount"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+type Topic struct {
+	ID             uint      `gorm:"primaryKey" json:"id"`
+	CategoryID     uint      `gorm:"index;not null" json:"categoryId"`
+	UserID         uint      `gorm:"index;not null" json:"userId"`
+	Title          string    `gorm:"size:200;not null" json:"title"`
+	RawBody        string    `gorm:"type:text" json:"rawBody"`
+	BodyHTML       string    `gorm:"type:text" json:"bodyHtml"`
+	Pinned         bool      `json:"pinned"`
+	Locked         bool      `json:"locked"`
+	Deleted        bool      `gorm:"index" json:"-"`
+	Views          int       `json:"views"`
+	ReplyCount     int       `json:"replyCount"`
+	LikeCount      int       `json:"likeCount"`
+	LastPostAt     time.Time `gorm:"index" json:"lastPostAt"`
+	LastPostUserID uint      `json:"lastPostUserId"`
+	CreatedAt      time.Time `json:"createdAt"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+	Category       *Category `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
+	User           *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}
+
+type Post struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	TopicID   uint      `gorm:"index;not null" json:"topicId"`
+	UserID    uint      `gorm:"index;not null" json:"userId"`
+	RawBody   string    `gorm:"type:text" json:"rawBody"`
+	BodyHTML  string    `gorm:"type:text" json:"bodyHtml"`
+	Floor     int       `json:"floor"`
+	LikeCount int       `json:"likeCount"`
+	Deleted   bool      `gorm:"index" json:"-"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	User      *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}
+
+type Reaction struct {
+	ID         uint      `gorm:"primaryKey"`
+	UserID     uint      `gorm:"uniqueIndex:idx_reaction_unique"`
+	TargetType string    `gorm:"size:8;uniqueIndex:idx_reaction_unique"`
+	TargetID   uint      `gorm:"uniqueIndex:idx_reaction_unique"`
+	Kind       string    `gorm:"size:16;uniqueIndex:idx_reaction_unique;default:like"`
+	CreatedAt  time.Time
+}
+
+type Setting struct {
+	Key   string `gorm:"primaryKey;size:64"`
+	Value string `gorm:"type:text"`
+}
