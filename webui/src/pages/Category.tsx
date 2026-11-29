@@ -83,8 +83,7 @@ export function CategoryPage() {
         <ArrowLeft className="size-3.5" /> 返回
       </button>
 
-      <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Tide · /{slug}</p>
-      <div className="mt-2 flex items-end justify-between gap-4">
+      <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="truncate text-[30px] font-semibold leading-[1.05] tracking-[-0.02em]">{cat?.name || slug}</h1>
           <p className="mt-2 text-[13px] text-muted-foreground">

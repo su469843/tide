@@ -224,7 +224,7 @@ export function Layout() {
             <Link to="/about" className="transition-colors hover:text-foreground">
               关于
             </Link>
-            <span>Powered by Tide</span>
+            <span>由 Tide 驱动</span>
           </div>
         </div>
       </footer>
@@ -293,6 +293,7 @@ function MobileNav() {
   ]
   const enabled = site?.theme?.fabItems
   const items = enabled && enabled.length > 0 ? allItems.filter((it) => enabled.includes(it.key)) : allItems
+  const horizontalFab = site?.theme?.fabLayout === "horizontal"
 
   const glass =
     "border border-white/25 bg-white/55 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-white/[0.08]"
@@ -308,8 +309,14 @@ function MobileNav() {
       )}
       <div className="fixed bottom-[calc(18px+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end gap-2.5 md:hidden">
         {open && (
-          <div className={cn("fab-item max-h-[calc(100dvh-120px)] w-[156px] overflow-y-auto rounded-[20px] p-1.5 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.5)]", glass)}>
-            <div className="flex flex-col gap-0.5">
+          <div
+            className={cn(
+              "fab-item max-h-[calc(100dvh-120px)] overflow-x-auto overflow-y-auto rounded-[20px] p-1.5 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.5)]",
+              horizontalFab ? "max-w-[calc(100vw-32px)]" : "w-[156px]",
+              glass,
+            )}
+          >
+            <div className={cn(horizontalFab ? "flex flex-row gap-0.5" : "flex flex-col gap-0.5")}>
               {items.map((it) => {
                 const Icon = it.icon
                 const active = it.to === "/" ? pathname === "/" : pathname.startsWith(it.to.split("?")[0])
@@ -320,14 +327,17 @@ function MobileNav() {
                     aria-label={it.label}
                     title={it.label}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-[14px] border border-transparent px-3 py-2.5 text-muted-foreground transition-colors",
+                      "rounded-[14px] border border-transparent text-muted-foreground transition-colors",
+                      horizontalFab
+                        ? "flex min-w-[58px] flex-col items-center gap-1 px-2 py-2 text-center"
+                        : "flex items-center gap-2.5 px-3 py-2.5",
                       "hover:border-black/5 hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10",
                       "active:border-transparent active:bg-foreground active:text-background",
                       active && "bg-white/35 text-foreground dark:bg-white/10",
                     )}
                   >
                     <Icon className="size-[18px] shrink-0" strokeWidth={1.8} />
-                    <span className="text-[13px] leading-none tracking-wide">{it.label}</span>
+                    <span className={cn("leading-none tracking-wide", horizontalFab ? "text-[11px]" : "text-[13px]")}>{it.label}</span>
                   </Link>
                 )
               })}

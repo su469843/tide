@@ -26,6 +26,7 @@ var mediaExtensions = map[string]bool{
 type mediaItem struct {
 	Path      string    `json:"path"`
 	Name      string    `json:"name"`
+	Ext       string    `json:"ext"`
 	Size      int64     `json:"size"`
 	Modified  time.Time `json:"modified"`
 	Used      bool      `json:"used"`
@@ -42,6 +43,7 @@ type mediaScan struct {
 	Items      []mediaItem
 	UsedCount  int
 	UnusedSize int64
+	Types      map[string]int
 }
 
 func (s *Server) mediaReferences() []mediaRef {
@@ -86,7 +88,7 @@ func (s *Server) mediaReferences() []mediaRef {
 
 func scanMedia(refs []mediaRef) mediaScan {
 	base := filepath.Join("data", "uploads")
-	var out mediaScan
+	out := mediaScan{Types: map[string]int{}}
 	_ = filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d == nil || d.IsDir() {
 			return nil
@@ -103,6 +105,8 @@ func scanMedia(refs []mediaRef) mediaScan {
 		if err != nil || strings.HasPrefix(rel, "..") {
 			return nil
 		}
+		kind := strings.TrimPrefix(ext, ".")
+		out.Types[kind]++
 		urlPath := "/uploads/" + filepath.ToSlash(rel)
 		usage := make([]string, 0, 2)
 		for _, ref := range refs {
@@ -130,6 +134,7 @@ func scanMedia(refs []mediaRef) mediaScan {
 		out.Items = append(out.Items, mediaItem{
 			Path:      urlPath,
 			Name:      d.Name(),
+			Ext:       kind,
 			Size:      info.Size(),
 			Modified:  info.ModTime(),
 			Used:      used,
@@ -148,6 +153,7 @@ func (s *Server) adminMedia(w http.ResponseWriter, r *http.Request) {
 	scan := scanMedia(s.mediaReferences())
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	kind := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("type")))
 	sortBy := strings.TrimSpace(r.URL.Query().Get("sort"))
 
 	items := make([]mediaItem, 0, len(scan.Items))
@@ -159,6 +165,9 @@ func (s *Server) adminMedia(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if status == "unused" && item.Used {
+			continue
+		}
+		if kind != "" && kind != "all" && item.Ext != kind {
 			continue
 		}
 		items = append(items, item)
@@ -177,6 +186,7 @@ func (s *Server) adminMedia(w http.ResponseWriter, r *http.Request) {
 			"used":       scan.UsedCount,
 			"unused":     unusedCount,
 			"unusedSize": scan.UnusedSize,
+			"types":      scan.Types,
 		},
 	})
 }

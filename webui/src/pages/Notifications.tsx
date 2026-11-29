@@ -80,8 +80,7 @@ export function NotificationsPage() {
     <div className="mx-auto w-full max-w-[720px]">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Tide · Inbox</p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-tight">
+          <h1 className="text-[26px] font-semibold tracking-tight">
             通知
             {unread > 0 && <span className="ml-2 font-mono text-[13px] font-normal text-coral">{unread} 未读</span>}
           </h1>

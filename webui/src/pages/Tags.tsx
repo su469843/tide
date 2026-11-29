@@ -28,8 +28,7 @@ export function TagsPage() {
     <div className="mx-auto w-full max-w-[720px]">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Tide · Index</p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-tight">标签</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight">标签</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">按主题聚合的讨论索引。</p>
         </div>
         <Button variant="ghost" size="sm" asChild className="-mr-2">

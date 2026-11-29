@@ -169,12 +169,15 @@ func (s *Server) performInstall(req *installReq) error {
 			return err
 		}
 		now := time.Now()
+		var adminGroup store.UserGroup
+		db.Where("slug = ?", "admin").First(&adminGroup)
 		admin = store.User{
 			Username:     req.Admin.Username,
 			Email:        req.Admin.Email,
 			PasswordHash: string(hash),
 			Avatar:       cartoonAvatar(req.Admin.Username + req.Admin.Email),
 			Role:         "admin",
+			GroupID:      adminGroup.ID,
 			Status:       "active",
 			CreatedAt:    now,
 			LastSeenAt:   now,

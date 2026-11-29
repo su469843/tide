@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/driver/mysql"
@@ -50,11 +51,47 @@ func BuildDSN(driver, host, port, database, username, password, path string) str
 }
 
 func Migrate(db *gorm.DB) error {
-	return db.AutoMigrate(
-		&User{}, &Session{}, &Category{}, &Topic{}, &Post{}, &Reaction{}, &Setting{},
+	if err := db.AutoMigrate(
+		&UserGroup{}, &User{}, &Session{}, &Category{}, &Topic{}, &Post{}, &Reaction{}, &Setting{},
 		&Tag{}, &Bookmark{}, &Notification{}, &Report{}, &AuditLog{},
 		&EmojiPack{}, &EmojiItem{},
-	)
+	); err != nil {
+		return err
+	}
+	return SeedGroups(db)
+}
+
+func SeedGroups(db *gorm.DB) error {
+	defaults := []UserGroup{
+		{Slug: "admin", Name: "管理员", Description: "拥有全部管理权限", Color: "coral", Perms: PermAll, Position: 1},
+		{Slug: "moderator", Name: "版主", Description: "管理帖子、举报、媒体与审计", Color: "sky", Perms: strings.Join([]string{PermAdminAccess, PermContent, PermReports, PermMedia, PermAudit}, ","), Position: 2},
+		{Slug: "member", Name: "成员", Description: "默认用户组，可发帖与互动", Color: "zinc", IsDefault: true, Position: 3},
+	}
+	for i := range defaults {
+		seed := defaults[i]
+		var existing UserGroup
+		if err := db.Where("slug = ?", seed.Slug).First(&existing).Error; err == nil {
+			continue
+		}
+		if err := db.Create(&seed).Error; err != nil {
+			return err
+		}
+	}
+	var adminGroup, defaultGroup UserGroup
+	db.Where("slug = ?", "admin").First(&adminGroup)
+	if db.Where("is_default = ?", true).Order("position asc").First(&defaultGroup).Error != nil {
+		db.Where("slug = ?", "member").First(&defaultGroup)
+		if defaultGroup.ID != 0 {
+			db.Model(&defaultGroup).Update("is_default", true)
+		}
+	}
+	if adminGroup.ID != 0 {
+		db.Model(&User{}).Where("(group_id IS NULL OR group_id = 0) AND role = ?", "admin").Update("group_id", adminGroup.ID)
+	}
+	if defaultGroup.ID != 0 {
+		db.Model(&User{}).Where("group_id IS NULL OR group_id = 0").Update("group_id", defaultGroup.ID)
+	}
+	return nil
 }
 
 func Seed(db *gorm.DB, siteName string) error {

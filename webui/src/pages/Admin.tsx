@@ -22,12 +22,15 @@ import {
   Smile,
   Tags,
   KeyRound,
+  Unlock,
+  ChevronDown,
+  Search,
   Palette,
   Images,
   ExternalLink,
 } from "lucide-react"
 import { api } from "@/lib/api"
-import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, User } from "@/lib/types"
+import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, User, UserGroup } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -56,6 +59,24 @@ import { cn } from "@/lib/utils"
 
 const COLORS = ["sky", "violet", "emerald", "amber", "rose", "cyan"]
 
+const COLOR_LABELS: Record<string, string> = {
+  sky: "天蓝",
+  violet: "紫罗兰",
+  emerald: "翡翠",
+  amber: "琥珀",
+  rose: "玫瑰",
+  cyan: "青色",
+}
+
+const COLOR_DOTS: Record<string, string> = {
+  sky: "bg-sky-500",
+  violet: "bg-violet-500",
+  emerald: "bg-emerald-500",
+  amber: "bg-amber-500",
+  rose: "bg-rose-500",
+  cyan: "bg-cyan-500",
+}
+
 interface Stats {
   users: number
   topics: number
@@ -78,26 +99,30 @@ type Section =
   | "members"
   | "reports"
   | "audit"
+  | "groups"
   | "settings"
 
-const sections: { key: Section; label: string; desc: string; icon: typeof Users }[] = [
-  { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard },
-  { key: "theme", label: "主题管理", desc: "浏览当前启用的前台主题", icon: Palette },
-  { key: "theme-settings", label: "主题设置", desc: "配置当前主题的品牌、悬浮菜单、配图与暗色动画", icon: Palette },
-  { key: "media", label: "媒体库", desc: "筛选图片并清理未关联文件", icon: Images },
-  { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText },
-  { key: "categories", label: "版块管理", desc: "组织结构、名称与排序", icon: FolderTree },
-  { key: "tags", label: "标签管理", desc: "整理主题标签与聚合入口", icon: Tags },
-  { key: "emojis", label: "表情管理", desc: "回复可用的表情包与图片", icon: Smile },
-  { key: "members", label: "成员管理", desc: "角色与账号状态", icon: Users },
-  { key: "reports", label: "举报处理", desc: "处理用户举报", icon: Flag },
-  { key: "audit", label: "操作审计", desc: "管理员操作日志", icon: ScrollText },
-  { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon },
+type SectionMeta = { key: Section; label: string; desc: string; icon: typeof Users; perm: string }
+
+const sections: SectionMeta[] = [
+  { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard, perm: "admin.access" },
+  { key: "theme", label: "主题管理", desc: "浏览当前启用的前台主题", icon: Palette, perm: "theme.manage" },
+  { key: "theme-settings", label: "主题设置", desc: "配置当前主题的品牌、悬浮菜单、配图与暗色动画", icon: Palette, perm: "theme.manage" },
+  { key: "media", label: "媒体库", desc: "筛选图片并清理未关联文件", icon: Images, perm: "media.manage" },
+  { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText, perm: "content.manage" },
+  { key: "categories", label: "版块管理", desc: "组织结构、名称与排序", icon: FolderTree, perm: "content.manage" },
+  { key: "tags", label: "标签管理", desc: "整理主题标签与聚合入口", icon: Tags, perm: "content.manage" },
+  { key: "emojis", label: "表情管理", desc: "回复可用的表情包与图片", icon: Smile, perm: "emoji.manage" },
+  { key: "members", label: "成员管理", desc: "用户、分组与账号状态", icon: Users, perm: "members.manage" },
+  { key: "groups", label: "用户组", desc: "权限组合与默认注册组", icon: KeyRound, perm: "members.manage" },
+  { key: "reports", label: "举报处理", desc: "处理用户举报", icon: Flag, perm: "reports.manage" },
+  { key: "audit", label: "操作审计", desc: "管理员操作日志", icon: ScrollText, perm: "audit.view" },
+  { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
 const sectionGroups: { label: string; keys: Section[] }[] = [
   { label: "运营", keys: ["overview", "theme", "media", "content", "categories", "tags", "emojis"] },
-  { label: "社区", keys: ["members", "reports"] },
+  { label: "社区", keys: ["members", "groups", "reports"] },
   { label: "系统", keys: ["audit", "settings"] },
 ]
 
@@ -106,7 +131,12 @@ export function AdminPage() {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const rawTab = params.get("tab") as Section | null
-  const section: Section = sections.some((s) => s.key === rawTab) ? (rawTab as Section) : "overview"
+  const hasPerm = (perm: string) =>
+    !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes(perm))
+  const visibleSections = sections.filter((s) => hasPerm(s.perm))
+  const section: Section = visibleSections.some((s) => s.key === rawTab)
+    ? (rawTab as Section)
+    : visibleSections[0]?.key ?? "overview"
 
   const [stats, setStats] = useState<Stats | null>(null)
   const [cats, setCats] = useState<Category[]>([])
@@ -119,6 +149,14 @@ export function AdminPage() {
     avatarMode: "cartoon",
     avatarCustom: "",
     registrationOpen: true,
+    seoTitle: "",
+    seoDescription: "",
+    seoKeywords: "",
+    seoImage: "",
+    seoTwitter: "",
+    seoGoogleVerify: "",
+    seoBingVerify: "",
+    seoNoindex: false,
   })
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -132,18 +170,44 @@ export function AdminPage() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
+      const emptySettings = {
+        name: "",
+        tagline: "",
+        domain: "",
+        avatarMode: "cartoon",
+        avatarCustom: "",
+        registrationOpen: true,
+        seoTitle: "",
+        seoDescription: "",
+        seoKeywords: "",
+        seoImage: "",
+        seoTwitter: "",
+        seoGoogleVerify: "",
+        seoBingVerify: "",
+        seoNoindex: false,
+      }
       const [s, c, u, st] = await Promise.all([
         api<Stats>("/admin/stats"),
         api<{ items: Category[] }>("/categories"),
-        api<{ items: User[] }>("/admin/users"),
-        api<{
-          name: string
-          tagline: string
-          domain: string
-          avatarMode: string
-          avatarCustom: string
-          registrationOpen: boolean
-        }>("/admin/settings"),
+        hasPerm("members.manage") ? api<{ items: User[] }>("/admin/users") : Promise.resolve({ items: [] as User[] }),
+        hasPerm("settings.manage")
+          ? api<{
+              name: string
+              tagline: string
+              domain: string
+              avatarMode: string
+              avatarCustom: string
+              registrationOpen: boolean
+              seoTitle: string
+              seoDescription: string
+              seoKeywords: string
+              seoImage: string
+              seoTwitter: string
+              seoGoogleVerify: string
+              seoBingVerify: string
+              seoNoindex: boolean
+            }>("/admin/settings")
+          : Promise.resolve(emptySettings),
       ])
       setStats(s)
       setCats(c.items || [])
@@ -154,14 +218,14 @@ export function AdminPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [user])
 
   useEffect(() => {
-    if (user?.role === "admin") loadAll()
+    if (hasPerm("admin.access")) loadAll()
   }, [user, loadAll])
 
   useEffect(() => {
-    if (user?.role !== "admin") return
+    if (!hasPerm("content.manage")) return
     let alive = true
     api<Paged<Topic>>("/topics?sort=latest&page=1&size=20")
       .then((d) => alive && setTopics(d.items || []))
@@ -177,7 +241,7 @@ export function AdminPage() {
   }
 
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent("/admin")}`} replace />
-  if (user.role !== "admin") return <Navigate to="/" replace />
+  if (!hasPerm("admin.access")) return <Navigate to="/" replace />
 
   function openCreate() {
     setEditingId(null)
@@ -223,7 +287,7 @@ export function AdminPage() {
     }
   }
 
-  async function updateUser(u: User, patch: { role?: string; status?: string }) {
+  async function updateUser(u: User, patch: { groupId?: number; status?: string }) {
     try {
       await api(`/admin/users/${u.id}`, { method: "PUT", json: patch })
       await loadAll()
@@ -264,7 +328,7 @@ export function AdminPage() {
     }
   }
 
-  const current = sections.find((s) => s.key === section)!
+  const current = visibleSections.find((s) => s.key === section)!
 
   return (
     <div className="min-h-dvh bg-background">
@@ -297,11 +361,14 @@ export function AdminPage() {
         <aside className="hidden lg:block">
           <div className="sticky top-[80px]">
             <nav className="space-y-4">
-              {sectionGroups.map((g) => (
+              {sectionGroups.map((g) => {
+                const keys = g.keys.filter((key) => hasPerm(sections.find((x) => x.key === key)!.perm))
+                if (keys.length === 0) return null
+                return (
                 <div key={g.label}>
                   <p className="px-3 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.label}</p>
                   <div className="mt-1.5 space-y-0.5">
-                    {g.keys.map((key) => {
+                    {keys.map((key) => {
                       const item = sections.find((x) => x.key === key)!
                       return (
                         <button
@@ -321,7 +388,8 @@ export function AdminPage() {
                     })}
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </nav>
           </div>
         </aside>
@@ -352,6 +420,8 @@ export function AdminPage() {
             <EmojiSection />
           ) : section === "members" ? (
             <MembersSection users={users} me={user} onUpdate={updateUser} />
+          ) : section === "groups" ? (
+            <GroupsSection />
           ) : section === "reports" ? (
             <ReportsSection />
           ) : section === "audit" ? (
@@ -376,11 +446,14 @@ export function AdminPage() {
             </button>
           </div>
           <nav className="flex-1 space-y-4 overflow-y-auto p-2">
-            {sectionGroups.map((g) => (
+            {sectionGroups.map((g) => {
+              const keys = g.keys.filter((key) => hasPerm(sections.find((x) => x.key === key)!.perm))
+              if (keys.length === 0) return null
+              return (
               <div key={g.label}>
                 <p className="px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.label}</p>
                 <div className="space-y-0.5">
-                  {g.keys.map((key) => {
+                  {keys.map((key) => {
                     const item = sections.find((x) => x.key === key)!
                     return (
                       <button
@@ -400,7 +473,8 @@ export function AdminPage() {
                   })}
                 </div>
               </div>
-            ))}
+              )
+            })}
           </nav>
           <div className="border-t border-border p-2">
             <Link
@@ -444,19 +518,23 @@ export function AdminPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="catColor">色彩</Label>
-                <select
-                  id="catColor"
-                  value={form.color}
-                  onChange={(e) => setForm({ ...form, color: e.target.value })}
-                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
-                >
+                <Label>版块色彩</Label>
+                <div className="flex flex-wrap gap-1.5">
                   {COLORS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setForm({ ...form, color: c })}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors",
+                        form.color === c ? "border-foreground bg-secondary font-medium text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <span className={cn("size-2.5 rounded-full", COLOR_DOTS[c])} />
+                      {COLOR_LABELS[c]}
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="catPos">排序</Label>
@@ -641,12 +719,15 @@ function ContentSection({
                   <button
                     onClick={() => onModerate(t, { locked: !t.locked })}
                     className={cn(
-                      "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
-                      t.locked ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                      "flex h-8 items-center gap-1 rounded-lg px-2 text-[12px] transition-colors",
+                      t.locked
+                        ? "bg-amber-500/12 text-amber-700 ring-1 ring-inset ring-amber-500/25 hover:bg-amber-500/20 dark:text-amber-400"
+                        : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                     )}
                     aria-label={t.locked ? "解锁" : "锁定"}
                   >
-                    <Lock className="size-4" />
+                    {t.locked ? <Unlock className="size-3.5" /> : <Lock className="size-3.5" />}
+                    <span className="hidden sm:inline">{t.locked ? "解锁" : "锁定"}</span>
                   </button>
                   <button
                     onClick={() => onRemove(t)}
@@ -855,6 +936,7 @@ function EmojiSection() {
   const [itemOpen, setItemOpen] = useState(false)
   const [itemForm, setItemForm] = useState({ id: 0, packId: 0, name: "", code: "", src: "", position: 0 })
   const [saving, setSaving] = useState(false)
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
 
   const load = useCallback(() => {
     setLoading(true)
@@ -867,6 +949,25 @@ function EmojiSection() {
   useEffect(() => {
     load()
   }, [load])
+
+  async function toggleExpand(p: EmojiPack) {
+    if (expanded.has(p.id)) {
+      setExpanded((prev) => {
+        const next = new Set(prev)
+        next.delete(p.id)
+        return next
+      })
+      return
+    }
+    setExpanded((prev) => new Set(prev).add(p.id))
+    if (p.items) return
+    try {
+      const detail = await api<EmojiPack>(`/admin/emoji/packs/${p.id}`)
+      setPacks((prev) => prev.map((x) => (x.id === p.id ? { ...x, items: detail.items || [], itemCount: detail.items?.length || 0 } : x)))
+    } catch (e: any) {
+      toast.error(e.message || "加载表情失败")
+    }
+  }
 
   function openPack(p?: EmojiPack) {
     setPackForm(p ? { id: p.id, slug: p.slug, name: p.name, position: p.position } : { id: 0, slug: "", name: "", position: packs.length + 1 })
@@ -997,17 +1098,35 @@ function EmojiSection() {
         </div>
       </div>
 
-      {packs.map((p) => (
-        <section key={p.id} className="overflow-hidden rounded-xl border border-border">
-          <div className="flex flex-wrap items-center gap-2 border-b border-border bg-secondary/30 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+      {packs.map((p) => {
+        const open = expanded.has(p.id)
+        return (
+        <section
+          key={p.id}
+          className={cn(
+            "overflow-hidden rounded-xl border transition-colors",
+            p.enabled ? "border-emerald-500/30" : "border-border",
+          )}
+        >
+          <div className={cn("flex flex-wrap items-center gap-2 border-b px-4 py-3", p.enabled ? "border-emerald-500/20 bg-emerald-500/[0.04]" : "border-border bg-secondary/30")}>
+            <button
+              type="button"
+              onClick={() => toggleExpand(p)}
+              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              aria-expanded={open}
+            >
+              <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+              <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium">
                 {p.name}
                 <span className="font-mono text-[11px] font-normal text-muted-foreground">{p.slug}</span>
-                <span className="text-[11px] font-normal text-muted-foreground">{p.items?.length || 0} 个</span>
-                {!p.enabled && <Badge variant="outline" className="rounded-md font-normal">已停用</Badge>}
-              </p>
-            </div>
+                <span className="text-[11px] font-normal text-muted-foreground">{p.itemCount ?? p.items?.length ?? 0} 个</span>
+                {p.enabled ? (
+                  <Badge variant="secondary" className="rounded-md bg-emerald-500/12 font-normal text-emerald-700 dark:text-emerald-400">启用中</Badge>
+                ) : (
+                  <Badge variant="outline" className="rounded-md font-normal">已停用</Badge>
+                )}
+              </span>
+            </button>
             <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2 text-[13px]" onClick={() => openItem(p.id)}>
               <Plus className="size-3.5" /> 表情
             </Button>
@@ -1026,6 +1145,7 @@ function EmojiSection() {
               <Trash2 className="size-3.5" />
             </Button>
           </div>
+          {open && (
           <div className="grid grid-cols-5 gap-1 p-2 sm:grid-cols-8 md:grid-cols-10">
             {(p.items || []).map((it) => (
               <div key={it.id} className="group relative">
@@ -1065,8 +1185,10 @@ function EmojiSection() {
               <p className="col-span-full py-8 text-center text-sm text-muted-foreground">这个表情包还没有表情</p>
             )}
           </div>
+          )}
         </section>
-      ))}
+        )
+      })}
       {packs.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">还没有表情包</p>}
 
       <Dialog open={packOpen} onOpenChange={setPackOpen}>
@@ -1187,11 +1309,277 @@ function EmojiSection() {
   )
 }
 
-function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUpdate: (u: User, p: { role?: string; status?: string }) => void }) {
+
+const GROUP_PERM_LABELS: Record<string, string> = {
+  "*": "全部权限",
+  "admin.access": "进入后台",
+  "content.manage": "内容与版块",
+  "reports.manage": "举报处理",
+  "members.manage": "成员与用户组",
+  "settings.manage": "系统设置",
+  "theme.manage": "主题配置",
+  "media.manage": "媒体库",
+  "emoji.manage": "表情包",
+  "audit.view": "操作审计",
+}
+
+const GROUP_COLORS = ["zinc", "coral", "sky", "violet", "emerald", "amber", "rose"]
+
+function GroupsSection() {
+  const toast = useToast()
+  const [groups, setGroups] = useState<UserGroup[]>([])
+  const [permOptions, setPermOptions] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState<UserGroup | null>(null)
+  const [form, setForm] = useState({
+    name: "",
+    slug: "",
+    description: "",
+    color: "zinc",
+    permissions: [] as string[],
+    isDefault: false,
+    position: 0,
+  })
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState("")
+
+  const load = useCallback(() => {
+    setLoading(true)
+    api<{ items: UserGroup[]; permissions: string[] }>("/admin/groups")
+      .then((d) => {
+        setGroups(d.items || [])
+        setPermOptions(d.permissions || [])
+      })
+      .catch((e: any) => toast.error(e.message || "加载失败"))
+      .finally(() => setLoading(false))
+  }, [toast])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  function openCreate() {
+    setEditing(null)
+    setForm({ name: "", slug: "", description: "", color: "zinc", permissions: [], isDefault: false, position: groups.length + 1 })
+    setErr("")
+    setDialogOpen(true)
+  }
+
+  function openEdit(g: UserGroup) {
+    setEditing(g)
+    setForm({
+      name: g.name,
+      slug: g.slug,
+      description: g.description,
+      color: g.color || "zinc",
+      permissions: g.permissions || [],
+      isDefault: g.isDefault,
+      position: g.position,
+    })
+    setErr("")
+    setDialogOpen(true)
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    setErr("")
+    try {
+      if (editing) {
+        await api(`/admin/groups/${editing.id}`, { method: "PUT", json: form })
+      } else {
+        await api("/admin/groups", { method: "POST", json: form })
+      }
+      setDialogOpen(false)
+      load()
+      toast.success(editing ? "用户组已更新" : "用户组已创建")
+    } catch (e: any) {
+      setErr(e.message || "保存失败")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function remove(g: UserGroup) {
+    if (!window.confirm(`确定删除用户组「${g.name}」吗？组内成员会移动到默认用户组。`)) return
+    try {
+      await api(`/admin/groups/${g.id}`, { method: "DELETE" })
+      load()
+      toast.success("用户组已删除")
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
+    }
+  }
+
+  function togglePerm(perm: string) {
+    setForm((f) => ({
+      ...f,
+      permissions: f.permissions.includes(perm) ? f.permissions.filter((p) => p !== perm) : [...f.permissions, perm],
+    }))
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] text-muted-foreground">用户组决定成员可进入的后台模块，默认组用于新注册用户。</p>
+        <Button size="sm" className="h-8 shrink-0 rounded-lg" onClick={openCreate}>
+          <Plus className="size-3.5" /> 新建用户组
+        </Button>
+      </div>
+      {loading ? (
+        <Spinner />
+      ) : (
+        <div className="divide-y divide-border rounded-xl border border-border">
+          {groups.map((g) => (
+            <div key={g.id} className="flex flex-wrap items-start gap-3 p-4 sm:flex-nowrap">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">{g.name}</span>
+                  <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{g.slug}</span>
+                  {g.isDefault && <Badge variant="secondary" className="text-[10px]">默认组</Badge>}
+                  <span className="text-xs text-muted-foreground">{g.userCount} 人</span>
+                </div>
+                {g.description && <p className="mt-1 text-xs text-muted-foreground">{g.description}</p>}
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {(g.permissions || []).map((p) => (
+                    <span key={p} className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      {GROUP_PERM_LABELS[p] || p}
+                    </span>
+                  ))}
+                  {(g.permissions || []).length === 0 && <span className="text-[11px] text-muted-foreground">仅浏览与互动</span>}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5">
+                <Button variant="ghost" size="icon" className="size-8 rounded-lg" aria-label={`编辑 ${g.name}`} onClick={() => openEdit(g)}>
+                  <Pencil className="size-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
+                  aria-label={`删除 ${g.name}`}
+                  disabled={g.slug === "admin" || g.isDefault}
+                  onClick={() => remove(g)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>{editing ? "编辑用户组" : "新建用户组"}</DialogTitle>
+            <DialogDescription>勾选该组可访问的后台模块，并决定是否为默认注册组。</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={save} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="g-name">名称</Label>
+                <Input id="g-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={32} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="g-slug">标识</Label>
+                <Input
+                  id="g-slug"
+                  value={form.slug}
+                  onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })}
+                  maxLength={32}
+                  disabled={!!editing}
+                  placeholder="moderator"
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="g-desc">简介</Label>
+              <Input id="g-desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={160} />
+            </div>
+            <div className="space-y-2">
+              <Label>标识颜色</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {GROUP_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setForm({ ...form, color: c })}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                      form.color === c ? "border-foreground bg-secondary text-foreground" : "border-border text-muted-foreground",
+                    )}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>权限</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {permOptions.map((p) => (
+                  <label key={p} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px]">
+                    <input
+                      type="checkbox"
+                      checked={form.permissions.includes(p)}
+                      onChange={() => togglePerm(p)}
+                      disabled={editing?.slug === "admin"}
+                      className="size-3.5 accent-foreground"
+                    />
+                    {GROUP_PERM_LABELS[p] || p}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={form.isDefault}
+                  onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
+                  disabled={editing?.isDefault}
+                  className="size-3.5 accent-foreground"
+                />
+                设为默认注册组
+              </label>
+              <div className="ml-auto flex items-center gap-2">
+                <Label htmlFor="g-pos" className="text-muted-foreground">排序</Label>
+                <Input
+                  id="g-pos"
+                  type="number"
+                  value={form.position}
+                  onChange={(e) => setForm({ ...form, position: Number(e.target.value) })}
+                  className="h-8 w-20"
+                />
+              </div>
+            </div>
+            {err && <p className="text-sm text-destructive">{err}</p>}
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)} disabled={saving}>取消</Button>
+              <Button type="submit" disabled={saving}>{saving ? "保存中…" : "保存"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUpdate: (u: User, p: { groupId?: number; status?: string }) => void }) {
   const toast = useToast()
   const [resetUser, setResetUser] = useState<User | null>(null)
   const [password, setPassword] = useState("")
   const [saving, setSaving] = useState(false)
+  const [groups, setGroups] = useState<UserGroup[]>([])
+
+  useEffect(() => {
+    api<{ items: UserGroup[] }>("/admin/groups")
+      .then((d) => setGroups(d.items || []))
+      .catch(() => setGroups([]))
+  }, [])
 
   async function resetPassword(e: React.FormEvent) {
     e.preventDefault()
@@ -1213,7 +1601,7 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
     <div>
       <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:flex">
         <span className="flex-1">成员</span>
-        <span className="w-24">角色</span>
+        <span className="w-28">用户组</span>
         <span className="w-20">状态</span>
         <span className="w-24">加入时间</span>
         <span className="w-28 text-right">操作</span>
@@ -1231,15 +1619,18 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
                 </p>
               </div>
             </div>
-            <div className="w-24">
+            <div className="w-28">
               <select
-                value={u.role}
-                onChange={(e) => onUpdate(u, { role: e.target.value })}
+                value={u.groupId || u.group?.id || 0}
+                onChange={(e) => onUpdate(u, { groupId: Number(e.target.value) })}
                 disabled={u.id === me.id}
                 className="h-8 w-full rounded-lg border border-input bg-background px-1.5 text-[13px] disabled:opacity-60"
               >
-                <option value="member">成员</option>
-                <option value="admin">管理员</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="hidden w-20 md:block">
@@ -1340,6 +1731,17 @@ function ReportsSection() {
     }
   }
 
+  async function removeReport(r: Report) {
+    if (!window.confirm("确定删除这条举报记录吗？删除后不会影响被举报内容。")) return
+    try {
+      await api(`/admin/reports/${r.id}`, { method: "DELETE" })
+      setItems((prev) => prev.filter((x) => x.id !== r.id))
+      toast.success("举报记录已删除")
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-1.5">
@@ -1380,20 +1782,31 @@ function ReportsSection() {
                 <p className="mt-1 text-sm">{r.reason}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{timeAgo(r.createdAt)}</p>
               </div>
-              {r.status === "open" ? (
-                <div className="flex gap-1.5">
-                  <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={() => act(r.id, "dismissed")}>
-                    忽略
-                  </Button>
-                  <Button size="sm" className="h-8 rounded-lg" onClick={() => act(r.id, "resolved")}>
-                    已处理
-                  </Button>
-                </div>
-              ) : (
-                <Badge variant="secondary" className="rounded-md font-normal">
-                  {r.status === "resolved" ? "已处理" : "已忽略"}
-                </Badge>
-              )}
+              <div className="flex items-center gap-1.5">
+                {r.status === "open" ? (
+                  <>
+                    <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={() => act(r.id, "dismissed")}>
+                      忽略
+                    </Button>
+                    <Button size="sm" className="h-8 rounded-lg" onClick={() => act(r.id, "resolved")}>
+                      已处理
+                    </Button>
+                  </>
+                ) : (
+                  <Badge variant="secondary" className="rounded-md font-normal">
+                    {r.status === "resolved" ? "已处理" : "已忽略"}
+                  </Badge>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
+                  aria-label="删除举报记录"
+                  onClick={() => removeReport(r)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -1404,37 +1817,121 @@ function ReportsSection() {
 
 function AuditSection() {
   const [items, setItems] = useState<AuditLog[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [q, setQ] = useState("")
+  const [action, setAction] = useState("all")
   const [loading, setLoading] = useState(true)
+  const size = 20
 
   useEffect(() => {
-    api<{ items: AuditLog[] }>("/admin/audit?limit=100")
-      .then((d) => setItems(d.items || []))
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false))
-  }, [])
+    let alive = true
+    setLoading(true)
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    if (q.trim()) params.set("q", q.trim())
+    if (action !== "all") params.set("action", action)
+    const timer = setTimeout(() => {
+      api<{ items: AuditLog[]; total: number }>(`/admin/audit?${params.toString()}`)
+        .then((d) => {
+          if (!alive) return
+          setItems(d.items || [])
+          setTotal(d.total || 0)
+        })
+        .catch(() => alive && setItems([]))
+        .finally(() => alive && setLoading(false))
+    }, 200)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [page, q, action])
 
-  if (loading) return <Spinner />
-  if (items.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground">暂无审计记录</p>
+  const pages = Math.max(1, Math.ceil(total / size))
 
   return (
-    <div className="divide-y divide-border rounded-xl border border-border">
-      {items.map((log) => (
-        <div key={log.id} className="flex items-start gap-3 px-4 py-3">
-          <span className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground/60">
-            {new Date(log.createdAt).toLocaleString("zh-CN", { hour12: false })}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px]">
-              <span className="font-medium">{displayName(log.actor)}</span>{" "}
-              <span className="font-mono text-xs text-muted-foreground">{log.action}</span>{" "}
-              <span className="text-muted-foreground">
-                {log.targetType} #{log.targetId}
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
+            placeholder="搜索操作、目标或详情"
+            className="h-9 pl-9 text-[13px]"
+          />
+        </div>
+        <select
+          value={action}
+          onChange={(e) => {
+            setAction(e.target.value)
+            setPage(1)
+          }}
+          aria-label="按操作类型筛选"
+          className="h-9 rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <option value="all">全部操作</option>
+          <option value="topic">主题</option>
+          <option value="post">回复</option>
+          <option value="report">举报</option>
+          <option value="user">成员</option>
+          <option value="group">用户组</option>
+          <option value="category">版块</option>
+          <option value="tag">标签</option>
+          <option value="emoji">表情</option>
+        </select>
+        <span className="shrink-0 text-xs text-muted-foreground">{total} 条记录</span>
+      </div>
+
+      {loading ? (
+        <Spinner />
+      ) : items.length === 0 ? (
+        <p className="py-12 text-center text-sm text-muted-foreground">暂无审计记录</p>
+      ) : (
+        <div className="divide-y divide-border rounded-xl border border-border">
+          {items.map((log) => (
+            <div key={log.id} className="flex items-start gap-3 px-4 py-3">
+              <span className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground/60">
+                {new Date(log.createdAt).toLocaleString("zh-CN", { hour12: false })}
               </span>
-            </p>
-            {log.detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{log.detail}</p>}
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px]">
+                  <span className="font-medium">{displayName(log.actor)}</span>{" "}
+                  <span className="font-mono text-xs text-muted-foreground">{log.action}</span>{" "}
+                  <span className="text-muted-foreground">
+                    {log.targetType} #{log.targetId}
+                  </span>
+                </p>
+                {log.detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{log.detail}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pages > 1 && (
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <span>
+            第 {page} / {pages} 页
+          </span>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="outline" className="h-8 rounded-lg px-3" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+              上一页
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-lg px-3"
+              disabled={page >= pages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              下一页
+            </Button>
           </div>
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -1451,6 +1948,14 @@ function SettingsSection({
     avatarMode: string
     avatarCustom: string
     registrationOpen: boolean
+    seoTitle: string
+    seoDescription: string
+    seoKeywords: string
+    seoImage: string
+    seoTwitter: string
+    seoGoogleVerify: string
+    seoBingVerify: string
+    seoNoindex: boolean
   }
   setSettings: (s: {
     name: string
@@ -1459,12 +1964,20 @@ function SettingsSection({
     avatarMode: string
     avatarCustom: string
     registrationOpen: boolean
+    seoTitle: string
+    seoDescription: string
+    seoKeywords: string
+    seoImage: string
+    seoTwitter: string
+    seoGoogleVerify: string
+    seoBingVerify: string
+    seoNoindex: boolean
   }) => void
   onSave: (e: React.FormEvent) => void
 }) {
   const { site } = useApp()
   const toast = useToast()
-  const [tab, setTab] = useState<"basic" | "account" | "system">("basic")
+  const [tab, setTab] = useState<"basic" | "account" | "seo" | "system">("basic")
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const avatarFileRef = useRef<HTMLInputElement>(null)
 
@@ -1496,6 +2009,7 @@ function SettingsSection({
   const tabs = [
     { key: "basic" as const, label: "站点信息" },
     { key: "account" as const, label: "注册与头像" },
+    { key: "seo" as const, label: "搜索优化" },
     { key: "system" as const, label: "系统信息" },
   ]
 
@@ -1583,6 +2097,94 @@ function SettingsSection({
                 />
                 <p className="text-xs text-muted-foreground">用于生成分享链接与邮件中的绝对地址，留空则使用当前访问域名。</p>
               </div>
+            </>
+          ) : tab === "seo" ? (
+            <>
+              <div className="rounded-xl border border-border bg-secondary/30 p-3.5 text-xs leading-relaxed text-muted-foreground">
+                搜索引擎会读取以下信息。站点已自动提供 <span className="font-mono">/robots.txt</span>、<span className="font-mono">/sitemap.xml</span>、<span className="font-mono">/llms.txt</span> 与 <span className="font-mono">/feed.xml</span>。
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="seoTitle">SEO 标题</Label>
+                <Input
+                  id="seoTitle"
+                  value={settings.seoTitle}
+                  onChange={(e) => setSettings({ ...settings, seoTitle: e.target.value })}
+                  placeholder={settings.name || "留空使用站点名称"}
+                  maxLength={120}
+                />
+                <p className="text-xs text-muted-foreground">用于首页标题与搜索结果，建议 30-60 字。</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="seoDescription">SEO 描述</Label>
+                <Textarea
+                  id="seoDescription"
+                  value={settings.seoDescription}
+                  onChange={(e) => setSettings({ ...settings, seoDescription: e.target.value })}
+                  placeholder="一句话说明这个社区讨论什么"
+                  rows={3}
+                  maxLength={300}
+                />
+                <p className="text-right text-xs text-muted-foreground">{settings.seoDescription.length}/300</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="seoKeywords">关键词</Label>
+                <Input
+                  id="seoKeywords"
+                  value={settings.seoKeywords}
+                  onChange={(e) => setSettings({ ...settings, seoKeywords: e.target.value })}
+                  placeholder="社区,论坛,技术,讨论（逗号分隔）"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="seoImage">社交分享封面</Label>
+                <Input
+                  id="seoImage"
+                  value={settings.seoImage}
+                  onChange={(e) => setSettings({ ...settings, seoImage: e.target.value })}
+                  placeholder="/uploads/2026/01/cover.png 或 https://..."
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="seoTwitter">Twitter 账号</Label>
+                  <Input
+                    id="seoTwitter"
+                    value={settings.seoTwitter}
+                    onChange={(e) => setSettings({ ...settings, seoTwitter: e.target.value })}
+                    placeholder="@tide"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="seoGoogleVerify">Google 验证码</Label>
+                  <Input
+                    id="seoGoogleVerify"
+                    value={settings.seoGoogleVerify}
+                    onChange={(e) => setSettings({ ...settings, seoGoogleVerify: e.target.value })}
+                    placeholder="google-site-verification 内容"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="seoBingVerify">Bing 验证码</Label>
+                  <Input
+                    id="seoBingVerify"
+                    value={settings.seoBingVerify}
+                    onChange={(e) => setSettings({ ...settings, seoBingVerify: e.target.value })}
+                    placeholder="msvalidate.01 内容"
+                  />
+                </div>
+              </div>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">
+                <input
+                  type="checkbox"
+                  checked={settings.seoNoindex}
+                  onChange={(e) => setSettings({ ...settings, seoNoindex: e.target.checked })}
+                  className="mt-0.5 size-4 rounded border-border accent-[var(--primary)]"
+                />
+                <span>
+                  <span className="block text-sm font-medium">阻止搜索引擎收录</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">开启后所有页面返回 noindex，适合仍在调试的站点。</span>
+                </span>
+              </label>
             </>
           ) : (
             <>

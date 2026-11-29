@@ -1,7 +1,23 @@
+export interface UserGroup {
+  id: number
+  slug: string
+  name: string
+  description: string
+  color: string
+  isDefault: boolean
+  position: number
+  userCount: number
+  permissions: string[]
+  createdAt: string
+}
+
 export interface User {
   id: number
   nickname: string
   role: "admin" | "member"
+  groupId: number
+  group?: UserGroup
+  permissions?: string[]
   avatar: string
   bio: string
   status: string
@@ -64,6 +80,7 @@ export interface Post {
 
 export interface ThemeSettings {
   fabItems: string[]
+  fabLayout: "vertical" | "horizontal"
   feedImages: "none" | "right"
   darkTransition: boolean
 }
@@ -138,6 +155,7 @@ export interface EmojiPack {
   name: string
   position: number
   enabled: boolean
+  itemCount?: number
   createdAt: string
   items?: EmojiItem[]
 }

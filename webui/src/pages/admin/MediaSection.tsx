@@ -44,6 +44,7 @@ export function MediaSection() {
   const [summary, setSummary] = useState<MediaSummary>(EMPTY_SUMMARY)
   const [q, setQ] = useState("")
   const [status, setStatus] = useState("all")
+  const [kind, setKind] = useState("all")
   const [sort, setSort] = useState("newest")
   const [loading, setLoading] = useState(true)
   const [cleaning, setCleaning] = useState(false)
@@ -54,6 +55,7 @@ export function MediaSection() {
     setLoading(true)
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ status, sort })
+      if (kind !== "all") params.set("type", kind)
       if (q.trim()) params.set("q", q.trim())
       api<{ items: MediaItem[]; summary: MediaSummary }>(`/admin/media?${params.toString()}`)
         .then((data) => {
@@ -70,7 +72,7 @@ export function MediaSection() {
       alive = false
       clearTimeout(timer)
     }
-  }, [q, status, sort, refreshKey, toast])
+  }, [q, status, kind, sort, refreshKey, toast])
 
   async function cleanup() {
     if (summary.unused === 0) return
@@ -136,6 +138,19 @@ export function MediaSection() {
             </button>
           ))}
         </div>
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value)}
+          aria-label="按文件类型筛选"
+          className="h-9 rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <option value="all">全部格式</option>
+          <option value="jpg">JPG</option>
+          <option value="jpeg">JPEG</option>
+          <option value="png">PNG</option>
+          <option value="gif">GIF</option>
+          <option value="webp">WebP</option>
+        </select>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}

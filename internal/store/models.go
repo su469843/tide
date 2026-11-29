@@ -1,22 +1,96 @@
 package store
 
-import "time"
+import (
+	"strings"
+	"time"
+)
+
+type UserGroup struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	Slug        string    `gorm:"uniqueIndex;size:32;not null" json:"slug"`
+	Name        string    `gorm:"size:32;not null" json:"name"`
+	Description string    `gorm:"size:160" json:"description"`
+	Color       string    `gorm:"size:16" json:"color"`
+	Perms       string    `gorm:"size:500" json:"-"`
+	IsDefault   bool      `gorm:"index" json:"isDefault"`
+	Position    int       `gorm:"default:0" json:"position"`
+	UserCount   int64     `gorm:"-" json:"userCount"`
+	Permissions []string  `gorm:"-" json:"permissions,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+const (
+	PermAll         = "*"
+	PermAdminAccess = "admin.access"
+	PermContent     = "content.manage"
+	PermReports     = "reports.manage"
+	PermMembers     = "members.manage"
+	PermSettings    = "settings.manage"
+	PermTheme       = "theme.manage"
+	PermMedia       = "media.manage"
+	PermEmoji       = "emoji.manage"
+	PermAudit       = "audit.view"
+)
+
+func (g *UserGroup) PermissionList() []string {
+	if g == nil || strings.TrimSpace(g.Perms) == "" {
+		return []string{}
+	}
+	parts := strings.Split(g.Perms, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (g *UserGroup) Has(perm string) bool {
+	for _, p := range g.PermissionList() {
+		if p == PermAll || p == perm {
+			return true
+		}
+	}
+	return false
+}
+
+func (u *User) HasPermission(perm string) bool {
+	if u.Role == "admin" {
+		return true
+	}
+	return u.Group != nil && u.Group.Has(perm)
+}
+
+func (u *User) Hydrate() {
+	u.Permissions = []string{}
+	if u.Role == "admin" {
+		u.Permissions = []string{PermAll}
+		return
+	}
+	if u.Group != nil {
+		u.Permissions = u.Group.PermissionList()
+	}
+}
 
 type User struct {
-	ID           uint      `gorm:"primaryKey" json:"id"`
-	Username     string    `gorm:"uniqueIndex;size:32;not null" json:"-"`
-	Nickname     string    `gorm:"size:32" json:"nickname"`
-	Email        string    `gorm:"uniqueIndex;size:160;not null" json:"-"`
-	QQ           string    `gorm:"size:20" json:"-"`
-	PasswordHash string    `gorm:"size:255;not null" json:"-"`
-	Role         string    `gorm:"size:16;default:member;index" json:"role"`
-	Avatar       string    `gorm:"size:255" json:"avatar"`
-	Bio          string    `gorm:"size:255" json:"bio"`
-	Status       string    `gorm:"size:16;default:active" json:"status"`
-	TopicCount   int       `json:"topicCount"`
-	PostCount    int       `json:"postCount"`
-	CreatedAt    time.Time `json:"createdAt"`
-	LastSeenAt   time.Time `json:"lastSeenAt"`
+	ID           uint       `gorm:"primaryKey" json:"id"`
+	Username     string     `gorm:"uniqueIndex;size:32;not null" json:"-"`
+	Nickname     string     `gorm:"size:32" json:"nickname"`
+	Email        string     `gorm:"uniqueIndex;size:160;not null" json:"-"`
+	QQ           string     `gorm:"size:20" json:"-"`
+	PasswordHash string     `gorm:"size:255;not null" json:"-"`
+	Role         string     `gorm:"size:16;default:member;index" json:"role"`
+	GroupID      uint       `gorm:"index" json:"groupId"`
+	Group        *UserGroup `gorm:"foreignKey:GroupID" json:"group,omitempty"`
+	Permissions  []string   `gorm:"-" json:"permissions,omitempty"`
+	Avatar       string     `gorm:"size:255" json:"avatar"`
+	Bio          string     `gorm:"size:255" json:"bio"`
+	Status       string     `gorm:"size:16;default:active" json:"status"`
+	TopicCount   int        `json:"topicCount"`
+	PostCount    int        `json:"postCount"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	LastSeenAt   time.Time  `json:"lastSeenAt"`
 }
 
 type Session struct {
@@ -149,6 +223,7 @@ type EmojiPack struct {
 	Enabled   bool        `gorm:"default:true" json:"enabled"`
 	CreatedAt time.Time   `json:"createdAt"`
 	Items     []EmojiItem `gorm:"foreignKey:PackID" json:"items,omitempty"`
+	ItemCount int64       `gorm:"-" json:"itemCount"`
 }
 
 type EmojiItem struct {

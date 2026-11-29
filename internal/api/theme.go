@@ -15,6 +15,7 @@ var fabAllowed = []string{"home", "compose", "topics", "bookmarks", "me"}
 
 type themeSettings struct {
 	FabItems       []string `json:"fabItems"`
+	FabLayout      string   `json:"fabLayout"`
 	FeedImages     string   `json:"feedImages"`
 	DarkTransition bool     `json:"darkTransition"`
 }
@@ -22,6 +23,7 @@ type themeSettings struct {
 func defaultTheme() themeSettings {
 	return themeSettings{
 		FabItems:       append([]string{}, fabAllowed...),
+		FabLayout:      "vertical",
 		FeedImages:     "right",
 		DarkTransition: true,
 	}
@@ -44,6 +46,10 @@ func readTheme(db *gorm.DB) themeSettings {
 	switch store.GetSetting(db, "theme.feed_images", "right") {
 	case "none", "right":
 		out.FeedImages = store.GetSetting(db, "theme.feed_images", "right")
+	}
+	switch store.GetSetting(db, "theme.fab_layout", "vertical") {
+	case "vertical", "horizontal":
+		out.FabLayout = store.GetSetting(db, "theme.fab_layout", "vertical")
 	}
 	out.DarkTransition = store.GetSetting(db, "theme.dark_transition", "true") == "true"
 	return out
@@ -72,6 +78,7 @@ func (s *Server) adminTheme(w http.ResponseWriter, r *http.Request) {
 
 type themeReq struct {
 	FabItems       []string `json:"fabItems"`
+	FabLayout      string   `json:"fabLayout"`
 	FeedImages     string   `json:"feedImages"`
 	DarkTransition bool     `json:"darkTransition"`
 }
@@ -87,6 +94,14 @@ func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "悬浮菜单至少保留一个入口，且只支持首页、发帖、话题、收藏、我的")
 		return
 	}
+	layout := strings.TrimSpace(req.FabLayout)
+	if layout == "" {
+		layout = "vertical"
+	}
+	if layout != "vertical" && layout != "horizontal" {
+		fail(w, http.StatusBadRequest, "无效的悬浮菜单展开方向")
+		return
+	}
 	if req.FeedImages != "none" && req.FeedImages != "right" {
 		fail(w, http.StatusBadRequest, "无效的信息流配图模式")
 		return
@@ -94,6 +109,7 @@ func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
 	raw, _ := json.Marshal(items)
 	db := s.DB()
 	store.SetSetting(db, "theme.fab_items", string(raw))
+	store.SetSetting(db, "theme.fab_layout", layout)
 	store.SetSetting(db, "theme.feed_images", req.FeedImages)
 	store.SetSetting(db, "theme.dark_transition", boolStr(req.DarkTransition))
 	s.audit(currentUser(r).ID, "theme.update", "theme", 0, "更新主题配置")

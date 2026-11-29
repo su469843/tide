@@ -173,18 +173,45 @@ func (s *Server) adminUpdateReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
-	limit := 50
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, ok := strconvUint(v); ok && n > 0 && n <= 200 {
-			limit = int(n)
-		}
+	db := s.DB()
+	page, size := pageParams(r)
+	tx := db.Model(&store.AuditLog{})
+	if action := strings.TrimSpace(r.URL.Query().Get("action")); action != "" && action != "all" {
+		tx = tx.Where("action LIKE ?", action+"%")
 	}
+	if q := strings.TrimSpace(r.URL.Query().Get("q")); q != "" {
+		like := "%" + q + "%"
+		tx = tx.Where("action LIKE ? OR detail LIKE ? OR target_type LIKE ?", like, like, like)
+	}
+	var total int64
+	tx.Count(&total)
 	var items []store.AuditLog
-	s.DB().Preload("Actor").Order("id desc").Limit(limit).Find(&items)
+	tx.Preload("Actor").Order("id desc").Offset((page - 1) * size).Limit(size).Find(&items)
 	if items == nil {
 		items = []store.AuditLog{}
 	}
-	ok(w, map[string]any{"items": items})
+	ok(w, map[string]any{"items": items, "total": total, "page": page, "size": size})
+}
+
+func (s *Server) adminDeleteReport(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的举报编号")
+		return
+	}
+	db := s.DB()
+	var rep store.Report
+	if err := db.First(&rep, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "举报不存在")
+		return
+	}
+	if err := db.Delete(&rep).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "删除失败")
+		return
+	}
+	s.audit(u.ID, "report.delete", rep.TargetType, rep.TargetID, "删除举报记录")
+	ok(w, map[string]any{"deleted": true})
 }
 
 func (s *Server) adminResetPassword(w http.ResponseWriter, r *http.Request) {

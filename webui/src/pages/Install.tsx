@@ -244,7 +244,7 @@ export function InstallPage() {
           </Card>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
-            Powered by Tide · 安装完成后所有配置保存在 data/config.json
+            由 Tide 驱动 · 安装完成后所有配置保存在 data/config.json
           </p>
         </div>
       </div>

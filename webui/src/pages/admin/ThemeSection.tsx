@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, Bookmark, Hash, Home, Image, ImageOff, PenLine, Smartphone, User } from "lucide-react"
+import { ArrowLeft, Bookmark, Hash, Home, Image, ImageOff, MoveHorizontal, MoveVertical, PenLine, Smartphone, User } from "lucide-react"
 import { api } from "@/lib/api"
 import type { ThemeSettings } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -19,6 +19,7 @@ const FAB_OPTIONS = [
 
 const DEFAULT_THEME: ThemeSettings = {
   fabItems: FAB_OPTIONS.map((x) => x.key),
+  fabLayout: "vertical",
   feedImages: "right",
   darkTransition: true,
 }
@@ -133,6 +134,35 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
             )
           })}
         </div>
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-muted-foreground">展开方向</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[
+              { key: "vertical" as const, title: "垂直展开", desc: "图标与文字逐行排列，适合入口较多时阅读。", icon: MoveVertical },
+              { key: "horizontal" as const, title: "水平展开", desc: "入口横向排列，占用高度更小，单手更易点按。", icon: MoveHorizontal },
+            ].map((opt) => {
+              const Icon = opt.icon
+              const on = theme.fabLayout === opt.key
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setTheme({ ...theme, fabLayout: opt.key })}
+                  className={cn(
+                    "flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors",
+                    on ? "border-foreground/30 bg-secondary/60" : "border-border hover:bg-secondary/40",
+                  )}
+                >
+                  <Icon className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    <span className="block text-[13px] font-medium">{opt.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{opt.desc}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
         <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
           <Smartphone className="size-3.5 shrink-0" />
           悬浮菜单仅在手机端出现，顺序固定为首页、发帖、话题、收藏、我的。
@@ -188,7 +218,7 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
         <div>
           <h2 className="text-sm font-medium">暗色切换</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            使用浏览器 View Transitions，从点击位置扩散圆形遮罩完成明暗切换，与 demo.naigou.cn 的动画一致。
+            从点击位置扩散圆形遮罩完成明暗切换，只执行 transform 动画，减少重绘与卡顿。
           </p>
         </div>
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">

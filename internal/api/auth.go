@@ -50,7 +50,8 @@ func (s *Server) loadUser(next http.Handler) http.Handler {
 			var sess store.Session
 			if db.First(&sess, "token = ?", c.Value).Error == nil && sess.ExpiresAt.After(time.Now()) {
 				var u store.User
-				if db.First(&u, sess.UserID).Error == nil && u.Status == "active" {
+				if db.Preload("Group").First(&u, sess.UserID).Error == nil && u.Status == "active" {
+					u.Hydrate()
 					r = r.WithContext(context.WithValue(r.Context(), ctxUserKey, &u))
 				}
 			}
@@ -69,20 +70,37 @@ func (s *Server) requireUser(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) requireAdmin(next http.Handler) http.Handler {
+func (s *Server) requireAdminAccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := currentUser(r)
 		if u == nil {
 			fail(w, http.StatusUnauthorized, "请先登录")
 			return
 		}
-		if u.Role != "admin" {
-			fail(w, http.StatusForbidden, "需要管理员权限")
+		if !u.HasPermission(store.PermAdminAccess) {
+			fail(w, http.StatusForbidden, "需要管理权限")
 			return
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) requirePermission(perm string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			u := currentUser(r)
+			if u == nil {
+				fail(w, http.StatusUnauthorized, "请先登录")
+				return
+			}
+			if !u.HasPermission(perm) {
+				fail(w, http.StatusForbidden, "缺少所需权限")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID uint) error {
@@ -179,8 +197,14 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	role := "member"
 	var total int64
 	db.Model(&store.User{}).Count(&total)
+	var group store.UserGroup
 	if total == 0 {
 		role = "admin"
+		db.Where("slug = ?", "admin").First(&group)
+	} else {
+		if db.Where("is_default = ?", true).Order("position asc").First(&group).Error != nil {
+			db.Where("slug = ?", "member").First(&group)
+		}
 	}
 	now := time.Now()
 	mode := store.GetSetting(db, "site.avatar_mode", "cartoon")
@@ -193,6 +217,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		QQ:           req.QQ,
 		PasswordHash: string(hash),
 		Role:         role,
+		GroupID:      group.ID,
 		Avatar:       avatar,
 		Bio:          "",
 		Status:       "active",
@@ -211,6 +236,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "登录状态创建失败")
 		return
 	}
+	if group.ID != 0 {
+		user.Group = &group
+	}
+	user.Hydrate()
 	ok(w, user)
 }
 
@@ -232,7 +261,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	identity := trim(req.Identity)
 	var user store.User
-	err := db.First(&user, "username = ? OR email = ?", identity, strings.ToLower(identity)).Error
+	err := db.Preload("Group").First(&user, "username = ? OR email = ?", identity, strings.ToLower(identity)).Error
 	if err != nil {
 		fail(w, http.StatusUnauthorized, "账号或密码错误")
 		return
@@ -250,6 +279,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "登录失败")
 		return
 	}
+	user.Hydrate()
 	ok(w, user)
 }
 

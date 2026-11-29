@@ -30,6 +30,14 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
 		"avatarCustom":     store.GetSetting(db, "site.avatar_custom", ""),
 		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
+		"seoTitle":         store.GetSetting(db, "site.seo_title", ""),
+		"seoDescription":   store.GetSetting(db, "site.seo_description", ""),
+		"seoKeywords":      store.GetSetting(db, "site.seo_keywords", ""),
+		"seoImage":         store.GetSetting(db, "site.seo_image", ""),
+		"seoTwitter":       store.GetSetting(db, "site.seo_twitter", ""),
+		"seoGoogleVerify":  store.GetSetting(db, "site.seo_google_verify", ""),
+		"seoBingVerify":    store.GetSetting(db, "site.seo_bing_verify", ""),
+		"seoNoindex":       store.GetSetting(db, "site.seo_noindex", "false") == "true",
 	})
 }
 
@@ -40,6 +48,14 @@ type settingsReq struct {
 	AvatarMode       string `json:"avatarMode"`
 	AvatarCustom     string `json:"avatarCustom"`
 	RegistrationOpen bool   `json:"registrationOpen"`
+	SeoTitle         string `json:"seoTitle"`
+	SeoDescription   string `json:"seoDescription"`
+	SeoKeywords      string `json:"seoKeywords"`
+	SeoImage         string `json:"seoImage"`
+	SeoTwitter       string `json:"seoTwitter"`
+	SeoGoogleVerify  string `json:"seoGoogleVerify"`
+	SeoBingVerify    string `json:"seoBingVerify"`
+	SeoNoindex       bool   `json:"seoNoindex"`
 }
 
 func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
@@ -81,6 +97,33 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "站点域名格式不正确")
 		return
 	}
+	seoTitle := trim(req.SeoTitle)
+	seoDesc := trim(req.SeoDescription)
+	seoKeywords := trim(req.SeoKeywords)
+	seoImage := trim(req.SeoImage)
+	seoTwitter := strings.TrimPrefix(trim(req.SeoTwitter), "@")
+	googleVerify := trim(req.SeoGoogleVerify)
+	bingVerify := trim(req.SeoBingVerify)
+	if len([]rune(seoTitle)) > 70 {
+		fail(w, http.StatusBadRequest, "SEO 标题不能超过 70 字")
+		return
+	}
+	if len([]rune(seoDesc)) > 200 {
+		fail(w, http.StatusBadRequest, "SEO 描述不能超过 200 字")
+		return
+	}
+	if len([]rune(seoKeywords)) > 200 {
+		fail(w, http.StatusBadRequest, "SEO 关键词不能超过 200 字")
+		return
+	}
+	if seoImage != "" && !validAvatarURL(seoImage) {
+		fail(w, http.StatusBadRequest, "分享图需为 http(s) 链接或站内上传文件")
+		return
+	}
+	if len([]rune(seoTwitter)) > 40 || len([]rune(googleVerify)) > 120 || len([]rune(bingVerify)) > 120 {
+		fail(w, http.StatusBadRequest, "SEO 社交或验证信息过长")
+		return
+	}
 	db := s.DB()
 	store.SetSetting(db, "site.name", req.Name)
 	store.SetSetting(db, "site.tagline", req.Tagline)
@@ -88,6 +131,14 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "site.avatar_mode", avatarMode)
 	store.SetSetting(db, "site.avatar_custom", avatarCustom)
 	store.SetSetting(db, "site.registration_open", boolStr(req.RegistrationOpen))
+	store.SetSetting(db, "site.seo_title", seoTitle)
+	store.SetSetting(db, "site.seo_description", seoDesc)
+	store.SetSetting(db, "site.seo_keywords", seoKeywords)
+	store.SetSetting(db, "site.seo_image", seoImage)
+	store.SetSetting(db, "site.seo_twitter", seoTwitter)
+	store.SetSetting(db, "site.seo_google_verify", googleVerify)
+	store.SetSetting(db, "site.seo_bing_verify", bingVerify)
+	store.SetSetting(db, "site.seo_noindex", boolStr(req.SeoNoindex))
 	s.cfg.SiteName = req.Name
 	s.cfg.Tagline = req.Tagline
 	_ = s.cfg.Save()
@@ -212,12 +263,16 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 	var total int64
 	tx.Count(&total)
 	var users []store.User
-	tx.Order("id asc").Offset((page - 1) * size).Limit(size).Find(&users)
+	tx.Preload("Group").Order("id asc").Offset((page - 1) * size).Limit(size).Find(&users)
+	for i := range users {
+		users[i].Hydrate()
+	}
 	ok(w, map[string]any{"items": users, "total": total})
 }
 
 type adminUserReq struct {
 	Role     string `json:"role"`
+	GroupID  *uint  `json:"groupId"`
 	Status   string `json:"status"`
 	Nickname string `json:"nickname"`
 }
@@ -241,6 +296,23 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updates := map[string]any{}
+	if req.GroupID != nil {
+		var group store.UserGroup
+		if err := db.First(&group, *req.GroupID).Error; err != nil {
+			fail(w, http.StatusBadRequest, "用户组不存在")
+			return
+		}
+		if user.ID == me.ID && !group.Has(store.PermAdminAccess) {
+			fail(w, http.StatusBadRequest, "不能移除自己的管理权限")
+			return
+		}
+		updates["group_id"] = group.ID
+		if group.Slug == "admin" {
+			updates["role"] = "admin"
+		} else if user.Role == "admin" {
+			updates["role"] = "member"
+		}
+	}
 	if req.Role != "" {
 		if req.Role != "admin" && req.Role != "member" {
 			fail(w, http.StatusBadRequest, "无效的角色")

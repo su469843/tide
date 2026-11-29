@@ -114,11 +114,33 @@ func (s *Server) adminEmoji(w http.ResponseWriter, r *http.Request) {
 	var packs []store.EmojiPack
 	db.Order("position asc, id asc").Find(&packs)
 	for i := range packs {
-		var items []store.EmojiItem
-		db.Where("pack_id = ?", packs[i].ID).Order("position asc, id asc").Find(&items)
-		packs[i].Items = items
+		var count int64
+		db.Model(&store.EmojiItem{}).Where("pack_id = ?", packs[i].ID).Count(&count)
+		packs[i].ItemCount = count
 	}
 	ok(w, map[string]any{"packs": packs})
+}
+
+func (s *Server) adminEmojiPack(w http.ResponseWriter, r *http.Request) {
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的表情包编号")
+		return
+	}
+	db := s.DB()
+	var pack store.EmojiPack
+	if err := db.First(&pack, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "表情包不存在")
+		return
+	}
+	var items []store.EmojiItem
+	db.Where("pack_id = ?", pack.ID).Order("position asc, id asc").Find(&items)
+	if items == nil {
+		items = []store.EmojiItem{}
+	}
+	pack.Items = items
+	pack.ItemCount = int64(len(items))
+	ok(w, pack)
 }
 
 type emojiPackReq struct {

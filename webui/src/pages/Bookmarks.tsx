@@ -52,8 +52,7 @@ export function BookmarksPage() {
     <div className="mx-auto w-full max-w-[720px]">
       <div className="flex items-center justify-between">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Tide · Saved</p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-tight">我的收藏</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight">我的收藏</h1>
         </div>
         <Button variant="ghost" size="sm" asChild className="-mr-2">
           <Link to="/">

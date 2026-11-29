@@ -13,6 +13,7 @@ import (
 
 	"github.com/hk0/tide/internal/config"
 	"github.com/hk0/tide/internal/render"
+	"github.com/hk0/tide/internal/store"
 	"github.com/hk0/tide/webui"
 )
 
@@ -104,43 +105,55 @@ func (s *Server) Router() http.Handler {
 			})
 
 			pub.Group(func(adm chi.Router) {
-				adm.Use(s.requireUser, s.requireAdmin)
+				perm := s.requirePermission
+				adm.Use(s.requireUser, s.requireAdminAccess)
 				adm.Get("/admin/stats", s.adminStats)
-				adm.Get("/admin/settings", s.getSettings)
-				adm.Put("/admin/settings", s.updateSettings)
-				adm.Get("/admin/theme", s.adminTheme)
-				adm.Put("/admin/theme", s.updateTheme)
-				adm.Post("/admin/categories", s.createCategory)
-				adm.Put("/admin/categories/{id}", s.updateCategory)
-				adm.Delete("/admin/categories/{id}", s.deleteCategory)
-				adm.Get("/admin/users", s.adminUsers)
-				adm.Put("/admin/users/{id}", s.adminUpdateUser)
-				adm.Post("/admin/users/{id}/password", s.adminResetPassword)
-				adm.Get("/admin/topics", s.adminListTopics)
-				adm.Put("/admin/topics/{id}", s.adminUpdateTopic)
-				adm.Delete("/admin/topics/{id}", s.adminDeleteTopic)
-				adm.Get("/admin/posts", s.adminListPosts)
-				adm.Delete("/admin/posts/{id}", s.adminDeletePost)
-				adm.Get("/admin/reports", s.adminListReports)
-				adm.Put("/admin/reports/{id}", s.adminUpdateReport)
-				adm.Get("/admin/audit", s.adminAudit)
-				adm.Get("/admin/tags", s.adminTags)
-				adm.Put("/admin/tags/{id}", s.updateTag)
-				adm.Delete("/admin/tags/{id}", s.deleteTag)
-				adm.Get("/admin/media", s.adminMedia)
-				adm.Post("/admin/media/cleanup", s.cleanupUnusedMedia)
-				adm.Get("/admin/emoji", s.adminEmoji)
-				adm.Post("/admin/emoji/packs", s.createEmojiPack)
-				adm.Put("/admin/emoji/packs/{id}", s.updateEmojiPack)
-				adm.Delete("/admin/emoji/packs/{id}", s.deleteEmojiPack)
-				adm.Post("/admin/emoji/items", s.createEmojiItem)
-				adm.Put("/admin/emoji/items/{id}", s.updateEmojiItem)
-				adm.Delete("/admin/emoji/items/{id}", s.deleteEmojiItem)
+				adm.With(perm(store.PermSettings)).Get("/admin/settings", s.getSettings)
+				adm.With(perm(store.PermSettings)).Put("/admin/settings", s.updateSettings)
+				adm.With(perm(store.PermTheme)).Get("/admin/theme", s.adminTheme)
+				adm.With(perm(store.PermTheme)).Put("/admin/theme", s.updateTheme)
+				adm.With(perm(store.PermContent)).Post("/admin/categories", s.createCategory)
+				adm.With(perm(store.PermContent)).Put("/admin/categories/{id}", s.updateCategory)
+				adm.With(perm(store.PermContent)).Delete("/admin/categories/{id}", s.deleteCategory)
+				adm.With(perm(store.PermMembers)).Get("/admin/users", s.adminUsers)
+				adm.With(perm(store.PermMembers)).Put("/admin/users/{id}", s.adminUpdateUser)
+				adm.With(perm(store.PermMembers)).Post("/admin/users/{id}/password", s.adminResetPassword)
+				adm.With(perm(store.PermContent)).Get("/admin/topics", s.adminListTopics)
+				adm.With(perm(store.PermContent)).Put("/admin/topics/{id}", s.adminUpdateTopic)
+				adm.With(perm(store.PermContent)).Delete("/admin/topics/{id}", s.adminDeleteTopic)
+				adm.With(perm(store.PermContent)).Get("/admin/posts", s.adminListPosts)
+				adm.With(perm(store.PermContent)).Delete("/admin/posts/{id}", s.adminDeletePost)
+				adm.With(perm(store.PermReports)).Get("/admin/reports", s.adminListReports)
+				adm.With(perm(store.PermReports)).Put("/admin/reports/{id}", s.adminUpdateReport)
+				adm.With(perm(store.PermReports)).Delete("/admin/reports/{id}", s.adminDeleteReport)
+				adm.With(perm(store.PermAudit)).Get("/admin/audit", s.adminAudit)
+				adm.With(perm(store.PermContent)).Get("/admin/tags", s.adminTags)
+				adm.With(perm(store.PermContent)).Put("/admin/tags/{id}", s.updateTag)
+				adm.With(perm(store.PermContent)).Delete("/admin/tags/{id}", s.deleteTag)
+				adm.With(perm(store.PermMedia)).Get("/admin/media", s.adminMedia)
+				adm.With(perm(store.PermMedia)).Post("/admin/media/cleanup", s.cleanupUnusedMedia)
+				adm.With(perm(store.PermEmoji)).Get("/admin/emoji", s.adminEmoji)
+				adm.With(perm(store.PermEmoji)).Get("/admin/emoji/packs/{id}", s.adminEmojiPack)
+				adm.With(perm(store.PermEmoji)).Post("/admin/emoji/packs", s.createEmojiPack)
+				adm.With(perm(store.PermEmoji)).Put("/admin/emoji/packs/{id}", s.updateEmojiPack)
+				adm.With(perm(store.PermEmoji)).Delete("/admin/emoji/packs/{id}", s.deleteEmojiPack)
+				adm.With(perm(store.PermEmoji)).Post("/admin/emoji/items", s.createEmojiItem)
+				adm.With(perm(store.PermEmoji)).Put("/admin/emoji/items/{id}", s.updateEmojiItem)
+				adm.With(perm(store.PermEmoji)).Delete("/admin/emoji/items/{id}", s.deleteEmojiItem)
+				adm.With(perm(store.PermMembers)).Get("/admin/groups", s.adminGroups)
+				adm.With(perm(store.PermMembers)).Post("/admin/groups", s.adminCreateGroup)
+				adm.With(perm(store.PermMembers)).Put("/admin/groups/{id}", s.adminUpdateGroup)
+				adm.With(perm(store.PermMembers)).Delete("/admin/groups/{id}", s.adminDeleteGroup)
 			})
 		})
 	})
 
 	r.Handle("/uploads/*", http.StripPrefix("/uploads/", http.FileServer(http.Dir("data/uploads"))))
+	r.Get("/robots.txt", s.seoRobots)
+	r.Get("/sitemap.xml", s.sitemapXML)
+	r.Get("/llms.txt", s.llmsTxt)
+	r.Get("/feed.xml", s.rssFeed)
+	r.Get("/rss.xml", s.rssFeed)
 	r.NotFound(s.serveSPA)
 	return r
 }
@@ -179,9 +192,17 @@ func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "index.html not found", http.StatusNotFound)
 		return
 	}
+	html := string(data)
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		meta := s.buildSEO(r)
+		html = s.injectSEO(html, meta)
+		if meta.Robots != "" && strings.HasPrefix(meta.Robots, "noindex") {
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		}
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(data)
+	_, _ = w.Write([]byte(html))
 }
 
 func contentType(name string) string {
