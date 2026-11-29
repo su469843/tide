@@ -57,6 +57,7 @@ type Topic struct {
 	UpdatedAt      time.Time `json:"updatedAt"`
 	Category       *Category `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
 	User           *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	Tags           []Tag     `gorm:"many2many:topic_tags;" json:"tags,omitempty"`
 }
 
 type Post struct {
@@ -74,15 +75,65 @@ type Post struct {
 }
 
 type Reaction struct {
-	ID         uint      `gorm:"primaryKey"`
-	UserID     uint      `gorm:"uniqueIndex:idx_reaction_unique"`
-	TargetType string    `gorm:"size:8;uniqueIndex:idx_reaction_unique"`
-	TargetID   uint      `gorm:"uniqueIndex:idx_reaction_unique"`
-	Kind       string    `gorm:"size:16;uniqueIndex:idx_reaction_unique;default:like"`
+	ID         uint   `gorm:"primaryKey"`
+	UserID     uint   `gorm:"uniqueIndex:idx_reaction_unique"`
+	TargetType string `gorm:"size:8;uniqueIndex:idx_reaction_unique"`
+	TargetID   uint   `gorm:"uniqueIndex:idx_reaction_unique"`
+	Kind       string `gorm:"size:16;uniqueIndex:idx_reaction_unique;default:like"`
 	CreatedAt  time.Time
 }
 
 type Setting struct {
 	Key   string `gorm:"primaryKey;size:64"`
 	Value string `gorm:"type:text"`
+}
+
+type Tag struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Name      string    `gorm:"size:32;not null" json:"name"`
+	Slug      string    `gorm:"uniqueIndex;size:32;not null" json:"slug"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type Bookmark struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    uint      `gorm:"uniqueIndex:idx_bookmark_user_topic" json:"userId"`
+	TopicID   uint      `gorm:"uniqueIndex:idx_bookmark_user_topic" json:"topicId"`
+	CreatedAt time.Time `json:"createdAt"`
+	Topic     *Topic    `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
+}
+
+type Notification struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    uint      `gorm:"index:idx_notification_user_read" json:"-"`
+	ActorID   uint      `gorm:"index" json:"actorId"`
+	Type      string    `gorm:"size:24;index" json:"type"`
+	TopicID   uint      `gorm:"index" json:"topicId"`
+	PostID    uint      `json:"postId"`
+	Read      bool      `gorm:"index:idx_notification_user_read;default:false" json:"read"`
+	CreatedAt time.Time `json:"createdAt"`
+	Actor     *User     `gorm:"foreignKey:ActorID" json:"actor,omitempty"`
+	Topic     *Topic    `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
+}
+
+type Report struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	ReporterID uint      `gorm:"index" json:"reporterId"`
+	TargetType string    `gorm:"size:8;index" json:"targetType"`
+	TargetID   uint      `gorm:"index" json:"targetId"`
+	Reason     string    `gorm:"size:500" json:"reason"`
+	Status     string    `gorm:"size:16;default:open;index" json:"status"`
+	CreatedAt  time.Time `json:"createdAt"`
+	Reporter   *User     `gorm:"foreignKey:ReporterID" json:"reporter,omitempty"`
+}
+
+type AuditLog struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	ActorID    uint      `gorm:"index" json:"actorId"`
+	Action     string    `gorm:"size:32;index" json:"action"`
+	TargetType string    `gorm:"size:16" json:"targetType"`
+	TargetID   uint      `json:"targetId"`
+	Detail     string    `gorm:"size:500" json:"detail"`
+	CreatedAt  time.Time `json:"createdAt"`
+	Actor      *User     `gorm:"foreignKey:ActorID" json:"actor,omitempty"`
 }

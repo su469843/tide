@@ -26,6 +26,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{
 		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
 		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
+		"domain":           store.GetSetting(db, "site.domain", ""),
 		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
 	})
 }
@@ -33,6 +34,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 type settingsReq struct {
 	Name             string `json:"name"`
 	Tagline          string `json:"tagline"`
+	Domain           string `json:"domain"`
 	RegistrationOpen bool   `json:"registrationOpen"`
 }
 
@@ -51,9 +53,15 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "站点标语不能超过 80 字")
 		return
 	}
+	domain := normalizeDomain(req.Domain)
+	if strings.TrimSpace(req.Domain) != "" && domain == "" {
+		fail(w, http.StatusBadRequest, "站点域名格式不正确")
+		return
+	}
 	db := s.DB()
 	store.SetSetting(db, "site.name", req.Name)
 	store.SetSetting(db, "site.tagline", req.Tagline)
+	store.SetSetting(db, "site.domain", domain)
 	store.SetSetting(db, "site.registration_open", boolStr(req.RegistrationOpen))
 	s.cfg.SiteName = req.Name
 	s.cfg.Tagline = req.Tagline
@@ -174,7 +182,7 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 	tx := db.Model(&store.User{})
 	if q != "" {
 		like := "%" + q + "%"
-		tx = tx.Where("username LIKE ? OR email LIKE ?", like, like)
+		tx = tx.Where("username LIKE ? OR email LIKE ? OR nickname LIKE ?", like, like, like)
 	}
 	var total int64
 	tx.Count(&total)
@@ -254,13 +262,11 @@ func (s *Server) adminDeleteTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "主题不存在")
 		return
 	}
-	db.Model(&topic).Update("deleted", true)
-	if topic.Category != nil && topic.Category.TopicCount > 0 {
-		db.Model(&store.Category{}).Where("id = ?", topic.CategoryID).UpdateColumn("topic_count", topic.Category.TopicCount-1)
+	if err := s.removeTopic(&topic); err != nil {
+		fail(w, http.StatusInternalServerError, "删除失败")
+		return
 	}
-	if u := topic.User; u != nil && u.TopicCount > 0 {
-		db.Model(&store.User{}).Where("id = ?", topic.UserID).UpdateColumn("topic_count", u.TopicCount-1)
-	}
+	s.audit(currentUser(r).ID, "topic.delete", "topic", topic.ID, topic.Title)
 	ok(w, map[string]any{"deleted": true})
 }
 
@@ -276,14 +282,10 @@ func (s *Server) adminDeletePost(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "回复不存在")
 		return
 	}
-	db.Model(&post).Update("deleted", true)
-	var topic store.Topic
-	if err := db.First(&topic, post.TopicID).Error; err == nil {
-		n := topic.ReplyCount - 1
-		if n < 0 {
-			n = 0
-		}
-		db.Model(&store.Topic{}).Where("id = ?", topic.ID).UpdateColumn("reply_count", n)
+	if err := s.removePost(&post); err != nil {
+		fail(w, http.StatusInternalServerError, "删除失败")
+		return
 	}
+	s.audit(currentUser(r).ID, "post.delete", "post", post.ID, "")
 	ok(w, map[string]any{"deleted": true})
 }

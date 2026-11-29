@@ -1,6 +1,22 @@
 import { useEffect, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom"
-import { Waves, Search, Moon, Sun, PenLine, LogOut, Settings, User as UserIcon, Shield, Home } from "lucide-react"
+import {
+  Waves,
+  Search,
+  Moon,
+  Sun,
+  PenLine,
+  LogOut,
+  Settings,
+  User as UserIcon,
+  Shield,
+  Home,
+  X,
+  Bell,
+  Bookmark,
+  Hash,
+  LayoutGrid,
+} from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -32,6 +48,29 @@ export function Layout() {
   const isAdmin = pathname.startsWith("/admin")
   const [q, setQ] = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
+  const [unread, setUnread] = useState(0)
+
+  useEffect(() => {
+    if (!user) {
+      setUnread(0)
+      return
+    }
+    api<{ unread: number }>("/notifications/unread")
+      .then((d) => setUnread(d.unread || 0))
+      .catch(() => {})
+  }, [user, pathname])
+
+  function bang(e: React.MouseEvent<HTMLElement>) {
+    const x = e.clientX
+    const y = e.clientY
+    const ripple = document.createElement("span")
+    ripple.className = "theme-bang"
+    ripple.style.left = `${x}px`
+    ripple.style.top = `${y}px`
+    document.body.appendChild(ripple)
+    window.setTimeout(() => ripple.remove(), 620)
+    toggleDark()
+  }
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -62,6 +101,8 @@ export function Layout() {
   }
 
   const name = site?.name || "潮汐 Tide"
+
+  if (isAdmin) return <Outlet />
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -96,7 +137,7 @@ export function Layout() {
             <Search className="size-[18px]" />
           </Button>
 
-          <Button variant="ghost" size="icon" className="rounded-lg" onClick={toggleDark} aria-label="切换主题">
+          <Button variant="ghost" size="icon" className="rounded-lg" onClick={bang} aria-label="切换主题">
             {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
           </Button>
 
@@ -124,6 +165,26 @@ export function Layout() {
                 <DropdownMenuItem asChild>
                   <Link to={`/u/${user.id}`}>
                     <UserIcon className="size-4" /> 个人主页
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/notifications" className="flex items-center">
+                    <Bell className="size-4" /> 通知
+                    {unread > 0 && (
+                      <span className="ml-auto rounded-full bg-coral px-1.5 font-mono text-[10px] leading-4 text-white">
+                        {unread}
+                      </span>
+                    )}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/bookmarks">
+                    <Bookmark className="size-4" /> 我的收藏
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/tags">
+                    <Hash className="size-4" /> 标签
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -180,25 +241,7 @@ export function Layout() {
         </div>
       </footer>
 
-      <nav
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-40 flex justify-center pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden",
-          (isAuthPage || isAdmin) && "hidden",
-        )}
-      >
-        <div className="glass flex items-center gap-1 rounded-[28px] border border-border p-1.5">
-          <DockLink to="/" end icon={Home} label="首页" />
-          <button
-            onClick={() => setSearchOpen(true)}
-            aria-label="搜索"
-            className="grid size-[46px] place-items-center rounded-2xl text-foreground/70 transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            <Search className="size-[21px]" />
-          </button>
-          <DockLink to="/new" icon={PenLine} label="发帖" />
-          <DockLink to={user ? `/u/${user.id}` : "/login"} icon={UserIcon} label="我的" />
-        </div>
-      </nav>
+      {!isAuthPage && <MobileNav onSearch={() => setSearchOpen(true)} />}
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent className="top-[14vh] max-w-[560px] translate-y-0 gap-0 overflow-hidden p-0 [&>button]:hidden">
@@ -235,20 +278,112 @@ export function Layout() {
   )
 }
 
-function DockLink({ to, end, icon: Icon, label }: { to: string; end?: boolean; icon: typeof Home; label: string }) {
+function MobileNav({ onSearch }: { onSearch: () => void }) {
+  const { user, dark, toggleDark } = useApp()
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  const [unread, setUnread] = useState(0)
+
+  useEffect(() => {
+    setOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!user || !open) return
+    api<{ unread: number }>("/notifications/unread")
+      .then((d) => setUnread(d.unread || 0))
+      .catch(() => {})
+  }, [user, open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open])
+
+  const items: { label: string; icon: typeof Home; to?: string; onClick?: () => void; badge?: boolean }[] = [
+    { label: "首页", icon: Home, to: "/" },
+    { label: "标签", icon: Hash, to: "/tags" },
+    { label: "搜索", icon: Search, onClick: onSearch },
+    { label: "发帖", icon: PenLine, to: user ? "/new" : "/login" },
+    { label: "通知", icon: Bell, to: "/notifications", badge: unread > 0 },
+    { label: "收藏", icon: Bookmark, to: "/bookmarks" },
+    { label: "我的", icon: UserIcon, to: user ? `/u/${user.id}` : "/login" },
+    { label: dark ? "浅色" : "深色", icon: dark ? Sun : Moon, onClick: toggleDark },
+  ]
+
+  const glass =
+    "border border-white/25 bg-white/55 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-white/[0.08]"
+
   return (
-    <NavLink
-      to={to}
-      end={end}
-      aria-label={label}
-      className={({ isActive }) =>
-        cn(
-          "grid size-[46px] place-items-center rounded-2xl transition-colors",
-          isActive ? "bg-secondary text-foreground" : "text-foreground/70 hover:bg-secondary hover:text-foreground",
-        )
-      }
-    >
-      <Icon className="size-[21px]" />
-    </NavLink>
+    <>
+      {open && (
+        <button
+          aria-label="关闭导航"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-40 border-0 bg-background/60 backdrop-blur-[3px] md:hidden"
+        />
+      )}
+      <div className="fixed bottom-[calc(18px+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end gap-2.5 md:hidden">
+        {open && (
+          <div className={cn("fab-item w-[236px] rounded-[22px] p-2.5 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.5)]", glass)}>
+            <div className="grid grid-cols-4 gap-1">
+              {items.map((it) => {
+                const Icon = it.icon
+                const active = it.to && (it.to === "/" ? pathname === "/" : pathname.startsWith(it.to))
+                const cls = cn(
+                  "relative grid aspect-square place-items-center rounded-[14px] border border-transparent text-muted-foreground transition-colors",
+                  "hover:border-black/5 hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10",
+                  "active:border-transparent active:bg-foreground active:text-background",
+                  active && "text-foreground",
+                )
+                const inner = (
+                  <>
+                    <Icon className="size-[18px]" strokeWidth={1.8} />
+                    {it.badge && <span className="absolute right-2 top-2 size-1.5 rounded-full bg-coral" />}
+                  </>
+                )
+                if (it.to) {
+                  return (
+                    <Link key={it.label} to={it.to} aria-label={it.label} title={it.label} className={cls}>
+                      {inner}
+                    </Link>
+                  )
+                }
+                return (
+                  <button
+                    key={it.label}
+                    aria-label={it.label}
+                    title={it.label}
+                    className={cls}
+                    onClick={() => {
+                      setOpen(false)
+                      it.onClick?.()
+                    }}
+                  >
+                    {inner}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+        <button
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? "收起导航" : "展开导航"}
+          aria-expanded={open}
+          className={cn(
+            "grid size-14 place-items-center rounded-full text-foreground shadow-[0_16px_40px_-14px_rgba(0,0,0,0.45)] ring-1 ring-white/30 transition-transform duration-200 active:scale-95 dark:ring-white/10",
+            glass,
+            open && "scale-95",
+          )}
+        >
+          {open ? <X className="size-5" /> : <LayoutGrid className="size-[19px]" strokeWidth={1.7} />}
+        </button>
+      </div>
+    </>
   )
 }

@@ -11,14 +11,17 @@ import {
   LayoutGrid,
   Menu,
   X,
-  ExternalLink,
   LayoutDashboard,
   FolderTree,
   Settings as SettingsIcon,
   Lock,
+  Pin,
+  Home,
+  Flag,
+  ScrollText,
 } from "lucide-react"
 import { api } from "@/lib/api"
-import type { Category, Paged, Topic, User } from "@/lib/types"
+import type { AuditLog, Category, Paged, Report, Topic, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -51,14 +54,16 @@ interface Stats {
 
 const emptyForm = { name: "", slug: "", description: "", color: "cyan", position: 0 }
 
-type Section = "overview" | "content" | "categories" | "members" | "settings"
+type Section = "overview" | "content" | "categories" | "members" | "reports" | "audit" | "settings"
 
 const sections: { key: Section; label: string; desc: string; icon: typeof Users }[] = [
   { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard },
   { key: "content", label: "内容", desc: "最近发布的主题", icon: FileText },
   { key: "categories", label: "版块", desc: "组织结构与排序", icon: FolderTree },
   { key: "members", label: "成员", desc: "角色与账号状态", icon: Users },
-  { key: "settings", label: "设置", desc: "站点名称与注册策略", icon: SettingsIcon },
+  { key: "reports", label: "举报", desc: "处理用户举报", icon: Flag },
+  { key: "audit", label: "审计", desc: "管理员操作日志", icon: ScrollText },
+  { key: "settings", label: "设置", desc: "站点名称、域名与注册策略", icon: SettingsIcon },
 ]
 
 export function AdminPage() {
@@ -71,7 +76,7 @@ export function AdminPage() {
   const [cats, setCats] = useState<Category[]>([])
   const [users, setUsers] = useState<User[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
-  const [settings, setSettings] = useState({ name: "", tagline: "", registrationOpen: true })
+  const [settings, setSettings] = useState({ name: "", tagline: "", domain: "", registrationOpen: true })
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
@@ -89,7 +94,7 @@ export function AdminPage() {
         api<Stats>("/admin/stats"),
         api<{ items: Category[] }>("/categories"),
         api<{ items: User[] }>("/admin/users"),
-        api<{ name: string; tagline: string; registrationOpen: boolean }>("/admin/settings"),
+        api<{ name: string; tagline: string; domain: string; registrationOpen: boolean }>("/admin/settings"),
       ])
       setStats(s)
       setCats(c.items || [])
@@ -199,6 +204,15 @@ export function AdminPage() {
     }
   }
 
+  async function moderateTopic(t: Topic, patch: { pinned?: boolean; locked?: boolean }) {
+    try {
+      const updated = await api<Topic>(`/admin/topics/${t.id}`, { method: "PUT", json: patch })
+      setTopics((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...updated } : x)))
+    } catch (e: any) {
+      setMsg(e.message || "操作失败")
+    }
+  }
+
   async function removeTopic(t: Topic) {
     if (!window.confirm(`确定删除主题「${t.title}」吗？`)) return
     try {
@@ -223,10 +237,35 @@ export function AdminPage() {
   const current = sections.find((s) => s.key === section)!
 
   return (
-    <div className="mx-auto w-full max-w-[1040px]">
-      <div className="lg:grid lg:grid-cols-[184px_minmax(0,1fr)] lg:gap-12">
+    <div className="min-h-dvh bg-background">
+      <header className="sticky top-0 z-40 border-b border-border bg-background">
+        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center gap-2.5 px-4 sm:px-6">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2 size-9 rounded-lg lg:hidden"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="打开管理菜单"
+          >
+            <Menu className="size-[18px]" />
+          </Button>
+          <span className="shrink-0 text-[13px] font-medium">管理后台</span>
+          <span className="shrink-0 text-[13px] text-muted-foreground/50">/</span>
+          <span className="truncate text-[13px] text-muted-foreground">{current.label}</span>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <Button asChild variant="ghost" size="icon" className="size-9 rounded-lg" aria-label="打开前台">
+              <Link to="/">
+                <Home className="size-[17px]" />
+              </Link>
+            </Button>
+            {user && <UserAvatar user={user} className="size-8" />}
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8 lg:grid lg:grid-cols-[184px_minmax(0,1fr)] lg:gap-12">
         <aside className="hidden lg:block">
-          <div className="sticky top-[88px]">
+          <div className="sticky top-[80px]">
             <p className="px-3 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">管理</p>
             <nav className="mt-2 space-y-0.5">
               {sections.map((s) => (
@@ -245,32 +284,11 @@ export function AdminPage() {
                 </button>
               ))}
             </nav>
-            <div className="mt-6 border-t border-border px-3 pt-4">
-              <Link
-                to="/"
-                className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <ExternalLink className="size-3.5" /> 返回站点
-              </Link>
-            </div>
           </div>
         </aside>
 
         <div className="min-w-0">
-          <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
-            <Button variant="outline" size="icon" className="size-10 rounded-lg" onClick={() => setDrawerOpen(true)} aria-label="打开管理菜单">
-              <Menu className="size-[18px]" />
-            </Button>
-            <span className="text-sm font-medium">{current.label}</span>
-            <Link
-              to="/"
-              className="inline-flex h-10 items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ExternalLink className="size-3.5" /> 站点
-            </Link>
-          </div>
-
-          <header className="mb-6 hidden lg:block">
+          <header className="mb-6">
             <h1 className="text-[24px] font-semibold tracking-tight">{current.label}</h1>
             <p className="mt-1 text-[13px] text-muted-foreground">{current.desc}</p>
           </header>
@@ -284,11 +302,15 @@ export function AdminPage() {
           ) : section === "overview" ? (
             <Overview stats={stats} settings={settings} onGo={go} />
           ) : section === "content" ? (
-            <ContentSection topics={topics} onRemove={removeTopic} />
+            <ContentSection topics={topics} onRemove={removeTopic} onModerate={moderateTopic} />
           ) : section === "categories" ? (
             <CategorySection cats={cats} onCreate={openCreate} onEdit={openEdit} onRemove={removeCategory} />
           ) : section === "members" ? (
             <MembersSection users={users} me={user} onUpdate={updateUser} />
+          ) : section === "reports" ? (
+            <ReportsSection />
+          ) : section === "audit" ? (
+            <AuditSection />
           ) : (
             <SettingsSection settings={settings} setSettings={setSettings} onSave={saveSettings} />
           )}
@@ -328,9 +350,10 @@ export function AdminPage() {
           <div className="border-t border-border p-2">
             <Link
               to="/"
+              aria-label="打开前台"
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
-              <ExternalLink className="size-4" /> 返回站点
+              <Home className="size-4" /> 打开前台
             </Link>
           </div>
         </SheetContent>
@@ -468,7 +491,15 @@ function Overview({ stats, settings, onGo }: { stats: Stats | null; settings: { 
   )
 }
 
-function ContentSection({ topics, onRemove }: { topics: Topic[]; onRemove: (t: Topic) => void }) {
+function ContentSection({
+  topics,
+  onRemove,
+  onModerate,
+}: {
+  topics: Topic[]
+  onRemove: (t: Topic) => void
+  onModerate: (t: Topic, patch: { pinned?: boolean; locked?: boolean }) => void
+}) {
   return (
     <div>
       <div className="flex items-end justify-between gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
@@ -492,13 +523,35 @@ function ContentSection({ topics, onRemove }: { topics: Topic[]; onRemove: (t: T
                 <span>{numberShort(t.replyCount)} 回复</span>
               </p>
             </div>
-            <button
-              onClick={() => onRemove(t)}
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
-              aria-label="删除主题"
-            >
-              <Trash2 className="size-4" />
-            </button>
+            <div className="flex shrink-0 items-center">
+              <button
+                onClick={() => onModerate(t, { pinned: !t.pinned })}
+                className={cn(
+                  "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
+                  t.pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+                aria-label={t.pinned ? "取消置顶" : "置顶"}
+              >
+                <Pin className={cn("size-4", t.pinned && "fill-current")} />
+              </button>
+              <button
+                onClick={() => onModerate(t, { locked: !t.locked })}
+                className={cn(
+                  "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
+                  t.locked ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+                aria-label={t.locked ? "解锁" : "锁定"}
+              >
+                <Lock className="size-4" />
+              </button>
+              <button
+                onClick={() => onRemove(t)}
+                className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
+                aria-label="删除主题"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </div>
           </div>
         ))}
         {topics.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">暂无主题</p>}
@@ -620,13 +673,142 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
   )
 }
 
+function ReportsSection() {
+  const [status, setStatus] = useState("open")
+  const [items, setItems] = useState<Report[]>([])
+  const [loading, setLoading] = useState(true)
+  const [msg, setMsg] = useState("")
+
+  const load = useCallback(() => {
+    setLoading(true)
+    api<Paged<Report>>(`/admin/reports?status=${status}&size=50`)
+      .then((d) => setItems(d.items || []))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false))
+  }, [status])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function act(id: number, next: "resolved" | "dismissed") {
+    setMsg("")
+    try {
+      await api(`/admin/reports/${id}`, { method: "PUT", json: { status: next } })
+      setItems((prev) => prev.filter((x) => x.id !== id))
+      setMsg(next === "resolved" ? "已标记为已处理" : "已忽略该举报")
+    } catch (e: any) {
+      setMsg(e.message || "操作失败")
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-1.5">
+        {[
+          { key: "open", label: "待处理" },
+          { key: "resolved", label: "已处理" },
+          { key: "dismissed", label: "已忽略" },
+          { key: "all", label: "全部" },
+        ].map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setStatus(t.key)}
+            className={cn(
+              "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
+              status === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {msg && <p className="rounded-lg border border-border bg-secondary px-3 py-2 text-[13px]">{msg}</p>}
+      {loading ? (
+        <Spinner />
+      ) : items.length === 0 ? (
+        <p className="py-12 text-center text-sm text-muted-foreground">暂无举报</p>
+      ) : (
+        <div className="divide-y divide-border rounded-xl border border-border">
+          {items.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-start gap-3 p-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px]">
+                  <span className="font-medium">{displayName(r.reporter)}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    举报了 {r.targetType === "topic" ? "主题" : "回复"} #{r.targetId}
+                  </span>
+                </p>
+                <p className="mt-1 text-sm">{r.reason}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{timeAgo(r.createdAt)}</p>
+              </div>
+              {r.status === "open" ? (
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={() => act(r.id, "dismissed")}>
+                    忽略
+                  </Button>
+                  <Button size="sm" className="h-8 rounded-lg" onClick={() => act(r.id, "resolved")}>
+                    已处理
+                  </Button>
+                </div>
+              ) : (
+                <Badge variant="secondary" className="rounded-md font-normal">
+                  {r.status === "resolved" ? "已处理" : "已忽略"}
+                </Badge>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function AuditSection() {
+  const [items, setItems] = useState<AuditLog[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api<{ items: AuditLog[] }>("/admin/audit?limit=100")
+      .then((d) => setItems(d.items || []))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  if (loading) return <Spinner />
+  if (items.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground">暂无审计记录</p>
+
+  return (
+    <div className="divide-y divide-border rounded-xl border border-border">
+      {items.map((log) => (
+        <div key={log.id} className="flex items-start gap-3 px-4 py-3">
+          <span className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground/60">
+            {new Date(log.createdAt).toLocaleString("zh-CN", { hour12: false })}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px]">
+              <span className="font-medium">{displayName(log.actor)}</span>{" "}
+              <span className="font-mono text-xs text-muted-foreground">{log.action}</span>{" "}
+              <span className="text-muted-foreground">
+                {log.targetType} #{log.targetId}
+              </span>
+            </p>
+            {log.detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{log.detail}</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function SettingsSection({
   settings,
   setSettings,
   onSave,
 }: {
-  settings: { name: string; tagline: string; registrationOpen: boolean }
-  setSettings: (s: { name: string; tagline: string; registrationOpen: boolean }) => void
+  settings: { name: string; tagline: string; domain: string; registrationOpen: boolean }
+  setSettings: (s: { name: string; tagline: string; domain: string; registrationOpen: boolean }) => void
   onSave: (e: React.FormEvent) => void
 }) {
   return (
@@ -638,6 +820,16 @@ function SettingsSection({
       <div className="space-y-2">
         <Label htmlFor="tagline">站点标语</Label>
         <Input id="tagline" value={settings.tagline} onChange={(e) => setSettings({ ...settings, tagline: e.target.value })} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="domain">站点域名</Label>
+        <Input
+          id="domain"
+          value={settings.domain}
+          onChange={(e) => setSettings({ ...settings, domain: e.target.value })}
+          placeholder="https://bbs.example.com"
+        />
+        <p className="text-xs text-muted-foreground">用于生成分享链接与邮件中的绝对地址，留空则使用当前访问域名。</p>
       </div>
       <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">
         <input

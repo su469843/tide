@@ -52,6 +52,7 @@ func BuildDSN(driver, host, port, database, username, password, path string) str
 func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&User{}, &Session{}, &Category{}, &Topic{}, &Post{}, &Reaction{}, &Setting{},
+		&Tag{}, &Bookmark{}, &Notification{}, &Report{}, &AuditLog{},
 	)
 }
 
@@ -72,6 +73,7 @@ func Seed(db *gorm.DB, siteName string) error {
 	SetSetting(db, "site.name", siteName)
 	SetSettingDefault(db, "site.tagline", "让每一次讨论都泛起涟漪")
 	SetSettingDefault(db, "site.registration_open", "true")
+	SetSettingDefault(db, "site.domain", "")
 	return nil
 }
 

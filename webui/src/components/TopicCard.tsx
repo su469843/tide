@@ -4,34 +4,60 @@ import { CategoryBadge } from "@/components/CategoryBadge"
 import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
 import type { Topic } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
-export function TopicCard({ topic }: { topic: Topic; index?: number }) {
+export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
   const excerpt = (topic.rawBody || "").replace(/[#>*`_\-\[\]\(\)]/g, " ").replace(/\s+/g, " ").trim()
   return (
-    <Link to={`/t/${topic.id}`} className="feed-item block px-1 py-5 sm:px-2">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <CategoryBadge category={topic.category} linked={false} />
-        <span className="inline-flex items-center gap-1.5">
-          <UserAvatar user={topic.user} className="size-5" />
-          {displayName(topic.user)}
+    <Link
+      to={`/t/${topic.id}`}
+      className={cn(
+        "feed-item block px-1 py-5 sm:px-2",
+        typeof index === "number" && "sm:grid sm:grid-cols-[30px_minmax(0,1fr)] sm:gap-4",
+      )}
+    >
+      {typeof index === "number" && (
+        <span
+          aria-hidden
+          className="hidden pt-[3px] font-mono text-[10px] tabular-nums leading-none text-muted-foreground/45 sm:block"
+        >
+          {String(index).padStart(2, "0")}
         </span>
-        <span>·</span>
-        <span>{timeAgo(topic.lastPostAt || topic.createdAt)}</span>
-        {topic.pinned && <Pin className="size-3.5" />}
-        {topic.locked && <Lock className="size-3.5" />}
-      </div>
-      <h3 className="feed-title mt-1.5 text-[17px] font-semibold leading-[1.5] tracking-[0.01em]">{topic.title}</h3>
-      {excerpt && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{excerpt}</p>}
-      <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <MessageSquare className="size-3.5" /> {numberShort(topic.replyCount)}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Heart className="size-3.5" /> {numberShort(topic.likeCount)}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Eye className="size-3.5" /> {numberShort(topic.views)}
-        </span>
+      )}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <CategoryBadge category={topic.category} linked={false} />
+          <span className="inline-flex items-center gap-1.5">
+            <UserAvatar user={topic.user} className="size-5" />
+            {displayName(topic.user)}
+          </span>
+          <span>·</span>
+          <span>{timeAgo(topic.lastPostAt || topic.createdAt)}</span>
+          {topic.pinned && <Pin className="size-3.5" />}
+          {topic.locked && <Lock className="size-3.5" />}
+        </div>
+        <h3 className="feed-title mt-1.5 text-[17px] font-semibold leading-[1.5] tracking-[0.01em]">{topic.title}</h3>
+        {excerpt && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{excerpt}</p>}
+        {topic.tags && topic.tags.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {topic.tags.slice(0, 4).map((t) => (
+              <span key={t.id} className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                #{t.name}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="mt-3 flex items-center gap-4 text-xs tabular-nums text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <MessageSquare className="size-3.5" /> {numberShort(topic.replyCount)}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Heart className="size-3.5" /> {numberShort(topic.likeCount)}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Eye className="size-3.5" /> {numberShort(topic.views)}
+          </span>
+        </div>
       </div>
     </Link>
   )

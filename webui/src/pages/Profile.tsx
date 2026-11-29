@@ -119,8 +119,8 @@ export function ProfilePage() {
         <Empty title="还没有发布主题" description={`${displayName(user)} 还没有发布过主题。`} />
       ) : (
         <div className="mt-2 divide-y divide-border border-t border-border">
-          {topics.map((t) => (
-            <TopicCard key={t.id} topic={t} />
+          {topics.map((t, i) => (
+            <TopicCard key={t.id} topic={t} index={i + 1} />
           ))}
         </div>
       )}

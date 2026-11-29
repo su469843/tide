@@ -21,6 +21,12 @@ export interface Category {
   topicCount: number
 }
 
+export interface Tag {
+  id: number
+  name: string
+  slug: string
+}
+
 export interface Topic {
   id: number
   categoryId: number
@@ -39,6 +45,7 @@ export interface Topic {
   updatedAt: string
   category?: Category
   user?: User
+  tags?: Tag[]
 }
 
 export interface Post {
@@ -57,6 +64,7 @@ export interface SiteInfo {
   installed: boolean
   name: string
   tagline: string
+  domain?: string
   registrationOpen: boolean
   version: string
   stats: { users: number; topics: number; posts: number; categories: number }
@@ -67,4 +75,38 @@ export interface Paged<T> {
   total: number
   page?: number
   size?: number
+}
+
+export interface Notification {
+  id: number
+  actorId: number
+  type: "reply" | "topic_like" | "post_like" | "mention" | string
+  topicId: number
+  postId: number
+  read: boolean
+  createdAt: string
+  actor?: User
+  topic?: Topic
+}
+
+export interface Report {
+  id: number
+  reporterId: number
+  targetType: "topic" | "post"
+  targetId: number
+  reason: string
+  status: "open" | "resolved" | "dismissed"
+  createdAt: string
+  reporter?: User
+}
+
+export interface AuditLog {
+  id: number
+  actorId: number
+  action: string
+  targetType: string
+  targetId: number
+  detail: string
+  createdAt: string
+  actor?: User
 }

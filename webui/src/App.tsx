@@ -13,6 +13,9 @@ const RegisterPage = lazy(() => import("@/pages/Register").then((m) => ({ defaul
 const ProfilePage = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.ProfilePage })))
 const SettingsPage = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.SettingsPage })))
 const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })))
+const BookmarksPage = lazy(() => import("@/pages/Bookmarks").then((m) => ({ default: m.BookmarksPage })))
+const NotificationsPage = lazy(() => import("@/pages/Notifications").then((m) => ({ default: m.NotificationsPage })))
+const TagsPage = lazy(() => import("@/pages/Tags").then((m) => ({ default: m.TagsPage })))
 const AboutPage = lazy(() => import("@/pages/About").then((m) => ({ default: m.AboutPage })))
 const InstallPage = lazy(() => import("@/pages/Install").then((m) => ({ default: m.InstallPage })))
 const NotFoundPage = lazy(() => import("@/pages/NotFound").then((m) => ({ default: m.NotFoundPage })))
@@ -67,6 +70,9 @@ function Shell() {
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
           <Route path="u/:id" element={<ProfilePage />} />
+          <Route path="bookmarks" element={<BookmarksPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="tags" element={<TagsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="admin" element={<AdminPage />} />
           <Route path="about" element={<AboutPage />} />

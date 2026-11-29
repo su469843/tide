@@ -83,30 +83,31 @@ export function CategoryPage() {
         <ArrowLeft className="size-3.5" /> 返回
       </button>
 
-      <div className="flex items-end justify-between gap-4">
+      <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Tide · /{slug}</p>
+      <div className="mt-2 flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="truncate text-[26px] font-semibold leading-tight tracking-tight">{cat?.name || slug}</h1>
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
+          <h1 className="truncate text-[30px] font-semibold leading-[1.05] tracking-[-0.02em]">{cat?.name || slug}</h1>
+          <p className="mt-2 text-[13px] text-muted-foreground">
             {cat?.description || "该版块下的全部讨论"} · {data.total} 个主题
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-3 pb-0.5 text-[13px]">
+        <div className="flex shrink-0 items-center gap-1.5 pb-0.5 font-mono text-[11px] uppercase tracking-[0.12em]">
           {[
             { key: "latest", label: "最新" },
             { key: "hot", label: "热门" },
-          ].map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setSort(t.key)}
-              className={cn(
-                "transition-colors",
-                sort === t.key
-                  ? "font-medium text-foreground underline decoration-1 underline-offset-4"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.label}
-            </button>
+          ].map((t, i) => (
+            <span key={t.key} className="inline-flex items-center gap-1.5">
+              {i > 0 && <span className="text-border">/</span>}
+              <button
+                onClick={() => setSort(t.key)}
+                className={cn(
+                  "py-1 transition-colors",
+                  sort === t.key ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t.label}
+              </button>
+            </span>
           ))}
         </div>
       </div>
@@ -138,8 +139,8 @@ export function CategoryPage() {
           />
         ) : (
           <div className="divide-y divide-border">
-            {data.items.map((t) => (
-              <TopicCard key={t.id} topic={t} />
+            {data.items.map((t, i) => (
+              <TopicCard key={t.id} topic={t} index={(page - 1) * SIZE + i + 1} />
             ))}
           </div>
         )}

@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import { ArrowLeft, Bell, CheckCheck, Heart, MessageSquare } from "lucide-react"
+import { api } from "@/lib/api"
+import type { Notification } from "@/lib/types"
+import { useApp } from "@/context/AppContext"
+import { Button } from "@/components/ui/button"
+import { UserAvatar } from "@/components/UserAvatar"
+import { Spinner } from "@/components/Spinner"
+import { Empty } from "@/components/Empty"
+import { displayName, timeAgo } from "@/lib/format"
+import { cn } from "@/lib/utils"
+
+const SIZE = 30
+
+const LABEL: Record<string, string> = {
+  reply: "回复了你的主题",
+  topic_like: "赞了你的主题",
+  post_like: "赞了你的回复",
+  mention: "在内容中提到了你",
+}
+
+export function NotificationsPage() {
+  const { user } = useApp()
+  const [items, setItems] = useState<Notification[]>([])
+  const [unread, setUnread] = useState(0)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+
+  function load(p = page) {
+    if (!user) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    api<{ items: Notification[]; unread: number; total: number }>(`/notifications?page=${p}&size=${SIZE}`)
+      .then((d) => {
+        setItems(d.items || [])
+        setUnread(d.unread || 0)
+        setTotal(d.total || 0)
+      })
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    load(page)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, page])
+
+  async function markAll() {
+    try {
+      await api("/notifications/read", { json: { all: true } })
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })))
+      setUnread(0)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (!user) {
+    return (
+      <Empty
+        title="登录后查看通知"
+        description="有人回复或点赞时，会在这里提醒你。"
+        action={
+          <Button asChild size="sm">
+            <Link to={`/login?next=${encodeURIComponent("/notifications")}`}>登录</Link>
+          </Button>
+        }
+      />
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[720px]">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Tide · Inbox</p>
+          <h1 className="mt-2 text-[26px] font-semibold tracking-tight">
+            通知
+            {unread > 0 && <span className="ml-2 font-mono text-[13px] font-normal text-coral">{unread} 未读</span>}
+          </h1>
+        </div>
+        <div className="flex items-center gap-1">
+          {unread > 0 && (
+            <Button variant="ghost" size="sm" className="rounded-lg" onClick={markAll}>
+              <CheckCheck className="size-4" /> 全部已读
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" asChild className="-mr-2">
+            <Link to="/">
+              <ArrowLeft className="size-4" /> 返回
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-6 border-t border-border">
+        {loading ? (
+          <Spinner />
+        ) : items.length === 0 ? (
+          <Empty title="暂无通知" description="新的互动会出现在这里。" />
+        ) : (
+          <div className="divide-y divide-border">
+            {items.map((n) => {
+              const Icon = n.type.includes("like") ? Heart : n.type === "reply" ? MessageSquare : Bell
+              return (
+                <Link
+                  key={n.id}
+                  to={`/t/${n.topicId}${n.postId ? `#p${n.postId}` : ""}`}
+                  onClick={() => {
+                    if (n.read) return
+                    setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)))
+                    setUnread((v) => Math.max(0, v - 1))
+                    api("/notifications/read", { json: { ids: [n.id] } }).catch(() => {})
+                  }}
+                  className={cn("flex items-start gap-3 px-1 py-4 transition-colors hover:bg-secondary/40", !n.read && "bg-secondary/25")}
+                >
+                  <UserAvatar user={n.actor} className="mt-0.5 size-8" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] leading-relaxed">
+                      <span className="font-medium">{displayName(n.actor)}</span>{" "}
+                      <span className="text-muted-foreground">{LABEL[n.type] || "与你互动"}</span>
+                      {!n.read && <span className="ml-2 inline-block size-1.5 rounded-full bg-coral align-middle" />}
+                    </p>
+                    {n.topic && <p className="mt-1 truncate text-sm font-medium">{n.topic.title}</p>}
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Icon className="size-3.5" /> {timeAgo(n.createdAt)}
+                    </p>
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {total > SIZE && (
+        <div className="mt-6 flex items-center justify-center gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            上一页
+          </Button>
+          <span className="font-mono text-xs text-muted-foreground">
+            {page} / {Math.ceil(total / SIZE)}
+          </span>
+          <Button variant="outline" size="sm" disabled={page * SIZE >= total} onClick={() => setPage((p) => p + 1)}>
+            下一页
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

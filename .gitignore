@@ -9,3 +9,6 @@
 /tide
 *.log
 .DS_Store
+
+# TypeScript incremental build
+/webui/tsconfig.tsbuildinfo

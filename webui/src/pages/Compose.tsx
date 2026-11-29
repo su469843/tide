@@ -11,6 +11,17 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Empty } from "@/components/Empty"
 
+function parseTags(input: string): string[] {
+  return Array.from(
+    new Set(
+      input
+        .split(/[,，\s]+/)
+        .map((t) => t.trim().replace(/^#/, ""))
+        .filter(Boolean),
+    ),
+  ).slice(0, 5)
+}
+
 export function ComposePage() {
   const { user, refreshSite } = useApp()
   const navigate = useNavigate()
@@ -19,6 +30,7 @@ export function ComposePage() {
   const [categoryId, setCategoryId] = useState("")
   const [title, setTitle] = useState("")
   const [body, setBody] = useState("")
+  const [tags, setTags] = useState("")
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
@@ -63,7 +75,7 @@ export function ComposePage() {
     setSubmitting(true)
     try {
       const topic = await api<Topic>("/topics", {
-        json: { categoryId: Number(categoryId), title, body },
+        json: { categoryId: Number(categoryId), title, body, tags: parseTags(tags) },
       })
       await refreshSite()
       navigate(`/t/${topic.id}`)
@@ -115,6 +127,16 @@ export function ComposePage() {
               maxLength={120}
             />
             <p className="text-right text-xs text-muted-foreground">{title.length}/120</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="tags">标签</Label>
+            <Input
+              id="tags"
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+              placeholder="用空格或逗号分隔，最多 5 个"
+            />
           </div>
 
           <div className="space-y-2">

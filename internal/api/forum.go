@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/store"
 )
@@ -32,8 +33,9 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
 		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
 		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
+		"domain":           store.GetSetting(db, "site.domain", ""),
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
-		"version":          "0.1.0",
+		"version":          "0.2.0",
 	})
 }
 
@@ -58,14 +60,25 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	category := strings.TrimSpace(r.URL.Query().Get("category"))
 	author := strings.TrimSpace(r.URL.Query().Get("author"))
+	authorID := strings.TrimSpace(r.URL.Query().Get("authorId"))
+	tag := strings.TrimSpace(r.URL.Query().Get("tag"))
 	sortBy := r.URL.Query().Get("sort")
 
 	tx := db.Model(&store.Topic{}).Where("topics.deleted = ?", false)
 	if category != "" {
 		tx = tx.Where("topics.category_id = (SELECT id FROM categories WHERE slug = ?)", category)
 	}
-	if author != "" {
+	if authorID != "" {
+		if id, valid := strconvUint(authorID); valid {
+			tx = tx.Where("topics.user_id = ?", id)
+		}
+	} else if author != "" {
 		tx = tx.Where("topics.user_id = (SELECT id FROM users WHERE username = ?)", author)
+	}
+	if tag != "" {
+		tx = tx.Joins("JOIN topic_tags ON topic_tags.topic_id = topics.id").
+			Joins("JOIN tags ON tags.id = topic_tags.tag_id").
+			Where("tags.slug = ?", tag)
 	}
 	if q != "" {
 		like := "%" + q + "%"
@@ -81,7 +94,7 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	} else if sortBy == "new" {
 		order = "topics.pinned desc, topics.created_at desc"
 	}
-	tx.Preload("Category").Preload("User").
+	tx.Preload("Category").Preload("User").Preload("Tags").
 		Order(order).
 		Offset((page - 1) * size).Limit(size).
 		Find(&topics)
@@ -101,7 +114,7 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var topic store.Topic
-	if err := db.Preload("Category").Preload("User").First(&topic, id).Error; err != nil || topic.Deleted {
+	if err := db.Preload("Category").Preload("User").Preload("Tags").First(&topic, id).Error; err != nil || topic.Deleted {
 		fail(w, http.StatusNotFound, "主题不存在")
 		return
 	}
@@ -112,11 +125,15 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 	db.Preload("User").Where("topic_id = ? AND deleted = ?", topic.ID, false).Order("floor asc, id asc").Find(&posts)
 
 	liked := false
+	bookmarked := false
 	likedPosts := []uint{}
 	if u := currentUser(r); u != nil {
 		var c int64
 		db.Model(&store.Reaction{}).Where("user_id = ? AND target_type = ? AND target_id = ?", u.ID, "topic", topic.ID).Count(&c)
 		liked = c > 0
+		var bc int64
+		db.Model(&store.Bookmark{}).Where("user_id = ? AND topic_id = ?", u.ID, topic.ID).Count(&bc)
+		bookmarked = bc > 0
 		if len(posts) > 0 {
 			ids := make([]uint, 0, len(posts))
 			for _, p := range posts {
@@ -129,13 +146,14 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	ok(w, map[string]any{"topic": topic, "posts": posts, "liked": liked, "likedPosts": likedPosts})
+	ok(w, map[string]any{"topic": topic, "posts": posts, "liked": liked, "bookmarked": bookmarked, "likedPosts": likedPosts})
 }
 
 type createTopicReq struct {
-	CategoryID uint   `json:"categoryId"`
-	Title      string `json:"title"`
-	Body       string `json:"body"`
+	CategoryID uint     `json:"categoryId"`
+	Title      string   `json:"title"`
+	Body       string   `json:"body"`
+	Tags       []string `json:"tags"`
 }
 
 func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
@@ -177,10 +195,14 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "发布失败")
 		return
 	}
-	db.Model(&store.Category{}).Where("id = ?", cat.ID).UpdateColumn("topic_count", cat.TopicCount+1)
-	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("topic_count", u.TopicCount+1)
+	db.Model(&store.Category{}).Where("id = ?", cat.ID).UpdateColumn("topic_count", gorm.Expr("topic_count + 1"))
+	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("topic_count", gorm.Expr("topic_count + 1"))
+	if len(req.Tags) > 0 {
+		_ = s.syncTags(&topic, req.Tags)
+	}
 	topic.Category = &cat
 	topic.User = u
+	db.Preload("Tags").First(&topic, topic.ID)
 	ok(w, topic)
 }
 
@@ -230,12 +252,13 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	db.Model(&store.Topic{}).Where("id = ?", topic.ID).Updates(map[string]any{
-		"reply_count":        topic.ReplyCount + 1,
-		"last_post_at":       now,
-		"last_post_user_id":  u.ID,
-		"updated_at":         now,
+		"reply_count":       topic.ReplyCount + 1,
+		"last_post_at":      now,
+		"last_post_user_id": u.ID,
+		"updated_at":        now,
 	})
-	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", u.PostCount+1)
+	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", gorm.Expr("post_count + 1"))
+	s.notify(topic.UserID, u.ID, "reply", topic.ID, post.ID)
 	post.User = u
 	ok(w, post)
 }
@@ -263,6 +286,9 @@ func (s *Server) likeTopic(w http.ResponseWriter, r *http.Request) {
 		nv = 0
 	}
 	db.Model(&store.Topic{}).Where("id = ?", topic.ID).UpdateColumn("like_count", nv)
+	if liked {
+		s.notify(topic.UserID, u.ID, "topic_like", topic.ID, 0)
+	}
 	ok(w, map[string]any{"liked": liked, "likeCount": nv})
 }
 
@@ -289,6 +315,9 @@ func (s *Server) likePost(w http.ResponseWriter, r *http.Request) {
 		nv = 0
 	}
 	db.Model(&store.Post{}).Where("id = ?", post.ID).UpdateColumn("like_count", nv)
+	if liked {
+		s.notify(post.UserID, u.ID, "post_like", post.TopicID, post.ID)
+	}
 	ok(w, map[string]any{"liked": liked, "likeCount": nv})
 }
 
@@ -323,7 +352,7 @@ func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var topics []store.Topic
-	db.Preload("Category").Preload("User").Where("user_id = ? AND deleted = ?", user.ID, false).
+	db.Preload("Category").Preload("User").Preload("Tags").Where("user_id = ? AND deleted = ?", user.ID, false).
 		Order("last_post_at desc").Limit(20).Find(&topics)
 	ok(w, map[string]any{"user": user, "topics": topics})
 }
