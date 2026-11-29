@@ -69,7 +69,7 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	avatarCustom := strings.TrimSpace(req.AvatarCustom)
 	if avatarCustom != "" && !validAvatarURL(avatarCustom) {
-		fail(w, http.StatusBadRequest, "自定义头像地址需为 http(s) 链接")
+		fail(w, http.StatusBadRequest, "自定义头像需为 http(s) 链接或站内上传文件")
 		return
 	}
 	if avatarMode == "custom" && avatarCustom == "" {

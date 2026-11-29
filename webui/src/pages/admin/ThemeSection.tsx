@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Bookmark, Hash, Home, Image, ImageOff, PenLine, Smartphone, User } from "lucide-react"
+import { ArrowLeft, Bookmark, Hash, Home, Image, ImageOff, PenLine, Smartphone, User } from "lucide-react"
 import { api } from "@/lib/api"
 import type { ThemeSettings } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -23,7 +23,7 @@ const DEFAULT_THEME: ThemeSettings = {
   darkTransition: true,
 }
 
-export function ThemeSection() {
+export function ThemeSection({ onBack }: { onBack?: () => void }) {
   const { site, refreshSite } = useApp()
   const toast = useToast()
   const [theme, setTheme] = useState<ThemeSettings>(site?.theme || DEFAULT_THEME)
@@ -70,6 +70,19 @@ export function ThemeSection() {
 
   return (
     <form onSubmit={save} className="max-w-2xl space-y-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" /> 返回主题管理
+        </button>
+        <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+          Tide 默认主题
+        </span>
+      </div>
+
       <section className="rounded-xl border border-border p-4 sm:p-5">
         <div className="flex items-center gap-3.5">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-border text-foreground">

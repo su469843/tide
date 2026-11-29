@@ -73,7 +73,7 @@ export function HomePage() {
 
   const tabClass = (on: boolean) =>
     cn(
-      "relative shrink-0 snap-start pb-2 pt-0.5 text-[13px] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px",
+      "relative inline-flex h-10 shrink-0 snap-start items-center whitespace-nowrap text-[13px] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px",
       on
         ? "font-medium text-foreground after:bg-foreground"
         : "text-muted-foreground after:bg-transparent hover:text-foreground",
@@ -130,7 +130,7 @@ export function HomePage() {
       )}
 
       {!q && !tag && categories.length > 0 && (
-        <div className="-mx-4 mt-2.5 flex snap-x snap-mandatory items-center gap-5 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 mt-2.5 flex h-10 snap-x snap-mandatory items-stretch gap-5 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
           <button onClick={() => setCategory("")} className={tabClass(!category)}>
             全部
           </button>
@@ -141,7 +141,7 @@ export function HomePage() {
           ))}
           <Link
             to="/tags"
-            className="ml-auto hidden shrink-0 snap-start items-center gap-1 pb-2 pt-0.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+            className="ml-auto hidden h-10 shrink-0 snap-start items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
           >
             <Hash className="size-3.5" /> 标签
           </Link>

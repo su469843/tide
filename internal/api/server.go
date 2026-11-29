@@ -127,6 +127,8 @@ func (s *Server) Router() http.Handler {
 				adm.Get("/admin/tags", s.adminTags)
 				adm.Put("/admin/tags/{id}", s.updateTag)
 				adm.Delete("/admin/tags/{id}", s.deleteTag)
+				adm.Get("/admin/media", s.adminMedia)
+				adm.Post("/admin/media/cleanup", s.cleanupUnusedMedia)
 				adm.Get("/admin/emoji", s.adminEmoji)
 				adm.Post("/admin/emoji/packs", s.createEmojiPack)
 				adm.Put("/admin/emoji/packs/{id}", s.updateEmojiPack)

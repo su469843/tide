@@ -260,18 +260,14 @@
   }
 }
 
-html.theme-swap::view-transition-old(root),
-html.theme-swap::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-html.theme-swap::view-transition-old(root) {
-  z-index: 1;
-}
-
-html.theme-swap::view-transition-new(root) {
-  z-index: 2;
+.theme-reveal {
+  position: fixed;
+  z-index: 9999;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform-origin: center;
+  will-change: transform;
+  contain: strict;
 }
 
 .tide-emoji {

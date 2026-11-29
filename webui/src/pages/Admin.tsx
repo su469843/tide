@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Link, Navigate, useSearchParams } from "react-router-dom"
 import {
   Plus,
   Trash2,
@@ -23,6 +23,7 @@ import {
   Tags,
   KeyRound,
   Palette,
+  Images,
   ExternalLink,
 } from "lucide-react"
 import { api } from "@/lib/api"
@@ -48,6 +49,8 @@ import { displayName, numberShort, timeAgo } from "@/lib/format"
 import { useToast } from "@/components/Toast"
 import { clearEmojiCache } from "@/lib/emoji"
 import { ThemeSection } from "@/pages/admin/ThemeSection"
+import { ThemeLibrary } from "@/pages/admin/ThemeLibrary"
+import { MediaSection } from "@/pages/admin/MediaSection"
 import { SYSTEM_NAME, SYSTEM_OFFICIAL_LABEL, SYSTEM_OFFICIAL_URL, SYSTEM_REPO_LABEL, SYSTEM_REPO_URL } from "@/lib/site-meta"
 import { cn } from "@/lib/utils"
 
@@ -63,11 +66,25 @@ interface Stats {
 
 const emptyForm = { name: "", slug: "", description: "", color: "cyan", position: 0 }
 
-type Section = "overview" | "theme" | "content" | "categories" | "tags" | "emojis" | "members" | "reports" | "audit" | "settings"
+type Section =
+  | "overview"
+  | "theme"
+  | "theme-settings"
+  | "media"
+  | "content"
+  | "categories"
+  | "tags"
+  | "emojis"
+  | "members"
+  | "reports"
+  | "audit"
+  | "settings"
 
 const sections: { key: Section; label: string; desc: string; icon: typeof Users }[] = [
   { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard },
-  { key: "theme", label: "主题管理", desc: "品牌标识、悬浮菜单、配图与暗色动画", icon: Palette },
+  { key: "theme", label: "主题管理", desc: "浏览当前启用的前台主题", icon: Palette },
+  { key: "theme-settings", label: "主题设置", desc: "配置当前主题的品牌、悬浮菜单、配图与暗色动画", icon: Palette },
+  { key: "media", label: "媒体库", desc: "筛选图片并清理未关联文件", icon: Images },
   { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText },
   { key: "categories", label: "版块管理", desc: "组织结构、名称与排序", icon: FolderTree },
   { key: "tags", label: "标签管理", desc: "整理主题标签与聚合入口", icon: Tags },
@@ -79,7 +96,7 @@ const sections: { key: Section; label: string; desc: string; icon: typeof Users 
 ]
 
 const sectionGroups: { label: string; keys: Section[] }[] = [
-  { label: "运营", keys: ["overview", "theme", "content", "categories", "tags", "emojis"] },
+  { label: "运营", keys: ["overview", "theme", "media", "content", "categories", "tags", "emojis"] },
   { label: "社区", keys: ["members", "reports"] },
   { label: "系统", keys: ["audit", "settings"] },
 ]
@@ -159,30 +176,8 @@ export function AdminPage() {
     setDrawerOpen(false)
   }
 
-  if (!user) {
-    return (
-      <div className="mx-auto w-full max-w-[420px] rounded-xl border border-border p-8 text-center">
-        <Lock className="mx-auto size-8 text-muted-foreground" />
-        <h1 className="mt-4 text-xl font-semibold">请先登录</h1>
-        <p className="mt-1 text-sm text-muted-foreground">管理后台仅对已登录的管理员开放。</p>
-        <Button asChild className="mt-6 h-9 rounded-lg px-4 text-[13px]">
-          <Link to={`/login?next=${encodeURIComponent("/admin")}`}>去登录</Link>
-        </Button>
-      </div>
-    )
-  }
-  if (user.role !== "admin") {
-    return (
-      <div className="mx-auto w-full max-w-[420px] rounded-xl border border-border p-8 text-center">
-        <Shield className="mx-auto size-8 text-muted-foreground" />
-        <h1 className="mt-4 text-xl font-semibold">需要管理员权限</h1>
-        <p className="mt-1 text-sm text-muted-foreground">当前账号无权访问管理后台。</p>
-        <Button asChild className="mt-6 h-9 rounded-lg px-4 text-[13px]" variant="outline">
-          <Link to="/">返回首页</Link>
-        </Button>
-      </div>
-    )
-  }
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent("/admin")}`} replace />
+  if (user.role !== "admin") return <Navigate to="/" replace />
 
   function openCreate() {
     setEditingId(null)
@@ -342,7 +337,11 @@ export function AdminPage() {
           ) : section === "overview" ? (
             <Overview stats={stats} settings={settings} onGo={go} />
           ) : section === "theme" ? (
-            <ThemeSection />
+            <ThemeLibrary onOpen={() => go("theme-settings")} />
+          ) : section === "theme-settings" ? (
+            <ThemeSection onBack={() => go("theme")} />
+          ) : section === "media" ? (
+            <MediaSection />
           ) : section === "content" ? (
             <ContentSection topics={topics} onRemove={removeTopic} onModerate={moderateTopic} />
           ) : section === "categories" ? (
@@ -1464,7 +1463,36 @@ function SettingsSection({
   onSave: (e: React.FormEvent) => void
 }) {
   const { site } = useApp()
+  const toast = useToast()
   const [tab, setTab] = useState<"basic" | "account" | "system">("basic")
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const avatarFileRef = useRef<HTMLInputElement>(null)
+
+  async function uploadDefaultAvatar(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("请选择图片文件")
+      return
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      toast.error("头像不能超过 6MB")
+      return
+    }
+    setUploadingAvatar(true)
+    try {
+      const fd = new FormData()
+      fd.append("file", file)
+      const res = await fetch("/api/uploads", { method: "POST", body: fd, credentials: "same-origin" })
+      const payload = await res.json().catch(() => null)
+      if (!res.ok || payload?.ok === false) throw new Error(payload?.error || "头像上传失败")
+      setSettings({ ...settings, avatarCustom: payload.data.url })
+      toast.success("默认头像已上传，保存设置后生效")
+    } catch (e: any) {
+      toast.error(e?.message || "头像上传失败")
+    } finally {
+      setUploadingAvatar(false)
+      if (avatarFileRef.current) avatarFileRef.current.value = ""
+    }
+  }
   const tabs = [
     { key: "basic" as const, label: "站点信息" },
     { key: "account" as const, label: "注册与头像" },
@@ -1600,13 +1628,44 @@ function SettingsSection({
               </div>
               {settings.avatarMode === "custom" && (
                 <div className="space-y-2">
-                  <Label htmlFor="avatarCustom">自定义头像地址</Label>
+                  <Label htmlFor="avatarCustom">自定义默认头像</Label>
+                  <div className="flex items-center gap-3">
+                    {settings.avatarCustom ? (
+                      <img
+                        src={settings.avatarCustom}
+                        alt=""
+                        className="size-11 rounded-full border border-border object-cover"
+                      />
+                    ) : (
+                      <div className="size-11 rounded-full border border-dashed border-border" />
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => avatarFileRef.current?.click()}
+                      disabled={uploadingAvatar}
+                    >
+                      {uploadingAvatar ? "上传中…" : "上传图片"}
+                    </Button>
+                    <input
+                      ref={avatarFileRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (file) uploadDefaultAvatar(file)
+                      }}
+                    />
+                  </div>
                   <Input
                     id="avatarCustom"
                     value={settings.avatarCustom}
                     onChange={(e) => setSettings({ ...settings, avatarCustom: e.target.value })}
                     placeholder="https://example.com/avatar.png"
                   />
+                  <p className="text-xs text-muted-foreground">上传图片会自动填充地址，也可直接使用外链；支持站内 /uploads/ 与 /avatars/ 路径。</p>
                 </div>
               )}
               {settings.avatarMode === "qq" && (

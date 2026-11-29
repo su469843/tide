@@ -80,6 +80,7 @@ func (s *Server) requireAdmin(next http.Handler) http.Handler {
 			fail(w, http.StatusForbidden, "需要管理员权限")
 			return
 		}
+		w.Header().Set("Cache-Control", "private, no-store")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -297,8 +298,8 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	avatar := trim(req.Avatar)
-	if len(avatar) > 255 {
-		fail(w, http.StatusBadRequest, "头像地址过长")
+	if avatar != "" && !validAvatarURL(avatar) {
+		fail(w, http.StatusBadRequest, "头像地址需为 http(s) 链接或站内上传文件")
 		return
 	}
 	s.DB().Model(u).Updates(map[string]any{"nickname": req.Nickname, "bio": req.Bio, "avatar": avatar})

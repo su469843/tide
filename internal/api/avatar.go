@@ -25,6 +25,9 @@ func validAvatarURL(raw string) bool {
 	if raw == "" || len(raw) > 255 {
 		return false
 	}
+	if strings.HasPrefix(raw, "/uploads/") || strings.HasPrefix(raw, "/avatars/") {
+		return !strings.Contains(raw, "..") && !strings.ContainsAny(raw, "\r\n\"'<>\\")
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return false

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ArrowLeft, KeyRound, UserRound } from "lucide-react"
 import { api } from "@/lib/api"
@@ -24,6 +24,8 @@ export function SettingsPage() {
   const [avatar, setAvatar] = useState(user?.avatar || "")
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileErr, setProfileErr] = useState("")
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const avatarFileRef = useRef<HTMLInputElement>(null)
 
   const [oldPassword, setOldPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
@@ -57,6 +59,32 @@ export function SettingsPage() {
       setProfileErr(e.message || "保存失败")
     } finally {
       setSavingProfile(false)
+    }
+  }
+
+  async function uploadAvatar(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("请选择图片文件")
+      return
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      toast.error("头像不能超过 6MB")
+      return
+    }
+    setUploadingAvatar(true)
+    try {
+      const fd = new FormData()
+      fd.append("file", file)
+      const res = await fetch("/api/uploads", { method: "POST", body: fd, credentials: "same-origin" })
+      const payload = await res.json().catch(() => null)
+      if (!res.ok || payload?.ok === false) throw new Error(payload?.error || "头像上传失败")
+      setAvatar(payload.data.url)
+      toast.success("头像已上传，保存资料后生效")
+    } catch (e: any) {
+      toast.error(e?.message || "头像上传失败")
+    } finally {
+      setUploadingAvatar(false)
+      if (avatarFileRef.current) avatarFileRef.current.value = ""
     }
   }
 
@@ -120,8 +148,40 @@ export function SettingsPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="avatar">头像地址</Label>
-            <Input id="avatar" value={avatar} onChange={(e) => setAvatar(e.target.value)} placeholder="https://…" />
+            <Label>头像</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => avatarFileRef.current?.click()}
+                disabled={uploadingAvatar}
+              >
+                {uploadingAvatar ? "上传中…" : "上传头像"}
+              </Button>
+              {avatar && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setAvatar("")}>
+                  移除
+                </Button>
+              )}
+              <input
+                ref={avatarFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) uploadAvatar(file)
+                }}
+              />
+            </div>
+            <Input
+              id="avatar"
+              value={avatar}
+              onChange={(e) => setAvatar(e.target.value)}
+              placeholder="https://…，或使用上方上传"
+            />
+            <p className="text-xs text-muted-foreground">支持 JPG、PNG、WebP，最大 6MB；上传后可再微调地址。</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="bio">个人签名</Label>
