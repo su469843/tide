@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom"
 import {
-  Waves,
   Search,
   Moon,
   Sun,
@@ -33,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { displayName } from "@/lib/format"
+import { TideMark } from "@/components/TideMark"
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -59,18 +59,6 @@ export function Layout() {
       .then((d) => setUnread(d.unread || 0))
       .catch(() => {})
   }, [user, pathname])
-
-  function bang(e: React.MouseEvent<HTMLElement>) {
-    const x = e.clientX
-    const y = e.clientY
-    const ripple = document.createElement("span")
-    ripple.className = "theme-bang"
-    ripple.style.left = `${x}px`
-    ripple.style.top = `${y}px`
-    document.body.appendChild(ripple)
-    window.setTimeout(() => ripple.remove(), 620)
-    toggleDark()
-  }
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -109,7 +97,7 @@ export function Layout() {
       <header className="sticky top-0 z-40 border-b border-border bg-background">
         <div className="mx-auto flex h-[60px] w-full max-w-[720px] items-center gap-1.5 px-4 sm:px-5">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
-            <Waves className="size-5 shrink-0" />
+            <TideMark className="size-5 shrink-0" />
             <span className="mark-text truncate">{name}</span>
           </Link>
 
@@ -137,7 +125,7 @@ export function Layout() {
             <Search className="size-[18px]" />
           </Button>
 
-          <Button variant="ghost" size="icon" className="rounded-lg" onClick={bang} aria-label="切换主题">
+          <Button variant="ghost" size="icon" className="rounded-lg" onClick={toggleDark} aria-label="切换主题">
             {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
           </Button>
 
@@ -241,7 +229,7 @@ export function Layout() {
         </div>
       </footer>
 
-      {!isAuthPage && <MobileNav onSearch={() => setSearchOpen(true)} />}
+      {!isAuthPage && <MobileNav />}
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent className="top-[14vh] max-w-[560px] translate-y-0 gap-0 overflow-hidden p-0 [&>button]:hidden">
@@ -278,22 +266,14 @@ export function Layout() {
   )
 }
 
-function MobileNav({ onSearch }: { onSearch: () => void }) {
-  const { user, dark, toggleDark } = useApp()
+function MobileNav() {
+  const { user, site } = useApp()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
-  const [unread, setUnread] = useState(0)
 
   useEffect(() => {
     setOpen(false)
   }, [pathname])
-
-  useEffect(() => {
-    if (!user || !open) return
-    api<{ unread: number }>("/notifications/unread")
-      .then((d) => setUnread(d.unread || 0))
-      .catch(() => {})
-  }, [user, open])
 
   useEffect(() => {
     if (!open) return
@@ -304,26 +284,15 @@ function MobileNav({ onSearch }: { onSearch: () => void }) {
     return () => window.removeEventListener("keydown", onKey)
   }, [open])
 
-  function bangTheme() {
-    const ripple = document.createElement("span")
-    ripple.className = "theme-bang"
-    ripple.style.left = `${window.innerWidth - 46}px`
-    ripple.style.top = `${window.innerHeight - 46}px`
-    document.body.appendChild(ripple)
-    window.setTimeout(() => ripple.remove(), 620)
-    toggleDark()
-  }
-
-  const items: { label: string; icon: typeof Home; to?: string; onClick?: () => void; badge?: boolean }[] = [
-    { label: "首页", icon: Home, to: "/" },
-    { label: "标签", icon: Hash, to: "/tags" },
-    { label: "搜索", icon: Search, onClick: onSearch },
-    { label: "发帖", icon: PenLine, to: user ? "/new" : "/login" },
-    { label: "通知", icon: Bell, to: "/notifications", badge: unread > 0 },
-    { label: "收藏", icon: Bookmark, to: "/bookmarks" },
-    { label: "我的", icon: UserIcon, to: user ? `/u/${user.id}` : "/login" },
-    { label: dark ? "浅色" : "深色", icon: dark ? Sun : Moon, onClick: bangTheme },
+  const allItems: { key: string; label: string; icon: typeof Home; to: string }[] = [
+    { key: "home", label: "首页", icon: Home, to: "/" },
+    { key: "compose", label: "发帖", icon: PenLine, to: user ? "/new" : "/login?next=/new" },
+    { key: "topics", label: "话题", icon: Hash, to: "/tags" },
+    { key: "bookmarks", label: "收藏", icon: Bookmark, to: user ? "/bookmarks" : "/login?next=/bookmarks" },
+    { key: "me", label: "我的", icon: UserIcon, to: user ? `/u/${user.id}` : "/login" },
   ]
+  const enabled = site?.theme?.fabItems
+  const items = enabled && enabled.length > 0 ? allItems.filter((it) => enabled.includes(it.key)) : allItems
 
   const glass =
     "border border-white/25 bg-white/55 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-white/[0.08]"
@@ -339,43 +308,27 @@ function MobileNav({ onSearch }: { onSearch: () => void }) {
       )}
       <div className="fixed bottom-[calc(18px+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end gap-2.5 md:hidden">
         {open && (
-          <div className={cn("fab-item w-[236px] rounded-[22px] p-2.5 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.5)]", glass)}>
-            <div className="grid grid-cols-4 gap-1">
+          <div className={cn("fab-item w-[268px] rounded-[22px] p-2 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.5)]", glass)}>
+            <div className="grid grid-cols-5 gap-0.5">
               {items.map((it) => {
                 const Icon = it.icon
-                const active = it.to && (it.to === "/" ? pathname === "/" : pathname.startsWith(it.to))
-                const cls = cn(
-                  "relative grid aspect-square place-items-center rounded-[14px] border border-transparent text-muted-foreground transition-colors",
-                  "hover:border-black/5 hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10",
-                  "active:border-transparent active:bg-foreground active:text-background",
-                  active && "text-foreground",
-                )
-                const inner = (
-                  <>
-                    <Icon className="size-[18px]" strokeWidth={1.8} />
-                    {it.badge && <span className="absolute right-2 top-2 size-1.5 rounded-full bg-coral" />}
-                  </>
-                )
-                if (it.to) {
-                  return (
-                    <Link key={it.label} to={it.to} aria-label={it.label} title={it.label} className={cls}>
-                      {inner}
-                    </Link>
-                  )
-                }
+                const active = it.to === "/" ? pathname === "/" : pathname.startsWith(it.to.split("?")[0])
                 return (
-                  <button
-                    key={it.label}
+                  <Link
+                    key={it.key}
+                    to={it.to}
                     aria-label={it.label}
                     title={it.label}
-                    className={cls}
-                    onClick={() => {
-                      setOpen(false)
-                      it.onClick?.()
-                    }}
+                    className={cn(
+                      "grid place-items-center gap-1 rounded-[14px] border border-transparent px-1 py-2 text-muted-foreground transition-colors",
+                      "hover:border-black/5 hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10",
+                      "active:border-transparent active:bg-foreground active:text-background",
+                      active && "bg-white/35 text-foreground dark:bg-white/10",
+                    )}
                   >
-                    {inner}
-                  </button>
+                    <Icon className="size-[18px]" strokeWidth={1.8} />
+                    <span className="text-[10px] leading-none tracking-wide">{it.label}</span>
+                  </Link>
                 )
               })}
             </div>

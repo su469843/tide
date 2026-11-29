@@ -35,6 +35,7 @@ export interface Topic {
   title: string
   rawBody: string
   bodyHtml: string
+  cover?: string
   pinned: boolean
   locked: boolean
   views: number
@@ -61,6 +62,12 @@ export interface Post {
   user?: User
 }
 
+export interface ThemeSettings {
+  fabItems: string[]
+  feedImages: "none" | "right"
+  darkTransition: boolean
+}
+
 export interface SiteInfo {
   installed: boolean
   name: string
@@ -69,6 +76,7 @@ export interface SiteInfo {
   avatarMode?: "cartoon" | "custom" | "gravatar" | "qq"
   registrationOpen: boolean
   version: string
+  theme?: ThemeSettings
   stats: { users: number; topics: number; posts: number; categories: number }
 }
 

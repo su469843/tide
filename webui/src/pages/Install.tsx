@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { CheckCircle2, ChevronLeft, Database, Waves, Loader2, ShieldCheck } from "lucide-react"
+import { CheckCircle2, ChevronLeft, Database, Loader2, ShieldCheck } from "lucide-react"
 import { api } from "@/lib/api"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { TideMark } from "@/components/TideMark"
 
 type Driver = "sqlite" | "mysql" | "postgres"
 
@@ -87,7 +88,7 @@ export function InstallPage() {
         <div className="mx-auto flex max-w-3xl flex-col px-4 py-10 sm:py-16">
           <div className="mb-8 flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-cyan-400 text-primary-foreground shadow-sm">
-              <Waves className="size-5" />
+              <TideMark className="size-5" />
             </span>
             <div>
               <p className="font-display text-xl font-semibold">潮汐社区 · 安装向导</p>

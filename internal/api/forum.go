@@ -20,6 +20,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 			"tagline":          s.cfg.Tagline,
 			"registrationOpen": true,
 			"stats":            map[string]any{"users": 0, "topics": 0, "posts": 0, "categories": 0},
+			"theme":            defaultTheme(),
 		})
 		return
 	}
@@ -36,6 +37,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"domain":           store.GetSetting(db, "site.domain", ""),
 		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
+		"theme":            readTheme(db),
 		"version":          "0.2.0",
 	})
 }
@@ -99,6 +101,9 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 		Order(order).
 		Offset((page - 1) * size).Limit(size).
 		Find(&topics)
+	for i := range topics {
+		topics[i].Cover = firstImageURL(topics[i].RawBody)
+	}
 
 	ok(w, map[string]any{"items": topics, "total": total, "page": page, "size": size})
 }

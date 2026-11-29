@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { CategoryBadge } from "@/components/CategoryBadge"
 import { UserAvatar } from "@/components/UserAvatar"
 import { Markdown } from "@/components/Markdown"
+import { MarkdownEditor } from "@/components/MarkdownEditor"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
 import { EmojiPicker } from "@/components/EmojiPicker"
@@ -56,6 +57,7 @@ export function TopicPage() {
   const [likeCount, setLikeCount] = useState(0)
   const [likedPosts, setLikedPosts] = useState<number[]>([])
   const [body, setBody] = useState("")
+  const [advancedReply, setAdvancedReply] = useState(false)
   const [posting, setPosting] = useState(false)
   const [replyError, setReplyError] = useState("")
   const [bookmarked, setBookmarked] = useState(false)
@@ -242,6 +244,7 @@ export function TopicPage() {
       const post = await api<Post>(`/topics/${id}/posts`, { json: { body } })
       setData((d) => (d ? { ...d, posts: [...d.posts, post], topic: { ...d.topic, replyCount: d.topic.replyCount + 1 } } : d))
       setBody("")
+      setAdvancedReply(false)
       refreshSite()
       toast.success("回复已发布")
     } catch (e: any) {
@@ -485,18 +488,36 @@ export function TopicPage() {
           <form onSubmit={submitReply} className="flex gap-3">
             <UserAvatar user={user} className="size-8" />
             <div className="min-w-0 flex-1 space-y-2">
-              <Textarea
-                ref={replyRef}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                placeholder="写下你的回复…"
-                rows={3}
-                className="resize-none border-0 px-0 shadow-none focus-visible:ring-0"
-              />
+              {advancedReply ? (
+                <MarkdownEditor
+                  value={body}
+                  onChange={setBody}
+                  rows={6}
+                  maxLength={20000}
+                  autoFocus
+                  placeholder="写下你的回复，支持 Markdown、图片与表情…"
+                />
+              ) : (
+                <Textarea
+                  ref={replyRef}
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  placeholder="写下你的回复…"
+                  rows={3}
+                  className="resize-none border-0 px-0 shadow-none focus-visible:ring-0"
+                />
+              )}
               <div className="flex items-center justify-between border-t border-border pt-2">
-                <div className="flex items-center gap-2">
-                  <EmojiPicker onPick={insertEmoji} />
-                  <span className="text-xs text-muted-foreground">{body.length}/20000</span>
+                <div className="flex items-center gap-1.5">
+                  {!advancedReply && <EmojiPicker onPick={insertEmoji} />}
+                  <button
+                    type="button"
+                    onClick={() => setAdvancedReply((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  >
+                    <Pencil className="size-3" /> {advancedReply ? "简洁回复" : "高级回复"}
+                  </button>
+                  {!advancedReply && <span className="text-xs text-muted-foreground">{body.length}/20000</span>}
                 </div>
                 <Button type="submit" size="sm" disabled={posting || !body.trim()} className="h-8 rounded-lg px-3 text-[13px]">
                   <Send className="size-3.5" /> {posting ? "发送中…" : "回复"}
@@ -521,7 +542,7 @@ export function TopicPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="editBody">正文</Label>
-              <Textarea id="editBody" value={editBody} onChange={(e) => setEditBody(e.target.value)} rows={10} required />
+              <MarkdownEditor value={editBody} onChange={setEditBody} rows={10} maxLength={20000} />
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setEditOpen(false)}>
@@ -541,11 +562,11 @@ export function TopicPage() {
             <DialogTitle>编辑回复</DialogTitle>
           </DialogHeader>
           <form onSubmit={savePost} className="space-y-4">
-            <Textarea
+            <MarkdownEditor
               value={editPost?.rawBody || ""}
-              onChange={(e) => setEditPost((p) => (p ? { ...p, rawBody: e.target.value } : p))}
+              onChange={(next) => setEditPost((p) => (p ? { ...p, rawBody: next } : p))}
               rows={8}
-              required
+              maxLength={20000}
             />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setEditPost(null)}>

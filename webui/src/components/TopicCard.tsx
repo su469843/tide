@@ -1,18 +1,21 @@
 import { Link } from "react-router-dom"
 import { Eye, Heart, Lock, MessageSquare, Pin } from "lucide-react"
 import { CategoryBadge } from "@/components/CategoryBadge"
+import { useApp } from "@/context/AppContext"
 import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
 import type { Topic } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
+  const { site } = useApp()
   const excerpt = (topic.rawBody || "").replace(/[#>*`_\-\[\]\(\)]/g, " ").replace(/\s+/g, " ").trim()
+  const cover = site?.theme?.feedImages === "none" ? "" : topic.cover
   return (
     <Link
       to={`/t/${topic.id}`}
       className={cn(
-        "feed-item block px-1 py-5 sm:px-2",
+        "feed-item relative block overflow-hidden px-1 py-5 sm:px-2",
         typeof index === "number" && "sm:grid sm:grid-cols-[30px_minmax(0,1fr)] sm:gap-4",
       )}
     >
@@ -24,7 +27,7 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
           {String(index).padStart(2, "0")}
         </span>
       )}
-      <div className="min-w-0">
+      <div className={cn("min-w-0", cover && "pr-[86px] sm:pr-[126px]")}>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <CategoryBadge category={topic.category} linked={false} />
           <span className="inline-flex items-center gap-1.5">
@@ -59,6 +62,15 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
           </span>
         </div>
       </div>
+      {cover && (
+        <img
+          src={cover}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-[78px] object-cover sm:w-[116px]"
+        />
+      )}
     </Link>
   )
 }

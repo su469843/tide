@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
-import { Waves } from "lucide-react"
 import { AppProvider, useApp } from "@/context/AppContext"
 import { ToastProvider } from "@/components/Toast"
 import { Layout } from "@/components/Layout"
@@ -8,6 +7,7 @@ import { HomePage } from "@/pages/Home"
 import { CategoryPage } from "@/pages/Category"
 import { TopicPage } from "@/pages/Topic"
 import { LoginPage } from "@/pages/Login"
+import { TideMark } from "@/components/TideMark"
 
 const ComposePage = lazy(() => import("@/pages/Compose").then((m) => ({ default: m.ComposePage })))
 const RegisterPage = lazy(() => import("@/pages/Register").then((m) => ({ default: m.RegisterPage })))
@@ -34,7 +34,7 @@ function Splash() {
     <div className="grid min-h-dvh place-items-center">
       <div className="flex flex-col items-center gap-5 text-muted-foreground">
         <span className="grid size-12 place-items-center rounded-xl bg-primary text-primary-foreground">
-          <Waves className="size-6" />
+          <TideMark className="size-6" />
         </span>
         <span className="size-5 animate-spin rounded-full border-2 border-border border-t-primary" />
       </div>

@@ -22,6 +22,7 @@ import {
   Smile,
   Tags,
   KeyRound,
+  Palette,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, User } from "@/lib/types"
@@ -45,6 +46,7 @@ import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
 import { useToast } from "@/components/Toast"
 import { clearEmojiCache } from "@/lib/emoji"
+import { ThemeSection } from "@/pages/admin/ThemeSection"
 import { cn } from "@/lib/utils"
 
 const COLORS = ["sky", "violet", "emerald", "amber", "rose", "cyan"]
@@ -59,10 +61,11 @@ interface Stats {
 
 const emptyForm = { name: "", slug: "", description: "", color: "cyan", position: 0 }
 
-type Section = "overview" | "content" | "categories" | "tags" | "emojis" | "members" | "reports" | "audit" | "settings"
+type Section = "overview" | "theme" | "content" | "categories" | "tags" | "emojis" | "members" | "reports" | "audit" | "settings"
 
 const sections: { key: Section; label: string; desc: string; icon: typeof Users }[] = [
   { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard },
+  { key: "theme", label: "主题管理", desc: "品牌标识、悬浮菜单、配图与暗色动画", icon: Palette },
   { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText },
   { key: "categories", label: "版块管理", desc: "组织结构、名称与排序", icon: FolderTree },
   { key: "tags", label: "标签管理", desc: "整理主题标签与聚合入口", icon: Tags },
@@ -74,7 +77,7 @@ const sections: { key: Section; label: string; desc: string; icon: typeof Users 
 ]
 
 const sectionGroups: { label: string; keys: Section[] }[] = [
-  { label: "运营", keys: ["overview", "content", "categories", "tags", "emojis"] },
+  { label: "运营", keys: ["overview", "theme", "content", "categories", "tags", "emojis"] },
   { label: "社区", keys: ["members", "reports"] },
   { label: "系统", keys: ["audit", "settings"] },
 ]
@@ -336,6 +339,8 @@ export function AdminPage() {
             <Spinner />
           ) : section === "overview" ? (
             <Overview stats={stats} settings={settings} onGo={go} />
+          ) : section === "theme" ? (
+            <ThemeSection />
           ) : section === "content" ? (
             <ContentSection topics={topics} onRemove={removeTopic} onModerate={moderateTopic} />
           ) : section === "categories" ? (

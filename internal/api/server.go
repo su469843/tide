@@ -83,6 +83,8 @@ func (s *Server) Router() http.Handler {
 
 			pub.Group(func(auth chi.Router) {
 				auth.Use(s.requireUser)
+				auth.Post("/preview", s.previewMarkdown)
+				auth.Post("/uploads", s.uploadImage)
 				auth.Post("/topics", s.createTopic)
 				auth.Put("/topics/{id}", s.updateTopic)
 				auth.Delete("/topics/{id}", s.deleteTopic)
@@ -106,6 +108,8 @@ func (s *Server) Router() http.Handler {
 				adm.Get("/admin/stats", s.adminStats)
 				adm.Get("/admin/settings", s.getSettings)
 				adm.Put("/admin/settings", s.updateSettings)
+				adm.Get("/admin/theme", s.adminTheme)
+				adm.Put("/admin/theme", s.updateTheme)
 				adm.Post("/admin/categories", s.createCategory)
 				adm.Put("/admin/categories/{id}", s.updateCategory)
 				adm.Delete("/admin/categories/{id}", s.deleteCategory)

@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom"
-import { Waves, GitBranch, Server, Palette } from "lucide-react"
+import { GitBranch, Server, Palette } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { TideMark } from "@/components/TideMark"
 
 export function AboutPage() {
   const { site } = useApp()
@@ -27,7 +28,7 @@ export function AboutPage() {
 
       <Card className="mt-6 gap-0 rounded-xl p-6 shadow-none sm:p-8">
         <span className="grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <Waves className="size-5" />
+          <TideMark className="size-5" />
         </span>
         <h2 className="mt-4 text-2xl font-semibold tracking-tight">{site?.name || "潮汐 Tide"}</h2>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">

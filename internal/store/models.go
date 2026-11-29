@@ -46,6 +46,7 @@ type Topic struct {
 	Title          string    `gorm:"size:200;not null" json:"title"`
 	RawBody        string    `gorm:"type:text" json:"rawBody"`
 	BodyHTML       string    `gorm:"type:text" json:"bodyHtml"`
+	Cover          string    `gorm:"-" json:"cover,omitempty"`
 	Pinned         bool      `json:"pinned"`
 	Locked         bool      `json:"locked"`
 	Deleted        bool      `gorm:"index" json:"-"`

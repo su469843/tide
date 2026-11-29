@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { Waves } from "lucide-react"
 import { api } from "@/lib/api"
 import type { User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -8,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { TideMark } from "@/components/TideMark"
 
 export function LoginPage() {
   const { site, setUser, refreshSite } = useApp()
@@ -39,7 +39,7 @@ export function LoginPage() {
     <div className="mx-auto w-full max-w-[380px] py-6 sm:py-12">
       <div className="mb-6 text-center">
         <span className="mx-auto grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <Waves className="size-5" />
+          <TideMark className="size-5" />
         </span>
         <h1 className="mt-4 text-[23px] font-semibold tracking-tight">登录 {site?.name || "潮汐 Tide"}</h1>
         <p className="mt-1 text-sm text-muted-foreground">登录后继续参与讨论。</p>

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Send } from "lucide-react"
+import { ArrowLeft, Check, Hash, Send, X } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Category, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -8,44 +8,45 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Empty } from "@/components/Empty"
-import { EmojiPicker } from "@/components/EmojiPicker"
+import { MarkdownEditor } from "@/components/MarkdownEditor"
 import { useToast } from "@/components/Toast"
+import { cn } from "@/lib/utils"
 
-function parseTags(input: string): string[] {
-  return Array.from(
-    new Set(
-      input
-        .split(/[,，\s]+/)
-        .map((t) => t.trim().replace(/^#/, ""))
-        .filter(Boolean),
-    ),
-  ).slice(0, 5)
+interface TagRow {
+  id: number
+  name: string
+  slug: string
+  count: number
 }
 
 export function ComposePage() {
   const { user, refreshSite } = useApp()
   const toast = useToast()
-  const bodyRef = useRef<HTMLTextAreaElement>(null)
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [cats, setCats] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState("")
   const [title, setTitle] = useState("")
   const [body, setBody] = useState("")
-  const [tags, setTags] = useState("")
+  const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [tagQuery, setTagQuery] = useState("")
+  const [knownTags, setKnownTags] = useState<TagRow[]>([])
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    api<{ items: Category[] }>("/categories")
-      .then((d) => {
-        const items = d.items || []
+    Promise.all([
+      api<{ items: Category[] }>("/categories"),
+      api<{ items: TagRow[] }>("/tags"),
+    ])
+      .then(([catData, tagData]) => {
+        const items = catData.items || []
         setCats(items)
         const want = params.get("category")
         const found = items.find((c) => c.slug === want)
         setCategoryId(String(found?.id || items[0]?.id || ""))
+        setKnownTags(tagData.items || [])
       })
       .catch(() => {})
   }, [params])
@@ -69,6 +70,26 @@ export function ComposePage() {
     )
   }
 
+  function addTag(raw: string) {
+    const name = raw.trim().replace(/^#/, "").replace(/\s+/g, " ").slice(0, 20)
+    if (!name) return
+    setSelectedTags((list) => (list.includes(name) || list.length >= 5 ? list : [...list, name]))
+    setTagQuery("")
+  }
+
+  function removeTag(name: string) {
+    setSelectedTags((list) => list.filter((t) => t !== name))
+  }
+
+  function onTagKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" || e.key === "," || e.key === "，") {
+      e.preventDefault()
+      addTag(tagQuery)
+    } else if (e.key === "Backspace" && !tagQuery && selectedTags.length > 0) {
+      removeTag(selectedTags[selectedTags.length - 1])
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
@@ -79,7 +100,7 @@ export function ComposePage() {
     setSubmitting(true)
     try {
       const topic = await api<Topic>("/topics", {
-        json: { categoryId: Number(categoryId), title, body, tags: parseTags(tags) },
+        json: { categoryId: Number(categoryId), title, body, tags: selectedTags },
       })
       await refreshSite()
       toast.success("主题已发布")
@@ -90,6 +111,11 @@ export function ComposePage() {
       setSubmitting(false)
     }
   }
+
+  const suggestions = knownTags
+    .filter((t) => !selectedTags.includes(t.name))
+    .filter((t) => !tagQuery.trim() || t.name.toLowerCase().includes(tagQuery.trim().toLowerCase()))
+    .slice(0, 8)
 
   return (
     <div className="mx-auto w-full max-w-[720px]">
@@ -135,46 +161,71 @@ export function ComposePage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="tags">标签</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="tags">标签</Label>
+              <span className="text-[11px] text-muted-foreground">最多 5 个</span>
+            </div>
+            {selectedTags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {selectedTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/60 py-1 pl-2 pr-1 text-[12px]"
+                  >
+                    <Hash className="size-3 text-muted-foreground" />
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={() => removeTag(tag)}
+                      aria-label={`移除标签 ${tag}`}
+                      className="grid size-4 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
             <Input
               id="tags"
-              value={tags}
-              onChange={(e) => setTags(e.target.value)}
-              placeholder="用空格或逗号分隔，最多 5 个"
+              value={tagQuery}
+              onChange={(e) => setTagQuery(e.target.value)}
+              onKeyDown={onTagKey}
+              placeholder={selectedTags.length >= 5 ? "已达到 5 个标签上限" : "搜索或输入新标签，回车添加"}
+              disabled={selectedTags.length >= 5}
             />
+            {selectedTags.length < 5 && (tagQuery || suggestions.length > 0) && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {tagQuery.trim() && !knownTags.some((t) => t.name === tagQuery.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => addTag(tagQuery)}
+                    className="inline-flex items-center gap-1 rounded-md border border-dashed border-border px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                  >
+                    <Check className="size-3" /> 新建「{tagQuery.trim().slice(0, 20)}」
+                  </button>
+                )}
+                {suggestions.map((tag) => (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => addTag(tag.name)}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[12px] text-muted-foreground transition-colors",
+                      "hover:border-foreground/30 hover:bg-secondary hover:text-foreground",
+                    )}
+                  >
+                    #{tag.name}
+                    <span className="font-mono text-[10px] tabular-nums opacity-60">{tag.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="body">正文</Label>
-              <EmojiPicker
-                align="right"
-                onPick={(code) => {
-                  const el = bodyRef.current
-                  if (!el) {
-                    setBody((v) => v + code)
-                    return
-                  }
-                  const start = el.selectionStart ?? body.length
-                  const end = el.selectionEnd ?? body.length
-                  setBody(body.slice(0, start) + code + body.slice(end))
-                  requestAnimationFrame(() => {
-                    el.focus()
-                    el.selectionStart = el.selectionEnd = start + code.length
-                  })
-                }}
-              />
-            </div>
-            <Textarea
-              id="body"
-              ref={bodyRef}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="支持 Markdown：**加粗**、`代码`、列表、引用…"
-              rows={12}
-              className="min-h-56"
-            />
-            <p className="text-right text-xs text-muted-foreground">{body.length}/20000</p>
+            <Label>正文</Label>
+            <MarkdownEditor value={body} onChange={setBody} rows={14} maxLength={20000} placeholder="写下你的主题，支持 Markdown、图片与表情…" />
           </div>
 
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
