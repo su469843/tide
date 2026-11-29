@@ -196,6 +196,7 @@ func (s *Server) performInstall(req *installReq) error {
 		return fmt.Errorf("配置文件写入失败: %w", err)
 	}
 	s.setDB(db)
+	s.refreshEmoji()
 	return nil
 }
 
@@ -216,7 +217,7 @@ func (s *Server) createWelcomeTopic(db *gorm.DB, admin *store.User) {
 		UserID:         admin.ID,
 		Title:          "欢迎来到潮汐社区",
 		RawBody:        body,
-		BodyHTML:       s.r.HTML(body),
+		BodyHTML:       s.renderBody(body),
 		LastPostAt:     now,
 		LastPostUserID: admin.ID,
 		CreatedAt:      now,

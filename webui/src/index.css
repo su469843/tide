@@ -286,3 +286,27 @@
     display: none;
   }
 }
+
+.tide-emoji {
+  display: inline-block;
+  width: 1.55em;
+  height: 1.55em;
+  margin: 0 0.05em;
+  vertical-align: -0.35em;
+  object-fit: contain;
+}
+
+.emoji-panel {
+  animation: emoji-in 0.16s var(--ease-bang);
+}
+
+@keyframes emoji-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

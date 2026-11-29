@@ -25,6 +25,7 @@ export interface Tag {
   id: number
   name: string
   slug: string
+  topicCount?: number
 }
 
 export interface Topic {
@@ -110,4 +111,25 @@ export interface AuditLog {
   detail: string
   createdAt: string
   actor?: User
+}
+
+export interface EmojiItem {
+  id: number
+  packId: number
+  code: string
+  name: string
+  src: string
+  position: number
+  enabled: boolean
+  createdAt: string
+}
+
+export interface EmojiPack {
+  id: number
+  slug: string
+  name: string
+  position: number
+  enabled: boolean
+  createdAt: string
+  items?: EmojiItem[]
 }

@@ -53,6 +53,7 @@ func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&User{}, &Session{}, &Category{}, &Topic{}, &Post{}, &Reaction{}, &Setting{},
 		&Tag{}, &Bookmark{}, &Notification{}, &Report{}, &AuditLog{},
+		&EmojiPack{}, &EmojiItem{},
 	)
 }
 
@@ -74,7 +75,7 @@ func Seed(db *gorm.DB, siteName string) error {
 	SetSettingDefault(db, "site.tagline", "让每一次讨论都泛起涟漪")
 	SetSettingDefault(db, "site.registration_open", "true")
 	SetSettingDefault(db, "site.domain", "")
-	return nil
+	return SeedEmoji(db)
 }
 
 func GetSetting(db *gorm.DB, key, def string) string {
@@ -94,4 +95,37 @@ func SetSettingDefault(db *gorm.DB, key, value string) {
 	if err := db.First(&s, "key = ?", key).Error; err != nil {
 		db.Create(&Setting{Key: key, Value: value})
 	}
+}
+
+func SeedEmoji(db *gorm.DB) error {
+	packs := []EmojiPack{
+		{Slug: "paopao", Name: "泡泡", Position: 1, Enabled: true},
+		{Slug: "aru", Name: "阿鲁", Position: 2, Enabled: true},
+	}
+	bySlug := map[string]EmojiPack{}
+	for _, p := range packs {
+		var cur EmojiPack
+		if err := db.First(&cur, "slug = ?", p.Slug).Error; err != nil {
+			if err := db.Create(&p).Error; err != nil {
+				return err
+			}
+			cur = p
+		}
+		bySlug[p.Slug] = cur
+	}
+	for i, it := range EmojiSeedItems {
+		pack, found := bySlug[it.Pack]
+		if !found {
+			continue
+		}
+		var count int64
+		db.Model(&EmojiItem{}).Where("code = ?", it.Code).Count(&count)
+		if count > 0 {
+			continue
+		}
+		if err := db.Create(&EmojiItem{PackID: pack.ID, Code: it.Code, Name: it.Name, Src: it.Src, Position: i, Enabled: true}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }

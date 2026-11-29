@@ -59,7 +59,7 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updates["raw_body"] = body
-		updates["body_html"] = s.r.HTML(body)
+		updates["body_html"] = s.renderBody(body)
 	}
 	if req.Pinned != nil || req.Locked != nil {
 		if !admin {
@@ -185,11 +185,11 @@ func (s *Server) updatePost(w http.ResponseWriter, r *http.Request) {
 	}
 	db.Model(&post).Updates(map[string]any{
 		"raw_body":   body,
-		"body_html":  s.r.HTML(body),
+		"body_html":  s.renderBody(body),
 		"updated_at": time.Now(),
 	})
 	post.RawBody = body
-	post.BodyHTML = s.r.HTML(body)
+	post.BodyHTML = s.renderBody(body)
 	if u.Role == "admin" && post.UserID != u.ID {
 		s.audit(u.ID, "post.update", "post", post.ID, "")
 	}

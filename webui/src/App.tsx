@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { Waves } from "lucide-react"
 import { AppProvider, useApp } from "@/context/AppContext"
+import { ToastProvider } from "@/components/Toast"
 import { Layout } from "@/components/Layout"
 import { HomePage } from "@/pages/Home"
 import { CategoryPage } from "@/pages/Category"
@@ -86,10 +87,12 @@ function Shell() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppProvider>
-        <ScrollToTop />
-        <Shell />
-      </AppProvider>
+      <ToastProvider>
+        <AppProvider>
+          <ScrollToTop />
+          <Shell />
+        </AppProvider>
+      </ToastProvider>
     </BrowserRouter>
   )
 }

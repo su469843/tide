@@ -19,9 +19,12 @@ import {
   Home,
   Flag,
   ScrollText,
+  Smile,
+  Tags,
+  KeyRound,
 } from "lucide-react"
 import { api } from "@/lib/api"
-import type { AuditLog, Category, Paged, Report, Topic, User } from "@/lib/types"
+import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -40,6 +43,8 @@ import {
 import { Spinner } from "@/components/Spinner"
 import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
+import { useToast } from "@/components/Toast"
+import { clearEmojiCache } from "@/lib/emoji"
 import { cn } from "@/lib/utils"
 
 const COLORS = ["sky", "violet", "emerald", "amber", "rose", "cyan"]
@@ -54,20 +59,29 @@ interface Stats {
 
 const emptyForm = { name: "", slug: "", description: "", color: "cyan", position: 0 }
 
-type Section = "overview" | "content" | "categories" | "members" | "reports" | "audit" | "settings"
+type Section = "overview" | "content" | "categories" | "tags" | "emojis" | "members" | "reports" | "audit" | "settings"
 
 const sections: { key: Section; label: string; desc: string; icon: typeof Users }[] = [
   { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard },
-  { key: "content", label: "内容", desc: "最近发布的主题", icon: FileText },
-  { key: "categories", label: "版块", desc: "组织结构与排序", icon: FolderTree },
-  { key: "members", label: "成员", desc: "角色与账号状态", icon: Users },
-  { key: "reports", label: "举报", desc: "处理用户举报", icon: Flag },
-  { key: "audit", label: "审计", desc: "管理员操作日志", icon: ScrollText },
-  { key: "settings", label: "设置", desc: "站点名称、头像、域名与注册策略", icon: SettingsIcon },
+  { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText },
+  { key: "categories", label: "版块管理", desc: "组织结构、名称与排序", icon: FolderTree },
+  { key: "tags", label: "标签管理", desc: "整理主题标签与聚合入口", icon: Tags },
+  { key: "emojis", label: "表情管理", desc: "回复可用的表情包与图片", icon: Smile },
+  { key: "members", label: "成员管理", desc: "角色与账号状态", icon: Users },
+  { key: "reports", label: "举报处理", desc: "处理用户举报", icon: Flag },
+  { key: "audit", label: "操作审计", desc: "管理员操作日志", icon: ScrollText },
+  { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon },
+]
+
+const sectionGroups: { label: string; keys: Section[] }[] = [
+  { label: "运营", keys: ["overview", "content", "categories", "tags", "emojis"] },
+  { label: "社区", keys: ["members", "reports"] },
+  { label: "系统", keys: ["audit", "settings"] },
 ]
 
 export function AdminPage() {
   const { user } = useApp()
+  const toast = useToast()
   const [params, setParams] = useSearchParams()
   const rawTab = params.get("tab") as Section | null
   const section: Section = sections.some((s) => s.key === rawTab) ? (rawTab as Section) : "overview"
@@ -92,7 +106,6 @@ export function AdminPage() {
   const [form, setForm] = useState({ ...emptyForm })
   const [formErr, setFormErr] = useState("")
   const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState("")
 
   const loadAll = useCallback(async () => {
     setLoading(true)
@@ -139,7 +152,6 @@ export function AdminPage() {
   function go(next: Section) {
     setParams(next === "overview" ? {} : { tab: next }, { replace: true })
     setDrawerOpen(false)
-    setMsg("")
   }
 
   if (!user) {
@@ -192,6 +204,7 @@ export function AdminPage() {
       }
       setDialogOpen(false)
       await loadAll()
+      toast.success(editingId ? "版块已更新" : "版块已创建")
     } catch (e: any) {
       setFormErr(e.message || "保存失败")
     } finally {
@@ -204,8 +217,9 @@ export function AdminPage() {
     try {
       await api(`/admin/categories/${c.id}`, { method: "DELETE" })
       await loadAll()
+      toast.success("版块已删除")
     } catch (e: any) {
-      setMsg(e.message || "删除失败")
+      toast.error(e.message || "删除失败")
     }
   }
 
@@ -213,8 +227,9 @@ export function AdminPage() {
     try {
       await api(`/admin/users/${u.id}`, { method: "PUT", json: patch })
       await loadAll()
+      toast.success("成员信息已更新")
     } catch (e: any) {
-      setMsg(e.message || "操作失败")
+      toast.error(e.message || "操作失败")
     }
   }
 
@@ -222,8 +237,9 @@ export function AdminPage() {
     try {
       const updated = await api<Topic>(`/admin/topics/${t.id}`, { method: "PUT", json: patch })
       setTopics((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...updated } : x)))
+      toast.success("主题状态已更新")
     } catch (e: any) {
-      setMsg(e.message || "操作失败")
+      toast.error(e.message || "操作失败")
     }
   }
 
@@ -232,19 +248,19 @@ export function AdminPage() {
     try {
       await api(`/admin/topics/${t.id}`, { method: "DELETE" })
       setTopics((prev) => prev.filter((x) => x.id !== t.id))
+      toast.success("主题已删除")
     } catch (e: any) {
-      setMsg(e.message || "删除失败")
+      toast.error(e.message || "删除失败")
     }
   }
 
   async function saveSettings(e: React.FormEvent) {
     e.preventDefault()
-    setMsg("")
     try {
       await api("/admin/settings", { method: "PUT", json: settings })
-      setMsg("设置已保存")
+      toast.success("系统设置已保存")
     } catch (e: any) {
-      setMsg(e.message || "保存失败")
+      toast.error(e.message || "保存失败")
     }
   }
 
@@ -280,22 +296,31 @@ export function AdminPage() {
       <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8 lg:grid lg:grid-cols-[184px_minmax(0,1fr)] lg:gap-12">
         <aside className="hidden lg:block">
           <div className="sticky top-[80px]">
-            <p className="px-3 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">管理</p>
-            <nav className="mt-2 space-y-0.5">
-              {sections.map((s) => (
-                <button
-                  key={s.key}
-                  onClick={() => go(s.key)}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    section === s.key
-                      ? "bg-secondary font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
-                  )}
-                >
-                  <s.icon className="size-4" />
-                  {s.label}
-                </button>
+            <nav className="space-y-4">
+              {sectionGroups.map((g) => (
+                <div key={g.label}>
+                  <p className="px-3 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.label}</p>
+                  <div className="mt-1.5 space-y-0.5">
+                    {g.keys.map((key) => {
+                      const item = sections.find((x) => x.key === key)!
+                      return (
+                        <button
+                          key={item.key}
+                          onClick={() => go(item.key)}
+                          className={cn(
+                            "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                            section === item.key
+                              ? "bg-secondary font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
+                          )}
+                        >
+                          <item.icon className="size-4" />
+                          {item.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
               ))}
             </nav>
           </div>
@@ -307,10 +332,6 @@ export function AdminPage() {
             <p className="mt-1 text-[13px] text-muted-foreground">{current.desc}</p>
           </header>
 
-          {msg && (
-            <p className="mb-4 rounded-lg border border-border bg-secondary px-3 py-2 text-[13px] text-foreground">{msg}</p>
-          )}
-
           {loading ? (
             <Spinner />
           ) : section === "overview" ? (
@@ -319,6 +340,10 @@ export function AdminPage() {
             <ContentSection topics={topics} onRemove={removeTopic} onModerate={moderateTopic} />
           ) : section === "categories" ? (
             <CategorySection cats={cats} onCreate={openCreate} onEdit={openEdit} onRemove={removeCategory} />
+          ) : section === "tags" ? (
+            <TagsSection />
+          ) : section === "emojis" ? (
+            <EmojiSection />
           ) : section === "members" ? (
             <MembersSection users={users} me={user} onUpdate={updateUser} />
           ) : section === "reports" ? (
@@ -344,21 +369,31 @@ export function AdminPage() {
               <X className="size-4" />
             </button>
           </div>
-          <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">
-            {sections.map((s) => (
-              <button
-                key={s.key}
-                onClick={() => go(s.key)}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
-                  section === s.key
-                    ? "bg-secondary font-medium text-foreground"
-                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
-                )}
-              >
-                <s.icon className="size-4" />
-                {s.label}
-              </button>
+          <nav className="flex-1 space-y-4 overflow-y-auto p-2">
+            {sectionGroups.map((g) => (
+              <div key={g.label}>
+                <p className="px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.label}</p>
+                <div className="space-y-0.5">
+                  {g.keys.map((key) => {
+                    const item = sections.find((x) => x.key === key)!
+                    return (
+                      <button
+                        key={item.key}
+                        onClick={() => go(item.key)}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+                          section === item.key
+                            ? "bg-secondary font-medium text-foreground"
+                            : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
+                        )}
+                      >
+                        <item.icon className="size-4" />
+                        {item.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             ))}
           </nav>
           <div className="border-t border-border p-2">
@@ -514,62 +549,142 @@ function ContentSection({
   onRemove: (t: Topic) => void
   onModerate: (t: Topic, patch: { pinned?: boolean; locked?: boolean }) => void
 }) {
+  const toast = useToast()
+  const [tab, setTab] = useState<"topics" | "posts">("topics")
+  const [posts, setPosts] = useState<Post[]>([])
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (tab !== "posts") return
+    let alive = true
+    setLoading(true)
+    api<Paged<Post>>("/admin/posts?size=50")
+      .then((d) => alive && setPosts(d.items || []))
+      .catch(() => alive && setPosts([]))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
+    }
+  }, [tab])
+
+  async function removePost(p: Post) {
+    if (!window.confirm("确定删除这条回复吗？")) return
+    try {
+      await api(`/admin/posts/${p.id}`, { method: "DELETE" })
+      setPosts((prev) => prev.filter((x) => x.id !== p.id))
+      toast.success("回复已删除")
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
+    }
+  }
+
   return (
     <div>
-      <div className="flex items-end justify-between gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-        <span>最近主题</span>
-        <span>{topics.length} 条</span>
+      <div className="mb-4 flex items-center gap-1.5">
+        {[
+          { key: "topics" as const, label: "主题" },
+          { key: "posts" as const, label: "回复" },
+        ].map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={cn(
+              "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
+              tab === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
-      <div className="divide-y divide-border">
-        {topics.map((t) => (
-          <div key={t.id} className="flex items-start gap-3 py-3.5">
-            <div className="min-w-0 flex-1">
-              <Link to={`/t/${t.id}`} className="line-clamp-2 text-sm font-medium leading-snug hover:underline hover:underline-offset-4">
-                {t.title}
-              </Link>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                <span>{t.category?.name}</span>
-                <span>·</span>
-                <span>{displayName(t.user)}</span>
-                <span>·</span>
-                <span>{timeAgo(t.createdAt)}</span>
-                <span>·</span>
-                <span>{numberShort(t.replyCount)} 回复</span>
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center">
+
+      {tab === "topics" ? (
+        <div>
+          <div className="flex items-end justify-between gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            <span>最近主题</span>
+            <span>{topics.length} 条</span>
+          </div>
+          <div className="divide-y divide-border">
+            {topics.map((t) => (
+              <div key={t.id} className="flex items-start gap-3 py-3.5">
+                <div className="min-w-0 flex-1">
+                  <Link to={`/t/${t.id}`} className="line-clamp-2 text-sm font-medium leading-snug hover:underline hover:underline-offset-4">
+                    {t.title}
+                  </Link>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                    <span>{t.category?.name}</span>
+                    <span>·</span>
+                    <span>{displayName(t.user)}</span>
+                    <span>·</span>
+                    <span>{timeAgo(t.createdAt)}</span>
+                    <span>·</span>
+                    <span>{numberShort(t.replyCount)} 回复</span>
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center">
+                  <button
+                    onClick={() => onModerate(t, { pinned: !t.pinned })}
+                    className={cn(
+                      "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
+                      t.pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                    aria-label={t.pinned ? "取消置顶" : "置顶"}
+                  >
+                    <Pin className={cn("size-4", t.pinned && "fill-current")} />
+                  </button>
+                  <button
+                    onClick={() => onModerate(t, { locked: !t.locked })}
+                    className={cn(
+                      "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
+                      t.locked ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                    aria-label={t.locked ? "解锁" : "锁定"}
+                  >
+                    <Lock className="size-4" />
+                  </button>
+                  <button
+                    onClick={() => onRemove(t)}
+                    className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
+                    aria-label="删除主题"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {topics.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">暂无主题</p>}
+          </div>
+        </div>
+      ) : loading ? (
+        <Spinner />
+      ) : (
+        <div className="divide-y divide-border rounded-xl border border-border">
+          {posts.map((p) => (
+            <div key={p.id} className="flex items-start gap-3 p-4">
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-relaxed">{p.rawBody}</p>
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  <span>{displayName(p.user)}</span>
+                  <span>·</span>
+                  <Link to={`/t/${p.topicId}#p${p.id}`} className="hover:text-foreground hover:underline">
+                    主题 #{p.topicId} · {p.floor} 楼
+                  </Link>
+                  <span>·</span>
+                  <span>{timeAgo(p.createdAt)}</span>
+                </p>
+              </div>
               <button
-                onClick={() => onModerate(t, { pinned: !t.pinned })}
-                className={cn(
-                  "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
-                  t.pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-                aria-label={t.pinned ? "取消置顶" : "置顶"}
-              >
-                <Pin className={cn("size-4", t.pinned && "fill-current")} />
-              </button>
-              <button
-                onClick={() => onModerate(t, { locked: !t.locked })}
-                className={cn(
-                  "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
-                  t.locked ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-                aria-label={t.locked ? "解锁" : "锁定"}
-              >
-                <Lock className="size-4" />
-              </button>
-              <button
-                onClick={() => onRemove(t)}
-                className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
-                aria-label="删除主题"
+                onClick={() => removePost(p)}
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
+                aria-label="删除回复"
               >
                 <Trash2 className="size-4" />
               </button>
             </div>
-          </div>
-        ))}
-        {topics.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">暂无主题</p>}
-      </div>
+          ))}
+          {posts.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">暂无回复</p>}
+        </div>
+      )}
     </div>
   )
 }
@@ -628,7 +743,466 @@ function CategorySection({
   )
 }
 
+function TagsSection() {
+  const toast = useToast()
+  const [items, setItems] = useState<Tag[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [draft, setDraft] = useState("")
+
+  const load = useCallback(() => {
+    setLoading(true)
+    api<{ items: Tag[] }>("/admin/tags")
+      .then((d) => setItems(d.items || []))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function save(t: Tag) {
+    try {
+      await api(`/admin/tags/${t.id}`, { method: "PUT", json: { name: draft } })
+      setItems((prev) => prev.map((x) => (x.id === t.id ? { ...x, name: draft } : x)))
+      setEditing(null)
+      toast.success("标签已更新")
+    } catch (e: any) {
+      toast.error(e.message || "保存失败")
+    }
+  }
+
+  async function remove(t: Tag) {
+    if (!window.confirm(`确定删除标签「${t.name}」吗？主题将保留，但不再关联该标签。`)) return
+    try {
+      await api(`/admin/tags/${t.id}`, { method: "DELETE" })
+      setItems((prev) => prev.filter((x) => x.id !== t.id))
+      toast.success("标签已删除")
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
+    }
+  }
+
+  if (loading) return <Spinner />
+  if (items.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground">还没有标签</p>
+
+  return (
+    <div className="divide-y divide-border rounded-xl border border-border">
+      {items.map((t) => (
+        <div key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            {editing === t.id ? (
+              <Input value={draft} onChange={(e) => setDraft(e.target.value)} className="h-8 max-w-[220px] text-[13px]" maxLength={20} />
+            ) : (
+              <p className="flex flex-wrap items-baseline gap-2 text-sm">
+                <span className="font-medium">#{t.name}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{t.slug}</span>
+              </p>
+            )}
+          </div>
+          <span className="text-xs tabular-nums text-muted-foreground">{t.topicCount || 0} 主题</span>
+          {editing === t.id ? (
+            <div className="flex gap-1.5">
+              <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2 text-[13px]" onClick={() => setEditing(null)}>
+                取消
+              </Button>
+              <Button size="sm" className="h-8 rounded-lg px-3 text-[13px]" onClick={() => save(t)} disabled={!draft.trim()}>
+                保存
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 rounded-lg px-2 text-[13px]"
+                onClick={() => {
+                  setEditing(t.id)
+                  setDraft(t.name)
+                }}
+              >
+                <Pencil className="size-3.5" /> 重命名
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 rounded-lg px-2 text-[13px] text-muted-foreground hover:text-destructive"
+                onClick={() => remove(t)}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function EmojiSection() {
+  const toast = useToast()
+  const [packs, setPacks] = useState<EmojiPack[]>([])
+  const [loading, setLoading] = useState(true)
+  const [packOpen, setPackOpen] = useState(false)
+  const [packForm, setPackForm] = useState({ id: 0, slug: "", name: "", position: 0 })
+  const [itemOpen, setItemOpen] = useState(false)
+  const [itemForm, setItemForm] = useState({ id: 0, packId: 0, name: "", code: "", src: "", position: 0 })
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(() => {
+    setLoading(true)
+    api<{ packs: EmojiPack[] }>("/admin/emoji")
+      .then((d) => setPacks(d.packs || []))
+      .catch(() => setPacks([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  function openPack(p?: EmojiPack) {
+    setPackForm(p ? { id: p.id, slug: p.slug, name: p.name, position: p.position } : { id: 0, slug: "", name: "", position: packs.length + 1 })
+    setPackOpen(true)
+  }
+
+  function openItem(packId: number, item?: EmojiItem) {
+    setItemForm(
+      item
+        ? { id: item.id, packId: item.packId, name: item.name, code: item.code, src: item.src, position: item.position }
+        : { id: 0, packId, name: "", code: "", src: "", position: 0 },
+    )
+    setItemOpen(true)
+  }
+
+  async function savePack(e: React.FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      if (packForm.id) {
+        await api(`/admin/emoji/packs/${packForm.id}`, { method: "PUT", json: { name: packForm.name, position: packForm.position } })
+      } else {
+        await api("/admin/emoji/packs", { method: "POST", json: packForm })
+      }
+      setPackOpen(false)
+      clearEmojiCache()
+      load()
+      toast.success(packForm.id ? "表情包已更新" : "表情包已创建")
+    } catch (e: any) {
+      toast.error(e.message || "保存失败")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function saveItem(e: React.FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      if (itemForm.id) {
+        await api(`/admin/emoji/items/${itemForm.id}`, {
+          method: "PUT",
+          json: { name: itemForm.name, src: itemForm.src, position: itemForm.position },
+        })
+      } else {
+        await api("/admin/emoji/items", { method: "POST", json: itemForm })
+      }
+      setItemOpen(false)
+      clearEmojiCache()
+      load()
+      toast.success(itemForm.id ? "表情已更新" : "表情已添加")
+    } catch (e: any) {
+      toast.error(e.message || "保存失败")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function togglePack(p: EmojiPack) {
+    try {
+      await api(`/admin/emoji/packs/${p.id}`, { method: "PUT", json: { enabled: !p.enabled } })
+      setPacks((prev) => prev.map((x) => (x.id === p.id ? { ...x, enabled: !x.enabled } : x)))
+      clearEmojiCache()
+      toast.success(p.enabled ? "表情包已停用" : "表情包已启用")
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
+    }
+  }
+
+  async function toggleItem(item: EmojiItem) {
+    try {
+      await api(`/admin/emoji/items/${item.id}`, { method: "PUT", json: { enabled: !item.enabled } })
+      setPacks((prev) =>
+        prev.map((p) => ({
+          ...p,
+          items: (p.items || []).map((x) => (x.id === item.id ? { ...x, enabled: !x.enabled } : x)),
+        })),
+      )
+      clearEmojiCache()
+      toast.success(item.enabled ? "表情已停用" : "表情已启用")
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
+    }
+  }
+
+  async function removePack(p: EmojiPack) {
+    if (!window.confirm(`确定删除表情包「${p.name}」及其全部表情吗？`)) return
+    try {
+      await api(`/admin/emoji/packs/${p.id}`, { method: "DELETE" })
+      clearEmojiCache()
+      load()
+      toast.success("表情包已删除")
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
+    }
+  }
+
+  async function removeItem(item: EmojiItem) {
+    if (!window.confirm(`确定删除表情「${item.name}」吗？`)) return
+    try {
+      await api(`/admin/emoji/items/${item.id}`, { method: "DELETE" })
+      clearEmojiCache()
+      load()
+      toast.success("表情已删除")
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
+    }
+  }
+
+  if (loading) return <Spinner />
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] text-muted-foreground">表情包会出现在主题与回复的表情选择器中，停用后立即从选择器隐藏。</p>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="h-9 rounded-lg px-3 text-[13px]" onClick={() => openPack()}>
+            <Plus className="size-3.5" /> 表情包
+          </Button>
+          <Button
+            size="sm"
+            className="h-9 rounded-lg px-3 text-[13px]"
+            disabled={packs.length === 0}
+            onClick={() => openItem(packs[0]?.id || 0)}
+          >
+            <Plus className="size-3.5" /> 添加表情
+          </Button>
+        </div>
+      </div>
+
+      {packs.map((p) => (
+        <section key={p.id} className="overflow-hidden rounded-xl border border-border">
+          <div className="flex flex-wrap items-center gap-2 border-b border-border bg-secondary/30 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                {p.name}
+                <span className="font-mono text-[11px] font-normal text-muted-foreground">{p.slug}</span>
+                <span className="text-[11px] font-normal text-muted-foreground">{p.items?.length || 0} 个</span>
+                {!p.enabled && <Badge variant="outline" className="rounded-md font-normal">已停用</Badge>}
+              </p>
+            </div>
+            <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2 text-[13px]" onClick={() => openItem(p.id)}>
+              <Plus className="size-3.5" /> 表情
+            </Button>
+            <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2 text-[13px]" onClick={() => openPack(p)}>
+              <Pencil className="size-3.5" /> 编辑
+            </Button>
+            <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2 text-[13px]" onClick={() => togglePack(p)}>
+              {p.enabled ? "停用" : "启用"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 rounded-lg px-2 text-[13px] text-muted-foreground hover:text-destructive"
+              onClick={() => removePack(p)}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          </div>
+          <div className="grid grid-cols-5 gap-1 p-2 sm:grid-cols-8 md:grid-cols-10">
+            {(p.items || []).map((it) => (
+              <div key={it.id} className="group relative">
+                <button
+                  type="button"
+                  onClick={() => openItem(p.id, it)}
+                  title={`${it.name} ${it.code}`}
+                  className={cn(
+                    "flex w-full flex-col items-center gap-1 rounded-lg p-2 transition-colors hover:bg-secondary",
+                    !it.enabled && "opacity-40",
+                  )}
+                >
+                  <img src={it.src} alt={it.name} className="size-8 object-contain" loading="lazy" />
+                  <span className="w-full truncate text-center text-[10px] text-muted-foreground">{it.name}</span>
+                </button>
+                <div className="absolute right-0.5 top-0.5 flex gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                  <button
+                    type="button"
+                    onClick={() => toggleItem(it)}
+                    className="grid size-5 place-items-center rounded bg-background/90 text-[10px] text-muted-foreground hover:text-foreground"
+                    title={it.enabled ? "停用" : "启用"}
+                  >
+                    {it.enabled ? "●" : "○"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeItem(it)}
+                    className="grid size-5 place-items-center rounded bg-background/90 text-muted-foreground hover:text-destructive"
+                    title="删除"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            ))}
+            {(p.items || []).length === 0 && (
+              <p className="col-span-full py-8 text-center text-sm text-muted-foreground">这个表情包还没有表情</p>
+            )}
+          </div>
+        </section>
+      ))}
+      {packs.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">还没有表情包</p>}
+
+      <Dialog open={packOpen} onOpenChange={setPackOpen}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>{packForm.id ? "编辑表情包" : "新建表情包"}</DialogTitle>
+            <DialogDescription>标识用于生成表情代码，创建后不可修改。</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={savePack} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="packName">名称</Label>
+              <Input id="packName" value={packForm.name} onChange={(e) => setPackForm({ ...packForm, name: e.target.value })} required />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="packSlug">标识</Label>
+                <Input
+                  id="packSlug"
+                  value={packForm.slug}
+                  onChange={(e) => setPackForm({ ...packForm, slug: e.target.value })}
+                  placeholder="custom"
+                  disabled={!!packForm.id}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="packPos">排序</Label>
+                <Input
+                  id="packPos"
+                  type="number"
+                  value={packForm.position}
+                  onChange={(e) => setPackForm({ ...packForm, position: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setPackOpen(false)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "保存中…" : "保存"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={itemOpen} onOpenChange={setItemOpen}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{itemForm.id ? "编辑表情" : "添加表情"}</DialogTitle>
+            <DialogDescription>图片地址支持站内路径或 http(s) 链接。</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveItem} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="itemPack">表情包</Label>
+              <select
+                id="itemPack"
+                value={itemForm.packId}
+                onChange={(e) => setItemForm({ ...itemForm, packId: Number(e.target.value) })}
+                disabled={!!itemForm.id}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+              >
+                {packs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="itemName">名称</Label>
+                <Input id="itemName" value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="itemPos">排序</Label>
+                <Input
+                  id="itemPos"
+                  type="number"
+                  value={itemForm.position}
+                  onChange={(e) => setItemForm({ ...itemForm, position: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="itemSrc">图片地址</Label>
+              <Input
+                id="itemSrc"
+                value={itemForm.src}
+                onChange={(e) => setItemForm({ ...itemForm, src: e.target.value })}
+                placeholder="/emoji/paopao/xxx.png"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="itemCode">表情代码</Label>
+              <Input
+                id="itemCode"
+                value={itemForm.code}
+                onChange={(e) => setItemForm({ ...itemForm, code: e.target.value })}
+                placeholder="留空自动生成"
+                disabled={!!itemForm.id}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setItemOpen(false)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "保存中…" : "保存"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
 function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUpdate: (u: User, p: { role?: string; status?: string }) => void }) {
+  const toast = useToast()
+  const [resetUser, setResetUser] = useState<User | null>(null)
+  const [password, setPassword] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  async function resetPassword(e: React.FormEvent) {
+    e.preventDefault()
+    if (!resetUser) return
+    setSaving(true)
+    try {
+      await api(`/admin/users/${resetUser.id}/password`, { method: "POST", json: { password } })
+      setResetUser(null)
+      setPassword("")
+      toast.success(`已重置 ${displayName(resetUser)} 的密码`)
+    } catch (e: any) {
+      toast.error(e.message || "重置失败")
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div>
       <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:flex">
@@ -636,7 +1210,7 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
         <span className="w-24">角色</span>
         <span className="w-20">状态</span>
         <span className="w-24">加入时间</span>
-        <span className="w-20 text-right">操作</span>
+        <span className="w-28 text-right">操作</span>
       </div>
       <div className="divide-y divide-border">
         {users.map((u) => (
@@ -668,7 +1242,19 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
             <div className="hidden w-24 text-xs text-muted-foreground md:block">
               {new Date(u.createdAt).toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
             </div>
-            <div className="w-20 text-right">
+            <div className="flex w-28 items-center justify-end gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                aria-label={`重置 ${displayName(u)} 的密码`}
+                onClick={() => {
+                  setPassword("")
+                  setResetUser(u)
+                }}
+              >
+                <KeyRound className="size-3.5" />
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -683,15 +1269,48 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
         ))}
         {users.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">暂无成员</p>}
       </div>
+
+      <Dialog open={!!resetUser} onOpenChange={(v) => !v && setResetUser(null)}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>重置密码</DialogTitle>
+            <DialogDescription>
+              为 {resetUser ? displayName(resetUser) : ""} 设置新密码，重置后该用户的现有登录会话会失效。
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={resetPassword} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="resetPassword">新密码</Label>
+              <Input
+                id="resetPassword"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="至少 8 位"
+                autoComplete="new-password"
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setResetUser(null)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "重置中…" : "确认重置"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
 function ReportsSection() {
+  const toast = useToast()
   const [status, setStatus] = useState("open")
   const [items, setItems] = useState<Report[]>([])
   const [loading, setLoading] = useState(true)
-  const [msg, setMsg] = useState("")
 
   const load = useCallback(() => {
     setLoading(true)
@@ -706,13 +1325,12 @@ function ReportsSection() {
   }, [load])
 
   async function act(id: number, next: "resolved" | "dismissed") {
-    setMsg("")
     try {
       await api(`/admin/reports/${id}`, { method: "PUT", json: { status: next } })
       setItems((prev) => prev.filter((x) => x.id !== id))
-      setMsg(next === "resolved" ? "已标记为已处理" : "已忽略该举报")
+      toast.success(next === "resolved" ? "已标记为已处理" : "已忽略该举报")
     } catch (e: any) {
-      setMsg(e.message || "操作失败")
+      toast.error(e.message || "操作失败")
     }
   }
 
@@ -737,7 +1355,6 @@ function ReportsSection() {
           </button>
         ))}
       </div>
-      {msg && <p className="rounded-lg border border-border bg-secondary px-3 py-2 text-[13px]">{msg}</p>}
       {loading ? (
         <Spinner />
       ) : items.length === 0 ? (
@@ -839,85 +1456,137 @@ function SettingsSection({
   }) => void
   onSave: (e: React.FormEvent) => void
 }) {
+  const [tab, setTab] = useState<"basic" | "account" | "system">("basic")
+  const tabs = [
+    { key: "basic" as const, label: "站点信息" },
+    { key: "account" as const, label: "注册与头像" },
+    { key: "system" as const, label: "系统信息" },
+  ]
+
   return (
-    <form onSubmit={onSave} className="max-w-xl space-y-6">
-      <div className="space-y-2">
-        <Label htmlFor="siteName">站点名称</Label>
-        <Input id="siteName" value={settings.name} onChange={(e) => setSettings({ ...settings, name: e.target.value })} />
+    <div className="max-w-xl">
+      <div className="mb-5 flex items-center gap-1.5 border-b border-border pb-3">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className={cn(
+              "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
+              tab === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="tagline">站点标语</Label>
-        <Input id="tagline" value={settings.tagline} onChange={(e) => setSettings({ ...settings, tagline: e.target.value })} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="avatarMode">新用户默认头像</Label>
-        <select
-          id="avatarMode"
-          value={settings.avatarMode}
-          onChange={(e) => setSettings({ ...settings, avatarMode: e.target.value })}
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <option value="cartoon">随机卡通头像</option>
-          <option value="custom">指定头像地址</option>
-          <option value="gravatar">Gravatar 邮箱头像</option>
-          <option value="qq">QQ 头像（注册时填写 QQ 号）</option>
-        </select>
-        <p className="text-xs text-muted-foreground">仅影响新注册用户；用户可在账号设置中随时更换头像。</p>
-        {settings.avatarMode === "cartoon" && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {Array.from({ length: 12 }, (_, i) => (
-              <img
-                key={i}
-                src={`/avatars/${String(i + 1).padStart(2, "0")}.svg`}
-                alt=""
-                className="size-8 rounded-full border border-border"
-                loading="lazy"
-              />
-            ))}
+
+      {tab === "system" ? (
+        <div className="divide-y divide-border rounded-xl border border-border text-[13px]">
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-muted-foreground">站点版本</span>
+            <span className="font-mono">0.2.0</span>
           </div>
-        )}
-      </div>
-      {settings.avatarMode === "custom" && (
-        <div className="space-y-2">
-          <Label htmlFor="avatarCustom">自定义头像地址</Label>
-          <Input
-            id="avatarCustom"
-            value={settings.avatarCustom}
-            onChange={(e) => setSettings({ ...settings, avatarCustom: e.target.value })}
-            placeholder="https://example.com/avatar.png"
-          />
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-muted-foreground">部署方式</span>
+            <span>单二进制 · 内嵌前端</span>
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-muted-foreground">数据库</span>
+            <span>SQLite / MySQL / PostgreSQL</span>
+          </div>
+          <div className="px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+            系统级配置集中在此处管理；版块、表情、成员、举报等内容运营能力位于对应独立模块中。
+          </div>
         </div>
+      ) : (
+        <form onSubmit={onSave} className="space-y-6">
+          {tab === "basic" ? (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="siteName">站点名称</Label>
+                <Input id="siteName" value={settings.name} onChange={(e) => setSettings({ ...settings, name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tagline">站点标语</Label>
+                <Input id="tagline" value={settings.tagline} onChange={(e) => setSettings({ ...settings, tagline: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="domain">站点域名</Label>
+                <Input
+                  id="domain"
+                  value={settings.domain}
+                  onChange={(e) => setSettings({ ...settings, domain: e.target.value })}
+                  placeholder="https://bbs.example.com"
+                />
+                <p className="text-xs text-muted-foreground">用于生成分享链接与邮件中的绝对地址，留空则使用当前访问域名。</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">
+                <input
+                  type="checkbox"
+                  checked={settings.registrationOpen}
+                  onChange={(e) => setSettings({ ...settings, registrationOpen: e.target.checked })}
+                  className="mt-0.5 size-4 rounded border-border accent-[var(--primary)]"
+                />
+                <span>
+                  <span className="block text-sm font-medium">开放新用户注册</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">关闭后，注册入口将提示站点暂停接受新成员。</span>
+                </span>
+              </label>
+              <div className="space-y-2">
+                <Label htmlFor="avatarMode">新用户默认头像</Label>
+                <select
+                  id="avatarMode"
+                  value={settings.avatarMode}
+                  onChange={(e) => setSettings({ ...settings, avatarMode: e.target.value })}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <option value="cartoon">随机卡通头像</option>
+                  <option value="custom">指定头像地址</option>
+                  <option value="gravatar">Gravatar 邮箱头像</option>
+                  <option value="qq">QQ 头像（注册时填写 QQ 号）</option>
+                </select>
+                <p className="text-xs text-muted-foreground">仅影响新注册用户；用户可在账号设置中随时更换头像。</p>
+                {settings.avatarMode === "cartoon" && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {Array.from({ length: 12 }, (_, i) => (
+                      <img
+                        key={i}
+                        src={`/avatars/${String(i + 1).padStart(2, "0")}.svg`}
+                        alt=""
+                        className="size-8 rounded-full border border-border"
+                        loading="lazy"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+              {settings.avatarMode === "custom" && (
+                <div className="space-y-2">
+                  <Label htmlFor="avatarCustom">自定义头像地址</Label>
+                  <Input
+                    id="avatarCustom"
+                    value={settings.avatarCustom}
+                    onChange={(e) => setSettings({ ...settings, avatarCustom: e.target.value })}
+                    placeholder="https://example.com/avatar.png"
+                  />
+                </div>
+              )}
+              {settings.avatarMode === "qq" && (
+                <p className="rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
+                  注册页会显示 QQ 号选填项；未填写 QQ 号的新用户将获得随机卡通头像。
+                </p>
+              )}
+            </>
+          )}
+          <Button type="submit" className="h-9 rounded-lg px-4 text-[13px]">
+            保存设置
+          </Button>
+        </form>
       )}
-      {settings.avatarMode === "qq" && (
-        <p className="rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
-          注册页会显示 QQ 号选填项；未填写 QQ 号的新用户将获得随机卡通头像。
-        </p>
-      )}
-      <div className="space-y-2">
-        <Label htmlFor="domain">站点域名</Label>
-        <Input
-          id="domain"
-          value={settings.domain}
-          onChange={(e) => setSettings({ ...settings, domain: e.target.value })}
-          placeholder="https://bbs.example.com"
-        />
-        <p className="text-xs text-muted-foreground">用于生成分享链接与邮件中的绝对地址，留空则使用当前访问域名。</p>
-      </div>
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">
-        <input
-          type="checkbox"
-          checked={settings.registrationOpen}
-          onChange={(e) => setSettings({ ...settings, registrationOpen: e.target.checked })}
-          className="mt-0.5 size-4 rounded border-border accent-[var(--primary)]"
-        />
-        <span>
-          <span className="block text-sm font-medium">开放新用户注册</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">关闭后，注册入口将提示站点暂停接受新成员。</span>
-        </span>
-      </label>
-      <Button type="submit" className="h-9 rounded-lg px-4 text-[13px]">
-        保存设置
-      </Button>
-    </form>
+    </div>
   )
 }

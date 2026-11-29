@@ -10,6 +10,7 @@ import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
 import { displayName, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { useToast } from "@/components/Toast"
 
 const SIZE = 30
 
@@ -22,6 +23,7 @@ const LABEL: Record<string, string> = {
 
 export function NotificationsPage() {
   const { user } = useApp()
+  const toast = useToast()
   const [items, setItems] = useState<Notification[]>([])
   const [unread, setUnread] = useState(0)
   const [total, setTotal] = useState(0)
@@ -54,8 +56,9 @@ export function NotificationsPage() {
       await api("/notifications/read", { json: { all: true } })
       setItems((prev) => prev.map((n) => ({ ...n, read: true })))
       setUnread(0)
-    } catch {
-      /* ignore */
+      toast.success("所有通知已标记为已读")
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
     }
   }
 

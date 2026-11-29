@@ -13,22 +13,22 @@ import { Separator } from "@/components/ui/separator"
 import { UserAvatar } from "@/components/UserAvatar"
 import { Empty } from "@/components/Empty"
 import { displayName } from "@/lib/format"
+import { useToast } from "@/components/Toast"
 
 export function SettingsPage() {
   const { user, setUser } = useApp()
+  const toast = useToast()
   const navigate = useNavigate()
   const [nickname, setNickname] = useState(user?.nickname || "")
   const [bio, setBio] = useState(user?.bio || "")
   const [avatar, setAvatar] = useState(user?.avatar || "")
   const [savingProfile, setSavingProfile] = useState(false)
-  const [profileMsg, setProfileMsg] = useState("")
   const [profileErr, setProfileErr] = useState("")
 
   const [oldPassword, setOldPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [savingPass, setSavingPass] = useState(false)
-  const [passMsg, setPassMsg] = useState("")
   const [passErr, setPassErr] = useState("")
 
   if (!user) {
@@ -48,12 +48,11 @@ export function SettingsPage() {
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault()
     setSavingProfile(true)
-    setProfileMsg("")
     setProfileErr("")
     try {
       await api<User>("/auth/profile", { method: "PUT", json: { nickname, bio, avatar } })
       setUser({ ...user!, nickname, bio, avatar })
-      setProfileMsg("资料已保存")
+      toast.success("资料已保存")
     } catch (e: any) {
       setProfileErr(e.message || "保存失败")
     } finally {
@@ -63,7 +62,6 @@ export function SettingsPage() {
 
   async function savePassword(e: React.FormEvent) {
     e.preventDefault()
-    setPassMsg("")
     setPassErr("")
     if (newPassword !== confirm) {
       setPassErr("两次输入的新密码不一致")
@@ -72,7 +70,7 @@ export function SettingsPage() {
     setSavingPass(true)
     try {
       await api("/auth/password", { method: "POST", json: { oldPassword, newPassword } })
-      setPassMsg("密码已更新")
+      toast.success("密码已更新")
       setOldPassword("")
       setNewPassword("")
       setConfirm("")
@@ -129,7 +127,6 @@ export function SettingsPage() {
             <Label htmlFor="bio">个人签名</Label>
             <Textarea id="bio" value={bio} onChange={(e) => setBio(e.target.value)} rows={3} maxLength={200} placeholder="介绍一下自己" />
           </div>
-          {profileMsg && <p className="text-sm text-emerald-600 dark:text-emerald-400">{profileMsg}</p>}
           {profileErr && <p className="text-sm text-destructive">{profileErr}</p>}
           <Button type="submit" disabled={savingProfile}>
             {savingProfile ? "保存中…" : "保存资料"}
@@ -157,7 +154,6 @@ export function SettingsPage() {
               <Input id="confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
             </div>
           </div>
-          {passMsg && <p className="text-sm text-emerald-600 dark:text-emerald-400">{passMsg}</p>}
           {passErr && <p className="text-sm text-destructive">{passErr}</p>}
           <Button type="submit" variant="outline" disabled={savingPass}>
             {savingPass ? "更新中…" : "更新密码"}

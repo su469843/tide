@@ -89,6 +89,7 @@ export TIDE_ADMIN_PASSWORD='请替换为强密码'
 - `docs/THEMES.md` 主题与设计令牌
 - `docs/PLUGINS.md` 扩展与插件设计
 - `docs/ROADMAP.md` 路线图
+- `docs/ADMIN_PLAN.md` 管理后台信息架构与建设计划
 
 ## 许可证
 

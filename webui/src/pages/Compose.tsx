@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Send } from "lucide-react"
 import { api } from "@/lib/api"
@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Empty } from "@/components/Empty"
+import { EmojiPicker } from "@/components/EmojiPicker"
+import { useToast } from "@/components/Toast"
 
 function parseTags(input: string): string[] {
   return Array.from(
@@ -24,6 +26,8 @@ function parseTags(input: string): string[] {
 
 export function ComposePage() {
   const { user, refreshSite } = useApp()
+  const toast = useToast()
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [cats, setCats] = useState<Category[]>([])
@@ -78,6 +82,7 @@ export function ComposePage() {
         json: { categoryId: Number(categoryId), title, body, tags: parseTags(tags) },
       })
       await refreshSite()
+      toast.success("主题已发布")
       navigate(`/t/${topic.id}`)
     } catch (e: any) {
       setError(e.message || "发布失败")
@@ -140,9 +145,29 @@ export function ComposePage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="body">正文</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="body">正文</Label>
+              <EmojiPicker
+                align="right"
+                onPick={(code) => {
+                  const el = bodyRef.current
+                  if (!el) {
+                    setBody((v) => v + code)
+                    return
+                  }
+                  const start = el.selectionStart ?? body.length
+                  const end = el.selectionEnd ?? body.length
+                  setBody(body.slice(0, start) + code + body.slice(end))
+                  requestAnimationFrame(() => {
+                    el.focus()
+                    el.selectionStart = el.selectionEnd = start + code.length
+                  })
+                }}
+              />
+            </div>
             <Textarea
               id="body"
+              ref={bodyRef}
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="支持 Markdown：**加粗**、`代码`、列表、引用…"

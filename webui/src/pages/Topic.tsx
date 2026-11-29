@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Bookmark, Eye, Flag, Heart, Lock, MessageSquare, MoreHorizontal, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
@@ -12,6 +12,8 @@ import { UserAvatar } from "@/components/UserAvatar"
 import { Markdown } from "@/components/Markdown"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
+import { EmojiPicker } from "@/components/EmojiPicker"
+import { useToast } from "@/components/Toast"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -45,6 +47,8 @@ export function TopicPage() {
   const navigate = useNavigate()
   const { hash } = useLocation()
   const { user, refreshSite } = useApp()
+  const toast = useToast()
+  const replyRef = useRef<HTMLTextAreaElement>(null)
   const [data, setData] = useState<TopicData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -98,8 +102,8 @@ export function TopicPage() {
       const r = await api<{ liked: boolean; likeCount: number }>(`/topics/${id}/like`, { method: "POST" })
       setLiked(r.liked)
       setLikeCount(r.likeCount)
-    } catch {
-      /* ignore */
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
     }
   }
 
@@ -121,8 +125,9 @@ export function TopicPage() {
     try {
       const r = await api<{ bookmarked: boolean }>(`/topics/${id}/bookmark`, { method: "POST" })
       setBookmarked(r.bookmarked)
-    } catch {
-      /* ignore */
+      toast.success(r.bookmarked ? "已加入收藏" : "已取消收藏")
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
     }
   }
 
@@ -143,8 +148,9 @@ export function TopicPage() {
       })
       setData((d) => (d ? { ...d, topic: { ...d.topic, ...updated } } : d))
       setEditOpen(false)
+      toast.success("主题已更新")
     } catch (e: any) {
-      window.alert(e.message || "保存失败")
+      toast.error(e.message || "保存失败")
     } finally {
       setSaving(false)
     }
@@ -155,8 +161,9 @@ export function TopicPage() {
     try {
       await api(`/topics/${id}`, { method: "DELETE" })
       navigate("/", { replace: true })
+      toast.success("主题已删除")
     } catch (e: any) {
-      window.alert(e.message || "删除失败")
+      toast.error(e.message || "删除失败")
     }
   }
 
@@ -171,8 +178,9 @@ export function TopicPage() {
       })
       setData((d) => (d ? { ...d, posts: d.posts.map((p) => (p.id === updated.id ? updated : p)) } : d))
       setEditPost(null)
+      toast.success("回复已更新")
     } catch (e: any) {
-      window.alert(e.message || "保存失败")
+      toast.error(e.message || "保存失败")
     } finally {
       setSaving(false)
     }
@@ -187,9 +195,26 @@ export function TopicPage() {
           ? { ...d, posts: d.posts.filter((p) => p.id !== postID), topic: { ...d.topic, replyCount: Math.max(0, d.topic.replyCount - 1) } }
           : d,
       )
+      toast.success("回复已删除")
     } catch (e: any) {
-      window.alert(e.message || "删除失败")
+      toast.error(e.message || "删除失败")
     }
+  }
+
+  function insertEmoji(code: string) {
+    const el = replyRef.current
+    if (!el) {
+      setBody((v) => v + code)
+      return
+    }
+    const start = el.selectionStart ?? body.length
+    const end = el.selectionEnd ?? body.length
+    const next = body.slice(0, start) + code + body.slice(end)
+    setBody(next)
+    requestAnimationFrame(() => {
+      el.focus()
+      el.selectionStart = el.selectionEnd = start + code.length
+    })
   }
 
   async function submitReport(e: React.FormEvent) {
@@ -202,7 +227,7 @@ export function TopicPage() {
       })
       setReportTarget(null)
       setReportReason("")
-      setReportMsg("举报已提交，管理员会尽快处理")
+      toast.success("举报已提交，管理员会尽快处理")
     } catch (e: any) {
       setReportMsg(e.message || "提交失败")
     }
@@ -218,6 +243,7 @@ export function TopicPage() {
       setData((d) => (d ? { ...d, posts: [...d.posts, post], topic: { ...d.topic, replyCount: d.topic.replyCount + 1 } } : d))
       setBody("")
       refreshSite()
+      toast.success("回复已发布")
     } catch (e: any) {
       setReplyError(e.message || "回复失败")
     } finally {
@@ -460,6 +486,7 @@ export function TopicPage() {
             <UserAvatar user={user} className="size-8" />
             <div className="min-w-0 flex-1 space-y-2">
               <Textarea
+                ref={replyRef}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="写下你的回复…"
@@ -467,7 +494,10 @@ export function TopicPage() {
                 className="resize-none border-0 px-0 shadow-none focus-visible:ring-0"
               />
               <div className="flex items-center justify-between border-t border-border pt-2">
-                <span className="text-xs text-muted-foreground">{body.length}/20000</span>
+                <div className="flex items-center gap-2">
+                  <EmojiPicker onPick={insertEmoji} />
+                  <span className="text-xs text-muted-foreground">{body.length}/20000</span>
+                </div>
                 <Button type="submit" size="sm" disabled={posting || !body.trim()} className="h-8 rounded-lg px-3 text-[13px]">
                   <Send className="size-3.5" /> {posting ? "发送中…" : "回复"}
                 </Button>

@@ -147,6 +147,10 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	topic.BodyHTML = s.applyEmoji(topic.BodyHTML)
+	for i := range posts {
+		posts[i].BodyHTML = s.applyEmoji(posts[i].BodyHTML)
+	}
 	ok(w, map[string]any{"topic": topic, "posts": posts, "liked": liked, "bookmarked": bookmarked, "likedPosts": likedPosts})
 }
 
@@ -186,7 +190,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		UserID:         u.ID,
 		Title:          req.Title,
 		RawBody:        req.Body,
-		BodyHTML:       s.r.HTML(req.Body),
+		BodyHTML:       s.renderBody(req.Body),
 		LastPostAt:     now,
 		LastPostUserID: u.ID,
 		CreatedAt:      now,
@@ -243,7 +247,7 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		TopicID:   topic.ID,
 		UserID:    u.ID,
 		RawBody:   req.Body,
-		BodyHTML:  s.r.HTML(req.Body),
+		BodyHTML:  s.renderBody(req.Body),
 		Floor:     topic.ReplyCount + 1,
 		CreatedAt: now,
 		UpdatedAt: now,

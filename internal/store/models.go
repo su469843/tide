@@ -90,10 +90,11 @@ type Setting struct {
 }
 
 type Tag struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	Name      string    `gorm:"size:32;not null" json:"name"`
-	Slug      string    `gorm:"uniqueIndex;size:32;not null" json:"slug"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	Name       string    `gorm:"size:32;not null" json:"name"`
+	Slug       string    `gorm:"uniqueIndex;size:32;not null" json:"slug"`
+	TopicCount int       `gorm:"-" json:"topicCount"`
+	CreatedAt  time.Time `json:"createdAt"`
 }
 
 type Bookmark struct {
@@ -137,4 +138,25 @@ type AuditLog struct {
 	Detail     string    `gorm:"size:500" json:"detail"`
 	CreatedAt  time.Time `json:"createdAt"`
 	Actor      *User     `gorm:"foreignKey:ActorID" json:"actor,omitempty"`
+}
+
+type EmojiPack struct {
+	ID        uint        `gorm:"primaryKey" json:"id"`
+	Slug      string      `gorm:"uniqueIndex;size:32;not null" json:"slug"`
+	Name      string      `gorm:"size:32;not null" json:"name"`
+	Position  int         `gorm:"default:0" json:"position"`
+	Enabled   bool        `gorm:"default:true" json:"enabled"`
+	CreatedAt time.Time   `json:"createdAt"`
+	Items     []EmojiItem `gorm:"foreignKey:PackID" json:"items,omitempty"`
+}
+
+type EmojiItem struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	PackID    uint      `gorm:"index;not null" json:"packId"`
+	Code      string    `gorm:"uniqueIndex;size:64;not null" json:"code"`
+	Name      string    `gorm:"size:32;not null" json:"name"`
+	Src       string    `gorm:"size:255;not null" json:"src"`
+	Position  int       `gorm:"default:0" json:"position"`
+	Enabled   bool      `gorm:"default:true" json:"enabled"`
+	CreatedAt time.Time `json:"createdAt"`
 }

@@ -17,14 +17,19 @@ import (
 )
 
 type Server struct {
-	mu  sync.RWMutex
-	db  *gorm.DB
-	cfg *config.Config
-	r   *render.Renderer
+	mu       sync.RWMutex
+	db       *gorm.DB
+	cfg      *config.Config
+	r        *render.Renderer
+	emojiMu  sync.RWMutex
+	emoji    map[string]emojiMeta
+	emojiOff map[string]string
 }
 
 func New(cfg *config.Config, db *gorm.DB) *Server {
-	return &Server{db: db, cfg: cfg, r: render.New()}
+	s := &Server{db: db, cfg: cfg, r: render.New(), emoji: map[string]emojiMeta{}, emojiOff: map[string]string{}}
+	s.refreshEmoji()
+	return s
 }
 
 func (s *Server) DB() *gorm.DB {
@@ -68,6 +73,7 @@ func (s *Server) Router() http.Handler {
 			pub.Get("/topics", s.listTopics)
 			pub.Get("/topics/{id}", s.getTopic)
 			pub.Get("/tags", s.listTags)
+			pub.Get("/emoji", s.listEmoji)
 			pub.Get("/users/{id}", s.getProfile)
 			pub.Get("/users/{id}/topics", s.listUserTopics)
 			pub.Get("/auth/me", s.me)
@@ -114,6 +120,16 @@ func (s *Server) Router() http.Handler {
 				adm.Get("/admin/reports", s.adminListReports)
 				adm.Put("/admin/reports/{id}", s.adminUpdateReport)
 				adm.Get("/admin/audit", s.adminAudit)
+				adm.Get("/admin/tags", s.adminTags)
+				adm.Put("/admin/tags/{id}", s.updateTag)
+				adm.Delete("/admin/tags/{id}", s.deleteTag)
+				adm.Get("/admin/emoji", s.adminEmoji)
+				adm.Post("/admin/emoji/packs", s.createEmojiPack)
+				adm.Put("/admin/emoji/packs/{id}", s.updateEmojiPack)
+				adm.Delete("/admin/emoji/packs/{id}", s.deleteEmojiPack)
+				adm.Post("/admin/emoji/items", s.createEmojiItem)
+				adm.Put("/admin/emoji/items/{id}", s.updateEmojiItem)
+				adm.Delete("/admin/emoji/items/{id}", s.deleteEmojiItem)
 			})
 		})
 	})
@@ -146,7 +162,7 @@ func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
 	}
 	if data, err := fs.ReadFile(dist, name); err == nil {
 		w.Header().Set("Content-Type", contentType(name))
-		if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "avatars/") {
+		if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "avatars/") || strings.HasPrefix(name, "emoji/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
 		_, _ = w.Write(data)
