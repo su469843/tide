@@ -132,11 +132,12 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID ui
 }
 
 type registerReq struct {
-	Username string `json:"username"`
-	Nickname string `json:"nickname"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	QQ       string `json:"qq"`
+	Username     string `json:"username"`
+	Nickname     string `json:"nickname"`
+	Email        string `json:"email"`
+	Password     string `json:"password"`
+	QQ           string `json:"qq"`
+	CaptchaToken string `json:"captchaToken"`
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
@@ -152,6 +153,9 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	var req registerReq
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if !s.requireCaptchaToken(w, r, "register", req.CaptchaToken) {
 		return
 	}
 	req.Username = trim(req.Username)
@@ -240,12 +244,14 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		user.Group = &group
 	}
 	user.Hydrate()
+	s.sendWelcomeMail(r, user)
 	ok(w, user)
 }
 
 type loginReq struct {
-	Identity string `json:"identity"`
-	Password string `json:"password"`
+	Identity     string `json:"identity"`
+	Password     string `json:"password"`
+	CaptchaToken string `json:"captchaToken"`
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -257,6 +263,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var req loginReq
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if !s.requireCaptchaToken(w, r, "login", req.CaptchaToken) {
 		return
 	}
 	identity := trim(req.Identity)

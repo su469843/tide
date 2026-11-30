@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 )
 
@@ -77,12 +78,7 @@ func truncateRunes(s string, n int) string {
 }
 
 func plainText(raw string) string {
-	raw = strings.ReplaceAll(raw, "\r", "")
-	raw = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`).ReplaceAllString(raw, "")
-	raw = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`).ReplaceAllString(raw, "$1")
-	raw = strings.ReplaceAll(raw, "\n", " ")
-	raw = strings.ReplaceAll(raw, "#", "")
-	return strings.Join(strings.Fields(raw), " ")
+	return render.PlainText(raw)
 }
 
 func (s *Server) buildSEO(r *http.Request) seoMeta {
@@ -170,8 +166,13 @@ func (s *Server) buildSEO(r *http.Request) seoMeta {
 			var topic store.Topic
 			if err := db.Preload("Category").Preload("User").Preload("Tags").First(&topic, uint(id)).Error; err == nil && !topic.Deleted {
 				meta.Title = topic.Title + " · " + name
-				if body := plainText(topic.RawBody); body != "" {
-					meta.Description = truncateRunes(body, 160)
+				visibility := normalizeVisibility(topic.Visibility)
+				if visibility == "public" {
+					if body := plainText(topic.RawBody); body != "" {
+						meta.Description = truncateRunes(body, 160)
+					}
+				} else {
+					meta.Description = "该主题需" + map[string]string{"login": "登录", "reply": "回复"}[visibility] + "后查看完整内容。"
 				}
 				meta.Type = "article"
 				meta.Keywords = tagKeywords(topic)
@@ -185,7 +186,6 @@ func (s *Server) buildSEO(r *http.Request) seoMeta {
 				posting := map[string]any{
 					"@type":            "DiscussionForumPosting",
 					"headline":         topic.Title,
-					"articleBody":      truncateRunes(plainText(topic.RawBody), 5000),
 					"url":              meta.Canonical,
 					"mainEntityOfPage": meta.Canonical,
 					"datePublished":    topic.CreatedAt.Format(time.RFC3339),
@@ -197,6 +197,9 @@ func (s *Server) buildSEO(r *http.Request) seoMeta {
 						{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": topic.LikeCount},
 						{"@type": "InteractionCounter", "interactionType": "https://schema.org/ViewAction", "userInteractionCount": topic.Views},
 					},
+				}
+				if visibility == "public" {
+					posting["articleBody"] = truncateRunes(plainText(topic.RawBody), 5000)
 				}
 				if topic.Category != nil {
 					posting["articleSection"] = topic.Category.Name
@@ -327,6 +330,17 @@ func userName(u *store.User) string {
 	return u.Nickname
 }
 
+func topicSummary(t store.Topic, limit int) string {
+	visibility := normalizeVisibility(t.Visibility)
+	if visibility != "public" {
+		if visibility == "login" {
+			return "登录后可见"
+		}
+		return "回复后可见"
+	}
+	return truncateRunes(plainText(t.RawBody), limit)
+}
+
 func tagKeywords(t store.Topic) string {
 	names := make([]string, 0, len(t.Tags))
 	for _, tag := range t.Tags {
@@ -416,7 +430,7 @@ func (s *Server) llmsTxt(w http.ResponseWriter, r *http.Request) {
 		if len(topics) > 0 {
 			b.WriteString("## 近期主题\n\n")
 			for _, t := range topics {
-				desc := truncateRunes(plainText(t.RawBody), 90)
+				desc := topicSummary(t, 90)
 				fmt.Fprintf(&b, "- [%s](%s/t/%d)：%s\n", t.Title, base, t.ID, desc)
 			}
 			b.WriteString("\n")
@@ -462,7 +476,7 @@ func (s *Server) rssFeed(w http.ResponseWriter, r *http.Request) {
 				Link:        fmt.Sprintf("%s/t/%d", base, t.ID),
 				GUID:        fmt.Sprintf("%s/t/%d", base, t.ID),
 				PubDate:     t.CreatedAt.Format(time.RFC1123Z),
-				Description: truncateRunes(plainText(t.RawBody), 300),
+				Description: topicSummary(t, 300),
 			})
 		}
 	}

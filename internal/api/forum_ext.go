@@ -27,6 +27,7 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 		Tags       *[]string `json:"tags"`
 		Pinned     *bool     `json:"pinned"`
 		Locked     *bool     `json:"locked"`
+		Visibility *string   `json:"visibility"`
 	}
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
@@ -38,8 +39,9 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "主题不存在")
 		return
 	}
-	admin := u.Role == "admin"
-	if topic.UserID != u.ID && !admin {
+	isAuthor := topic.UserID == u.ID
+	canManage := u.HasPermission(store.PermContent)
+	if !isAuthor && !canManage {
 		fail(w, http.StatusForbidden, "无权编辑该主题")
 		return
 	}
@@ -61,17 +63,35 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 		updates["raw_body"] = body
 		updates["body_html"] = s.renderBody(body)
 	}
-	if req.Pinned != nil || req.Locked != nil {
-		if !admin {
-			fail(w, http.StatusForbidden, "需要管理员权限")
+	if req.Title != nil || req.Body != nil {
+		title := topic.Title
+		if req.Title != nil {
+			title = trim(*req.Title)
+		}
+		body := topic.RawBody
+		if req.Body != nil {
+			body = trim(*req.Body)
+		}
+		if !s.moderateContent(w, r, title, body) {
 			return
 		}
-		if req.Pinned != nil {
-			updates["pinned"] = *req.Pinned
+	}
+	if req.Visibility != nil {
+		updates["visibility"] = normalizeVisibility(*req.Visibility)
+	}
+	if req.Pinned != nil {
+		if !canManage {
+			fail(w, http.StatusForbidden, "需要内容管理权限才能置顶")
+			return
 		}
-		if req.Locked != nil {
-			updates["locked"] = *req.Locked
+		updates["pinned"] = *req.Pinned
+	}
+	if req.Locked != nil {
+		if !isAuthor && !canManage {
+			fail(w, http.StatusForbidden, "需要作者或内容管理权限才能锁定")
+			return
 		}
+		updates["locked"] = *req.Locked
 	}
 	if req.CategoryID != nil && *req.CategoryID != topic.CategoryID {
 		var cat store.Category
@@ -106,10 +126,12 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if admin && topic.UserID != u.ID {
+	if canManage && !isAuthor {
 		s.audit(u.ID, "topic.update", "topic", topic.ID, topic.Title)
 	}
 	db.Preload("Category").Preload("User").Preload("Tags").First(&topic, topic.ID)
+	s.bumpFeed()
+	s.invalidateSite()
 	ok(w, topic)
 }
 
@@ -126,7 +148,8 @@ func (s *Server) deleteTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "主题不存在")
 		return
 	}
-	if topic.UserID != u.ID && u.Role != "admin" {
+	canManage := u.HasPermission(store.PermContent)
+	if topic.UserID != u.ID && !canManage {
 		fail(w, http.StatusForbidden, "无权删除该主题")
 		return
 	}
@@ -134,7 +157,7 @@ func (s *Server) deleteTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "删除失败")
 		return
 	}
-	if u.Role == "admin" && topic.UserID != u.ID {
+	if canManage && topic.UserID != u.ID {
 		s.audit(u.ID, "topic.delete", "topic", topic.ID, topic.Title)
 	}
 	ok(w, map[string]any{"deleted": true})
@@ -179,8 +202,12 @@ func (s *Server) updatePost(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "回复不存在")
 		return
 	}
-	if post.UserID != u.ID && u.Role != "admin" {
+	canManage := u.HasPermission(store.PermContent)
+	if post.UserID != u.ID && !canManage {
 		fail(w, http.StatusForbidden, "无权编辑该回复")
+		return
+	}
+	if !s.moderateContent(w, r, body) {
 		return
 	}
 	db.Model(&post).Updates(map[string]any{
@@ -190,7 +217,7 @@ func (s *Server) updatePost(w http.ResponseWriter, r *http.Request) {
 	})
 	post.RawBody = body
 	post.BodyHTML = s.renderBody(body)
-	if u.Role == "admin" && post.UserID != u.ID {
+	if canManage && post.UserID != u.ID {
 		s.audit(u.ID, "post.update", "post", post.ID, "")
 	}
 	ok(w, post)
@@ -209,7 +236,8 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "回复不存在")
 		return
 	}
-	if post.UserID != u.ID && u.Role != "admin" {
+	canManage := u.HasPermission(store.PermContent)
+	if post.UserID != u.ID && !canManage {
 		fail(w, http.StatusForbidden, "无权删除该回复")
 		return
 	}
@@ -217,7 +245,7 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "删除失败")
 		return
 	}
-	if u.Role == "admin" && post.UserID != u.ID {
+	if canManage && post.UserID != u.ID {
 		s.audit(u.ID, "post.delete", "post", post.ID, "")
 	}
 	ok(w, map[string]any{"deleted": true})

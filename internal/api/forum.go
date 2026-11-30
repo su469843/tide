@@ -8,10 +8,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
+	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.5.0"
+const appVersion = "0.7.0"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
@@ -23,8 +24,15 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 			"registrationOpen": true,
 			"stats":            map[string]any{"users": 0, "topics": 0, "posts": 0, "categories": 0},
 			"theme":            defaultTheme(),
+			"uploads":          defaultUploadSettings(),
+			"security":         map[string]any{"enabled": false, "login": false, "register": false},
 			"version":          appVersion,
 		})
+		return
+	}
+	var cached map[string]any
+	if s.cacheGetJSON(r.Context(), "site:info", &cached) {
+		ok(w, cached)
 		return
 	}
 	var users, topics, posts, cats int64
@@ -32,7 +40,12 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	db.Model(&store.Topic{}).Where("deleted = ?", false).Count(&topics)
 	db.Model(&store.Post{}).Where("deleted = ?", false).Count(&posts)
 	db.Model(&store.Category{}).Count(&cats)
-	ok(w, map[string]any{
+	var links []store.FriendLink
+	db.Where("enabled = ?", true).Order("position asc, id asc").Limit(24).Find(&links)
+	if links == nil {
+		links = []store.FriendLink{}
+	}
+	data := map[string]any{
 		"installed":        true,
 		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
 		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
@@ -41,8 +54,14 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
 		"theme":            readTheme(db),
+		"uploads":          readUploadSettings(db),
+		"security":         securityPublic(db),
+		"content":          map[string]any{"visibility": readContentVisibility(db)},
+		"links":            links,
 		"version":          appVersion,
-	})
+	}
+	s.cacheSetJSON(r.Context(), "site:info", data, 15*time.Second)
+	ok(w, data)
 }
 
 func (s *Server) listCategories(w http.ResponseWriter, r *http.Request) {
@@ -51,9 +70,23 @@ func (s *Server) listCategories(w http.ResponseWriter, r *http.Request) {
 		ok(w, map[string]any{"items": []store.Category{}})
 		return
 	}
+	var cached struct {
+		Items []store.Category `json:"items"`
+	}
+	if s.cacheGetJSON(r.Context(), "categories:list", &cached) {
+		ok(w, cached)
+		return
+	}
 	var cats []store.Category
 	db.Order("position asc, id asc").Find(&cats)
-	ok(w, map[string]any{"items": cats})
+	if cats == nil {
+		cats = []store.Category{}
+	}
+	resp := struct {
+		Items []store.Category `json:"items"`
+	}{Items: cats}
+	s.cacheSetJSON(r.Context(), "categories:list", resp, 60*time.Second)
+	ok(w, resp)
 }
 
 func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
@@ -133,10 +166,42 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 	var posts []store.Post
 	db.Preload("User").Where("topic_id = ? AND deleted = ?", topic.ID, false).Order("floor asc, id asc").Find(&posts)
 
+	u := currentUser(r)
+	admin := u != nil && u.HasPermission(store.PermContent)
+	owner := u != nil && u.ID == topic.UserID
+	replied := false
+	if u != nil && !owner {
+		var replies int64
+		db.Model(&store.Post{}).Where("topic_id = ? AND user_id = ? AND deleted = ?", topic.ID, u.ID, false).Count(&replies)
+		replied = replies > 0
+	}
+	visibility := readContentVisibility(db)
+	if strings.TrimSpace(topic.Visibility) != "" {
+		visibility = normalizeVisibility(topic.Visibility)
+	}
+	topic.Visibility = visibility
+	gated := (visibility == "login" && u == nil) || (visibility == "reply" && !owner && !admin && !replied)
+	opts := render.Options{LoggedIn: u != nil, CanViewReply: replied || owner || admin, Owner: owner, Admin: admin}
+	host := s.siteHost(r.Host)
+	if gated {
+		topic.Gated = true
+		if visibility == "login" {
+			topic.GatedReason = "登录后可见全部内容"
+		} else {
+			topic.GatedReason = "回复后可见全部内容"
+		}
+		topic.BodyHTML = `<div class="tide-gate tide-gate-large"><span class="tide-gate-icon">◈</span><div><strong>` + topic.GatedReason + `</strong><p>参与讨论后，这里的内容会完整呈现。</p></div></div>`
+		topic.RawBody = ""
+		posts = []store.Post{}
+	} else {
+		topic.BodyHTML = s.renderStoredHTML(topic.RawBody, host, opts)
+		topic.RawBody = render.StripHidden(topic.RawBody, opts)
+	}
+
 	liked := false
 	bookmarked := false
 	likedPosts := []uint{}
-	if u := currentUser(r); u != nil {
+	if u != nil {
 		var c int64
 		db.Model(&store.Reaction{}).Where("user_id = ? AND target_type = ? AND target_id = ?", u.ID, "topic", topic.ID).Count(&c)
 		liked = c > 0
@@ -155,9 +220,11 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	topic.BodyHTML = s.applyEmoji(topic.BodyHTML)
 	for i := range posts {
-		posts[i].BodyHTML = s.applyEmoji(posts[i].BodyHTML)
+		pOpts := opts
+		pOpts.Owner = u != nil && posts[i].UserID == u.ID
+		posts[i].BodyHTML = s.renderStoredHTML(posts[i].RawBody, host, pOpts)
+		posts[i].RawBody = render.StripHidden(posts[i].RawBody, pOpts)
 	}
 	ok(w, map[string]any{"topic": topic, "posts": posts, "liked": liked, "bookmarked": bookmarked, "likedPosts": likedPosts})
 }
@@ -167,6 +234,7 @@ type createTopicReq struct {
 	Title      string   `json:"title"`
 	Body       string   `json:"body"`
 	Tags       []string `json:"tags"`
+	Visibility string   `json:"visibility"`
 }
 
 func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
@@ -186,6 +254,9 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "正文需为 1-20000 字")
 		return
 	}
+	if !s.moderateContent(w, r, req.Title, req.Body) {
+		return
+	}
 	db := s.DB()
 	var cat store.Category
 	if err := db.First(&cat, req.CategoryID).Error; err != nil {
@@ -199,6 +270,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		Title:          req.Title,
 		RawBody:        req.Body,
 		BodyHTML:       s.renderBody(req.Body),
+		Visibility:     normalizeVisibility(req.Visibility),
 		LastPostAt:     now,
 		LastPostUserID: u.ID,
 		CreatedAt:      now,
@@ -216,6 +288,8 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 	topic.Category = &cat
 	topic.User = u
 	db.Preload("Tags").First(&topic, topic.ID)
+	s.bumpFeed()
+	s.invalidateSite()
 	ok(w, topic)
 }
 
@@ -238,6 +312,9 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 	req.Body = trim(req.Body)
 	if l := len([]rune(req.Body)); l < 1 || l > 20000 {
 		fail(w, http.StatusBadRequest, "回复内容需为 1-20000 字")
+		return
+	}
+	if !s.moderateContent(w, r, req.Body) {
 		return
 	}
 	db := s.DB()
@@ -272,6 +349,8 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 	})
 	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", gorm.Expr("post_count + 1"))
 	s.notify(topic.UserID, u.ID, "reply", topic.ID, post.ID)
+	s.bumpFeed()
+	s.invalidateSite()
 	post.User = u
 	ok(w, post)
 }
@@ -367,5 +446,11 @@ func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 	var topics []store.Topic
 	db.Preload("Category").Preload("User").Preload("Tags").Where("user_id = ? AND deleted = ?", user.ID, false).
 		Order("last_post_at desc").Limit(20).Find(&topics)
-	ok(w, map[string]any{"user": user, "topics": topics})
+	var replies []store.Post
+	db.Preload("Topic").Where("user_id = ? AND deleted = ?", user.ID, false).
+		Order("id desc").Limit(20).Find(&replies)
+	if replies == nil {
+		replies = []store.Post{}
+	}
+	ok(w, map[string]any{"user": user, "topics": topics, "replies": replies})
 }

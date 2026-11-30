@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils"
 import { displayName } from "@/lib/format"
 import { TideMark } from "@/components/TideMark"
+import { ImageLightbox } from "@/components/ImageLightbox"
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -97,7 +98,11 @@ export function Layout() {
       <header className="sticky top-0 z-40 border-b border-border bg-background">
         <div className="mx-auto flex h-[60px] w-full max-w-[720px] items-center gap-1.5 px-4 sm:px-5">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
-            <TideMark className="size-5 shrink-0" />
+            {site?.theme?.logo ? (
+              <img src={site.theme.logo} alt={name} className="h-5 w-auto max-w-[132px] shrink-0 object-contain" />
+            ) : (
+              <TideMark className="size-5 shrink-0" />
+            )}
             <span className="mark-text truncate">{name}</span>
           </Link>
 
@@ -144,7 +149,7 @@ export function Layout() {
                   <UserAvatar user={user} className="size-8" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" sideOffset={6} className="max-h-[70dvh] w-56 overflow-y-auto">
                 <DropdownMenuLabel className="font-normal">
                   <p className="text-sm font-medium">{displayName(user)}</p>
                   <p className="truncate text-xs text-muted-foreground">UID {user.id}</p>
@@ -175,12 +180,12 @@ export function Layout() {
                     <Hash className="size-4" /> 标签
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
+                <DropdownMenuItem asChild className="hidden sm:flex">
                   <Link to="/settings">
                     <Settings className="size-4" /> 账号设置
                   </Link>
                 </DropdownMenuItem>
-                {user.role === "admin" && (
+                {(user.role === "admin" || user.permissions?.includes("*") || user.permissions?.includes("admin.access")) && (
                   <DropdownMenuItem asChild>
                     <Link to="/admin">
                       <Shield className="size-4" /> 管理后台
@@ -213,9 +218,27 @@ export function Layout() {
         )}
       >
         <Outlet />
+        <ImageLightbox />
       </main>
 
       <footer className="mt-auto hidden border-t border-border md:block">
+        {site?.links && site.links.length > 0 && (
+          <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-5 text-xs text-muted-foreground sm:px-5">
+            <span className="text-muted-foreground/60">友情链接</span>
+            {site.links.map((link) => (
+              <a
+                key={link.id}
+                href={link.url}
+                target="_blank"
+                rel="noreferrer"
+                title={link.description || link.name}
+                className="transition-colors hover:text-foreground"
+              >
+                {link.name}
+              </a>
+            ))}
+          </div>
+        )}
         <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-muted-foreground sm:px-5">
           <span>
             © {new Date().getFullYear()} {name}
@@ -287,7 +310,7 @@ function MobileNav() {
   const allItems: { key: string; label: string; icon: typeof Home; to: string }[] = [
     { key: "home", label: "首页", icon: Home, to: "/" },
     { key: "compose", label: "发帖", icon: PenLine, to: user ? "/new" : "/login?next=/new" },
-    { key: "topics", label: "话题", icon: Hash, to: "/tags" },
+    { key: "tags", label: "标签", icon: Hash, to: "/tags" },
     { key: "bookmarks", label: "收藏", icon: Bookmark, to: user ? "/bookmarks" : "/login?next=/bookmarks" },
     { key: "me", label: "我的", icon: UserIcon, to: user ? `/u/${user.id}` : "/login" },
   ]

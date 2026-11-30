@@ -35,6 +35,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("tide-theme", dark ? "dark" : "light")
   }, [dark])
 
+  useEffect(() => {
+    const href = site?.theme?.icon
+    if (!href) return
+    let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
+    if (!link) {
+      link = document.createElement("link")
+      link.rel = "icon"
+      document.head.appendChild(link)
+    }
+    link.href = href
+  }, [site?.theme?.icon])
+
   const refreshSite = useCallback(async () => {
     try {
       const data = await api<SiteInfo>("/site")
@@ -63,40 +75,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const next = !dark
       const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
       const transitionEnabled = site?.theme?.darkTransition !== false
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => { finished: Promise<void> }
+      }
 
-      if (reduceMotion || !transitionEnabled || typeof document.body.animate !== "function" || revealing.current) {
-        if (revealing.current) return
+      const commit = () => {
         applyDark(next)
         setDark(next)
+        localStorage.setItem("tide-theme", next ? "dark" : "light")
+      }
+
+      if (revealing.current) return
+      if (reduceMotion || !transitionEnabled || typeof doc.startViewTransition !== "function") {
+        commit()
         return
       }
 
       const x = event?.clientX ?? window.innerWidth - 34
       const y = event?.clientY ?? 36
       const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
-      const overlay = document.createElement("div")
-      overlay.className = "theme-reveal"
-      overlay.style.left = `${x - radius}px`
-      overlay.style.top = `${y - radius}px`
-      overlay.style.width = `${radius * 2}px`
-      overlay.style.height = `${radius * 2}px`
-      overlay.style.background = next ? "#000000" : "#ffffff"
-      document.body.appendChild(overlay)
+      const root = document.documentElement
+      root.style.setProperty("--theme-x", `${x}px`)
+      root.style.setProperty("--theme-y", `${y}px`)
+      root.style.setProperty("--theme-radius", `${radius}px`)
       revealing.current = true
 
-      const finish = () => {
-        applyDark(next)
-        setDark(next)
-        localStorage.setItem("tide-theme", next ? "dark" : "light")
-        overlay.remove()
+      try {
+        const transition = doc.startViewTransition(() => {
+          commit()
+          void root.offsetHeight
+        })
+        transition.finished.finally(() => {
+          revealing.current = false
+          root.style.removeProperty("--theme-x")
+          root.style.removeProperty("--theme-y")
+          root.style.removeProperty("--theme-radius")
+        })
+      } catch {
         revealing.current = false
+        commit()
       }
-      const animation = overlay.animate(
-        [{ transform: "scale(0)" }, { transform: "scale(1)" }],
-        { duration: 520, easing: "cubic-bezier(.22,.8,.22,1)", fill: "forwards" },
-      )
-      animation.onfinish = finish
-      animation.oncancel = finish
     },
     [dark, site?.theme?.darkTransition],
   )

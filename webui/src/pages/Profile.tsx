@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, CalendarDays, Settings, Shield } from "lucide-react"
 import { api } from "@/lib/api"
-import type { Topic, User } from "@/lib/types"
+import type { Post, Topic, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -10,7 +10,7 @@ import { UserAvatar } from "@/components/UserAvatar"
 import { TopicCard } from "@/components/TopicCard"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
-import { displayName, numberShort } from "@/lib/format"
+import { displayName, numberShort, timeAgo } from "@/lib/format"
 
 export function ProfilePage() {
   const { id = "" } = useParams()
@@ -18,17 +18,20 @@ export function ProfilePage() {
   const { user: me } = useApp()
   const [user, setUser] = useState<User | null>(null)
   const [topics, setTopics] = useState<Topic[]>([])
+  const [replies, setReplies] = useState<Post[]>([])
+  const [tab, setTab] = useState<"topics" | "replies">("topics")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
   useEffect(() => {
     let alive = true
     setLoading(true)
-    api<{ user: User; topics: Topic[] }>(`/users/${encodeURIComponent(id)}`)
+    api<{ user: User; topics: Topic[]; replies: Post[] }>(`/users/${encodeURIComponent(id)}`)
       .then((d) => {
         if (!alive) return
         setUser(d.user)
         setTopics(d.topics || [])
+        setReplies(d.replies || [])
       })
       .catch((e) => alive && setError(e.message || "加载失败"))
       .finally(() => alive && setLoading(false))
@@ -114,13 +117,51 @@ export function ProfilePage() {
         </div>
       </div>
 
-      <h2 className="mt-8 text-[13px] font-medium uppercase tracking-[0.08em] text-muted-foreground">最近主题</h2>
-      {topics.length === 0 ? (
-        <Empty title="还没有发布主题" description={`${displayName(user)} 还没有发布过主题。`} />
+      <div className="mt-8 flex items-center gap-1 border-b border-border">
+        {[
+          { key: "topics" as const, label: "发帖", count: user.topicCount },
+          { key: "replies" as const, label: "回复", count: user.postCount },
+        ].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setTab(item.key)}
+            aria-pressed={tab === item.key}
+            className={
+              tab === item.key
+                ? "-mb-px border-b-2 border-foreground px-3 py-2.5 text-[14px] font-medium text-foreground"
+                : "-mb-px border-b-2 border-transparent px-3 py-2.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+            }
+          >
+            {item.label}
+            <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">{numberShort(item.count)}</span>
+          </button>
+        ))}
+      </div>
+
+      {tab === "topics" ? (
+        topics.length === 0 ? (
+          <Empty title="还没有发布主题" description={`${displayName(user)} 还没有发布过主题。`} />
+        ) : (
+          <div className="mt-2 divide-y divide-border border-t border-border">
+            {topics.map((t, i) => (
+              <TopicCard key={t.id} topic={t} index={i + 1} />
+            ))}
+          </div>
+        )
+      ) : replies.length === 0 ? (
+        <Empty title="还没有回复" description={`${displayName(user)} 还没有参与过讨论。`} />
       ) : (
         <div className="mt-2 divide-y divide-border border-t border-border">
-          {topics.map((t, i) => (
-            <TopicCard key={t.id} topic={t} index={i + 1} />
+          {replies.map((p) => (
+            <Link key={p.id} to={`/t/${p.topicId}#p${p.id}`} className="block py-4 transition-colors hover:bg-secondary/30">
+              <p className="line-clamp-2 text-[14px] leading-relaxed text-foreground">{p.rawBody}</p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span className="line-clamp-1 font-medium">回复于「{p.topic?.title || `主题 #${p.topicId}`}」</span>
+                <span>·</span>
+                <span>{timeAgo(p.createdAt)}</span>
+              </p>
+            </Link>
           ))}
         </div>
       )}

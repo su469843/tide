@@ -30,7 +30,7 @@ import {
   ExternalLink,
 } from "lucide-react"
 import { api } from "@/lib/api"
-import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, User, UserGroup } from "@/lib/types"
+import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -54,6 +54,10 @@ import { clearEmojiCache } from "@/lib/emoji"
 import { ThemeSection } from "@/pages/admin/ThemeSection"
 import { ThemeLibrary } from "@/pages/admin/ThemeLibrary"
 import { MediaSection } from "@/pages/admin/MediaSection"
+import { ModerationSection } from "@/pages/admin/ModerationSection"
+import { SecuritySection } from "@/pages/admin/SecuritySection"
+import { LinksSection } from "@/pages/admin/LinksSection"
+import { CacheSection } from "@/pages/admin/CacheSection"
 import { SYSTEM_NAME, SYSTEM_OFFICIAL_LABEL, SYSTEM_OFFICIAL_URL, SYSTEM_REPO_LABEL, SYSTEM_REPO_URL } from "@/lib/site-meta"
 import { cn } from "@/lib/utils"
 
@@ -85,7 +89,61 @@ interface Stats {
   activeUsers7d: number
 }
 
-const emptyForm = { name: "", slug: "", description: "", color: "cyan", position: 0 }
+const emptyForm = { name: "", slug: "", description: "", color: "cyan", icon: "", position: 0 }
+
+const UPLOAD_TYPE_OPTIONS: { key: string; label: string }[] = [
+  { key: "jpg", label: "JPG" },
+  { key: "jpeg", label: "JPEG" },
+  { key: "png", label: "PNG" },
+  { key: "gif", label: "GIF" },
+  { key: "webp", label: "WebP" },
+  { key: "pdf", label: "PDF" },
+  { key: "txt", label: "TXT" },
+  { key: "md", label: "Markdown" },
+  { key: "zip", label: "ZIP" },
+  { key: "mp3", label: "MP3" },
+  { key: "m4a", label: "M4A" },
+  { key: "mp4", label: "MP4" },
+  { key: "webm", label: "WebM" },
+  { key: "doc", label: "Word" },
+  { key: "docx", label: "DOCX" },
+  { key: "xls", label: "Excel" },
+  { key: "xlsx", label: "XLSX" },
+  { key: "ppt", label: "PPT" },
+  { key: "pptx", label: "PPTX" },
+]
+
+type SMTPSettings = {
+  enabled: boolean
+  host: string
+  port: number
+  username: string
+  password: string
+  hasPassword: boolean
+  from: string
+  fromName: string
+  encryption: string
+}
+
+const DEFAULT_SMTP_SETTINGS: SMTPSettings = {
+  enabled: false,
+  host: "",
+  port: 465,
+  username: "",
+  password: "",
+  hasPassword: false,
+  from: "",
+  fromName: "Tide",
+  encryption: "ssl",
+}
+
+const DEFAULT_UPLOAD_SETTINGS: UploadSettings = {
+  global: { maxMb: 10, types: ["jpg", "png", "gif", "webp", "pdf", "txt", "md", "zip", "mp3", "m4a", "mp4", "webm"] },
+  post: { maxMb: 10, types: ["jpg", "png", "gif", "webp", "pdf", "txt", "md", "zip", "mp3", "m4a", "mp4", "webm"] },
+  reply: { maxMb: 10, types: ["jpg", "png", "gif", "webp", "pdf", "txt", "md", "zip", "mp3", "m4a", "mp4", "webm"] },
+  postInherit: true,
+  replyInherit: true,
+}
 
 type Section =
   | "overview"
@@ -93,13 +151,17 @@ type Section =
   | "theme-settings"
   | "media"
   | "content"
+  | "moderation"
   | "categories"
   | "tags"
   | "emojis"
   | "members"
   | "reports"
   | "audit"
+  | "security"
   | "groups"
+  | "links"
+  | "cache"
   | "settings"
 
 type SectionMeta = { key: Section; label: string; desc: string; icon: typeof Users; perm: string }
@@ -110,6 +172,7 @@ const sections: SectionMeta[] = [
   { key: "theme-settings", label: "主题设置", desc: "配置当前主题的品牌、悬浮菜单、配图与暗色动画", icon: Palette, perm: "theme.manage" },
   { key: "media", label: "媒体库", desc: "筛选图片并清理未关联文件", icon: Images, perm: "media.manage" },
   { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText, perm: "content.manage" },
+  { key: "moderation", label: "内容审核", desc: "敏感词拦截与云端审核策略", icon: Shield, perm: "content.manage" },
   { key: "categories", label: "版块管理", desc: "组织结构、名称与排序", icon: FolderTree, perm: "content.manage" },
   { key: "tags", label: "标签管理", desc: "整理主题标签与聚合入口", icon: Tags, perm: "content.manage" },
   { key: "emojis", label: "表情管理", desc: "回复可用的表情包与图片", icon: Smile, perm: "emoji.manage" },
@@ -117,13 +180,16 @@ const sections: SectionMeta[] = [
   { key: "groups", label: "用户组", desc: "权限组合与默认注册组", icon: KeyRound, perm: "members.manage" },
   { key: "reports", label: "举报处理", desc: "处理用户举报", icon: Flag, perm: "reports.manage" },
   { key: "audit", label: "操作审计", desc: "管理员操作日志", icon: ScrollText, perm: "audit.view" },
+  { key: "security", label: "安全管理", desc: "本地行为验证与登录注册防护", icon: Shield, perm: "settings.manage" },
+  { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
+  { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
 const sectionGroups: { label: string; keys: Section[] }[] = [
-  { label: "运营", keys: ["overview", "theme", "media", "content", "categories", "tags", "emojis"] },
+  { label: "运营", keys: ["overview", "theme", "media", "content", "moderation", "categories", "tags", "emojis", "links"] },
   { label: "社区", keys: ["members", "groups", "reports"] },
-  { label: "系统", keys: ["audit", "settings"] },
+  { label: "系统", keys: ["audit", "security", "cache", "settings"] },
 ]
 
 export function AdminPage() {
@@ -157,6 +223,9 @@ export function AdminPage() {
     seoGoogleVerify: "",
     seoBingVerify: "",
     seoNoindex: false,
+    visibility: "public",
+    uploads: DEFAULT_UPLOAD_SETTINGS,
+    smtp: DEFAULT_SMTP_SETTINGS,
   })
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -185,6 +254,9 @@ export function AdminPage() {
         seoGoogleVerify: "",
         seoBingVerify: "",
         seoNoindex: false,
+        visibility: "public",
+        uploads: DEFAULT_UPLOAD_SETTINGS,
+        smtp: DEFAULT_SMTP_SETTINGS,
       }
       const [s, c, u, st] = await Promise.all([
         api<Stats>("/admin/stats"),
@@ -206,13 +278,20 @@ export function AdminPage() {
               seoGoogleVerify: string
               seoBingVerify: string
               seoNoindex: boolean
+              visibility: string
+              uploads: UploadSettings
+              smtp: SMTPSettings
             }>("/admin/settings")
           : Promise.resolve(emptySettings),
       ])
       setStats(s)
       setCats(c.items || [])
       setUsers(u.items || [])
-      setSettings(st)
+      setSettings({
+        ...st,
+        uploads: st.uploads || DEFAULT_UPLOAD_SETTINGS,
+        smtp: { ...DEFAULT_SMTP_SETTINGS, ...(st.smtp || {}), password: "" },
+      })
     } catch {
       /* ignore */
     } finally {
@@ -251,7 +330,7 @@ export function AdminPage() {
   }
   function openEdit(c: Category) {
     setEditingId(c.id)
-    setForm({ name: c.name, slug: c.slug, description: c.description, color: c.color || "cyan", position: c.position })
+    setForm({ name: c.name, slug: c.slug, description: c.description, color: c.color || "cyan", icon: c.icon || "", position: c.position })
     setFormErr("")
     setDialogOpen(true)
   }
@@ -304,6 +383,17 @@ export function AdminPage() {
       toast.success("主题状态已更新")
     } catch (e: any) {
       toast.error(e.message || "操作失败")
+    }
+  }
+
+  async function editTopic(t: Topic, patch: { title: string; body: string; tags: string[]; categoryId?: number }) {
+    try {
+      const updated = await api<Topic>(`/admin/topics/${t.id}`, { method: "PUT", json: patch })
+      setTopics((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...updated } : x)))
+      toast.success("主题内容已更新")
+    } catch (e: any) {
+      toast.error(e.message || "保存失败")
+      throw e
     }
   }
 
@@ -411,7 +501,9 @@ export function AdminPage() {
           ) : section === "media" ? (
             <MediaSection />
           ) : section === "content" ? (
-            <ContentSection topics={topics} onRemove={removeTopic} onModerate={moderateTopic} />
+            <ContentSection topics={topics} cats={cats} onRemove={removeTopic} onModerate={moderateTopic} onEdit={editTopic} />
+          ) : section === "moderation" ? (
+            <ModerationSection />
           ) : section === "categories" ? (
             <CategorySection cats={cats} onCreate={openCreate} onEdit={openEdit} onRemove={removeCategory} />
           ) : section === "tags" ? (
@@ -419,13 +511,19 @@ export function AdminPage() {
           ) : section === "emojis" ? (
             <EmojiSection />
           ) : section === "members" ? (
-            <MembersSection users={users} me={user} onUpdate={updateUser} />
+            <MembersSection users={users} me={user} onUpdate={updateUser} onReload={loadAll} />
           ) : section === "groups" ? (
             <GroupsSection />
           ) : section === "reports" ? (
             <ReportsSection />
           ) : section === "audit" ? (
             <AuditSection />
+          ) : section === "security" ? (
+            <SecuritySection />
+          ) : section === "links" ? (
+            <LinksSection />
+          ) : section === "cache" ? (
+            <CacheSection />
           ) : (
             <SettingsSection settings={settings} setSettings={setSettings} onSave={saveSettings} />
           )}
@@ -515,6 +613,25 @@ export function AdminPage() {
             <div className="space-y-2">
               <Label htmlFor="catDesc">描述</Label>
               <Textarea id="catDesc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="catIcon">版块图标</Label>
+              <div className="flex items-center gap-2">
+                <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-secondary/40 text-base">
+                  {/^https?:\/\//.test(form.icon) ? (
+                    <img src={form.icon} alt="" className="size-6 object-contain" />
+                  ) : (
+                    <span>{form.icon || "·"}</span>
+                  )}
+                </div>
+                <Input
+                  id="catIcon"
+                  value={form.icon}
+                  onChange={(e) => setForm({ ...form, icon: e.target.value })}
+                  placeholder="如 ☕ 或 https://.../icon.svg，留空则不显示"
+                  maxLength={200}
+                />
+              </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -626,17 +743,72 @@ function Overview({ stats, settings, onGo }: { stats: Stats | null; settings: { 
 
 function ContentSection({
   topics,
+  cats,
   onRemove,
   onModerate,
+  onEdit,
 }: {
   topics: Topic[]
+  cats: Category[]
   onRemove: (t: Topic) => void
   onModerate: (t: Topic, patch: { pinned?: boolean; locked?: boolean }) => void
+  onEdit: (t: Topic, patch: { title: string; body: string; tags: string[]; categoryId?: number }) => Promise<void>
 }) {
   const toast = useToast()
   const [tab, setTab] = useState<"topics" | "posts">("topics")
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(false)
+  const [editTopic, setEditTopic] = useState<Topic | null>(null)
+  const [editForm, setEditForm] = useState({ title: "", body: "", tags: "", categoryId: "" })
+  const [editSaving, setEditSaving] = useState(false)
+  const [editPost, setEditPost] = useState<Post | null>(null)
+  const [postBody, setPostBody] = useState("")
+  const [postSaving, setPostSaving] = useState(false)
+
+  function openTopicEdit(t: Topic) {
+    setEditTopic(t)
+    setEditForm({
+      title: t.title,
+      body: t.rawBody,
+      tags: (t.tags || []).map((x) => x.name).join(" "),
+      categoryId: String(t.categoryId || t.category?.id || ""),
+    })
+  }
+
+  async function saveTopicEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editTopic) return
+    setEditSaving(true)
+    try {
+      await onEdit(editTopic, {
+        title: editForm.title,
+        body: editForm.body,
+        tags: editForm.tags.split(/[\s,，]+/).map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 5),
+        ...(editForm.categoryId ? { categoryId: Number(editForm.categoryId) } : {}),
+      })
+      setEditTopic(null)
+    } catch {
+      /* toast handled by parent */
+    } finally {
+      setEditSaving(false)
+    }
+  }
+
+  async function savePostEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editPost) return
+    setPostSaving(true)
+    try {
+      await api(`/admin/posts/${editPost.id}`, { method: "PUT", json: { body: postBody } })
+      setPosts((prev) => prev.map((x) => (x.id === editPost.id ? { ...x, rawBody: postBody } : x)))
+      setEditPost(null)
+      toast.success("回复内容已更新")
+    } catch (e: any) {
+      toast.error(e.message || "保存失败")
+    } finally {
+      setPostSaving(false)
+    }
+  }
 
   useEffect(() => {
     if (tab !== "posts") return
@@ -707,6 +879,13 @@ function ContentSection({
                 </div>
                 <div className="flex shrink-0 items-center">
                   <button
+                    onClick={() => openTopicEdit(t)}
+                    className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    aria-label="编辑主题"
+                  >
+                    <Pencil className="size-4" />
+                  </button>
+                  <button
                     onClick={() => onModerate(t, { pinned: !t.pinned })}
                     className={cn(
                       "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
@@ -760,18 +939,120 @@ function ContentSection({
                   <span>{timeAgo(p.createdAt)}</span>
                 </p>
               </div>
-              <button
-                onClick={() => removePost(p)}
-                className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
-                aria-label="删除回复"
-              >
-                <Trash2 className="size-4" />
-              </button>
+              <div className="flex shrink-0 items-center">
+                <button
+                  onClick={() => {
+                    setEditPost(p)
+                    setPostBody(p.rawBody)
+                  }}
+                  className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label="编辑回复"
+                >
+                  <Pencil className="size-4" />
+                </button>
+                <button
+                  onClick={() => removePost(p)}
+                  className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
+                  aria-label="删除回复"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
             </div>
           ))}
           {posts.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">暂无回复</p>}
         </div>
       )}
+
+      <Dialog open={!!editTopic} onOpenChange={(v) => !v && setEditTopic(null)}>
+        <DialogContent className="sm:max-w-[640px]">
+          <DialogHeader>
+            <DialogTitle>编辑主题</DialogTitle>
+            <DialogDescription>修改标题、正文与标签，保存后立即生效。</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveTopicEdit} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="adminTopicTitle">标题</Label>
+                <Input
+                  id="adminTopicTitle"
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  maxLength={120}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="adminTopicCategory">版块</Label>
+                <select
+                  id="adminTopicCategory"
+                  value={editForm.categoryId}
+                  onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  {cats.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="adminTopicTags">标签</Label>
+              <Input
+                id="adminTopicTags"
+                value={editForm.tags}
+                onChange={(e) => setEditForm({ ...editForm, tags: e.target.value })}
+                placeholder="空格或逗号分隔，最多 5 个"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="adminTopicBody">正文</Label>
+              <Textarea
+                id="adminTopicBody"
+                value={editForm.body}
+                onChange={(e) => setEditForm({ ...editForm, body: e.target.value })}
+                rows={10}
+                maxLength={20000}
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setEditTopic(null)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={editSaving}>
+                {editSaving ? "保存中…" : "保存"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editPost} onOpenChange={(v) => !v && setEditPost(null)}>
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>编辑回复</DialogTitle>
+            <DialogDescription>修改回复正文，保存后立即生效。</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={savePostEdit} className="space-y-3">
+            <Textarea
+              value={postBody}
+              onChange={(e) => setPostBody(e.target.value)}
+              rows={8}
+              maxLength={20000}
+              required
+            />
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setEditPost(null)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={postSaving}>
+                {postSaving ? "保存中…" : "保存"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -836,6 +1117,8 @@ function TagsSection() {
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<number | null>(null)
   const [draft, setDraft] = useState("")
+  const [newTag, setNewTag] = useState("")
+  const [creating, setCreating] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -860,6 +1143,23 @@ function TagsSection() {
     }
   }
 
+  async function create(e: React.FormEvent) {
+    e.preventDefault()
+    const name = newTag.trim().replace(/^#/, "")
+    if (!name) return
+    setCreating(true)
+    try {
+      const created = await api<Tag>("/admin/tags", { method: "POST", json: { name } })
+      setItems((prev) => [created, ...prev])
+      setNewTag("")
+      toast.success(`标签「${created.name}」已创建`)
+    } catch (e: any) {
+      toast.error(e.message || "创建失败")
+    } finally {
+      setCreating(false)
+    }
+  }
+
   async function remove(t: Tag) {
     if (!window.confirm(`确定删除标签「${t.name}」吗？主题将保留，但不再关联该标签。`)) return
     try {
@@ -872,10 +1172,22 @@ function TagsSection() {
   }
 
   if (loading) return <Spinner />
-  if (items.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground">还没有标签</p>
 
   return (
-    <div className="divide-y divide-border rounded-xl border border-border">
+    <div className="space-y-4">
+      <form onSubmit={create} className="flex items-center gap-2">
+        <Input
+          value={newTag}
+          onChange={(e) => setNewTag(e.target.value)}
+          placeholder="新建标签名称"
+          maxLength={20}
+          className="h-9 max-w-[240px]"
+        />
+        <Button type="submit" size="sm" className="h-9 rounded-lg px-3 text-[13px]" disabled={creating || !newTag.trim()}>
+          <Plus className="size-3.5" /> {creating ? "创建中…" : "新建标签"}
+        </Button>
+      </form>
+      <div className="divide-y divide-border rounded-xl border border-border">
       {items.map((t) => (
         <div key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
@@ -923,6 +1235,8 @@ function TagsSection() {
           )}
         </div>
       ))}
+      {items.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">还没有标签</p>}
+      </div>
     </div>
   )
 }
@@ -1568,18 +1882,90 @@ function GroupsSection() {
   )
 }
 
-function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUpdate: (u: User, p: { groupId?: number; status?: string }) => void }) {
+function MembersSection({
+  users,
+  me,
+  onUpdate,
+  onReload,
+}: {
+  users: User[]
+  me: User
+  onUpdate: (u: User, p: { groupId?: number; status?: string }) => void
+  onReload: () => void | Promise<void>
+}) {
   const toast = useToast()
   const [resetUser, setResetUser] = useState<User | null>(null)
   const [password, setPassword] = useState("")
   const [saving, setSaving] = useState(false)
   const [groups, setGroups] = useState<UserGroup[]>([])
+  const [createOpen, setCreateOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createForm, setCreateForm] = useState({ username: "", nickname: "", email: "", password: "", qq: "", groupId: "" })
+  const [editUser, setEditUser] = useState<User | null>(null)
+  const [editForm, setEditForm] = useState({ nickname: "", email: "" })
+  const [editSaving, setEditSaving] = useState(false)
 
   useEffect(() => {
     api<{ items: UserGroup[] }>("/admin/groups")
-      .then((d) => setGroups(d.items || []))
+      .then((d) => {
+        setGroups(d.items || [])
+        setCreateForm((f) => (f.groupId ? f : { ...f, groupId: String(d.items?.[0]?.id || "") }))
+      })
       .catch(() => setGroups([]))
   }, [])
+
+  async function createMember(e: React.FormEvent) {
+    e.preventDefault()
+    setCreating(true)
+    try {
+      await api("/admin/users", {
+        method: "POST",
+        json: {
+          username: createForm.username,
+          nickname: createForm.nickname,
+          email: createForm.email,
+          password: createForm.password,
+          qq: createForm.qq,
+          groupId: Number(createForm.groupId) || 0,
+        },
+      })
+      toast.success(`成员 ${createForm.nickname || createForm.username} 已创建`)
+      setCreateOpen(false)
+      setCreateForm({ username: "", nickname: "", email: "", password: "", qq: "", groupId: createForm.groupId })
+      await onReload()
+    } catch (e: any) {
+      toast.error(e.message || "创建失败")
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function saveMember(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editUser) return
+    setEditSaving(true)
+    try {
+      await api(`/admin/users/${editUser.id}`, { method: "PUT", json: editForm })
+      toast.success("成员资料已更新")
+      setEditUser(null)
+      await onReload()
+    } catch (e: any) {
+      toast.error(e.message || "保存失败")
+    } finally {
+      setEditSaving(false)
+    }
+  }
+
+  async function deleteMember(u: User) {
+    if (!window.confirm(`确定删除成员「${displayName(u)}」吗？该操作会清理其登录会话、收藏、通知与点赞记录，且不可恢复。`)) return
+    try {
+      await api(`/admin/users/${u.id}`, { method: "DELETE" })
+      toast.success("成员已删除")
+      await onReload()
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
+    }
+  }
 
   async function resetPassword(e: React.FormEvent) {
     e.preventDefault()
@@ -1599,12 +1985,18 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
 
   return (
     <div>
+      <div className="mb-3 flex items-center justify-between">
+        <p className="text-[13px] text-muted-foreground">共 {users.length} 位成员</p>
+        <Button size="sm" className="h-9 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
+          <Plus className="size-3.5" /> 新增成员
+        </Button>
+      </div>
       <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:flex">
         <span className="flex-1">成员</span>
         <span className="w-28">用户组</span>
         <span className="w-20">状态</span>
         <span className="w-24">加入时间</span>
-        <span className="w-28 text-right">操作</span>
+        <span className="w-40 text-right">操作</span>
       </div>
       <div className="divide-y divide-border">
         {users.map((u) => (
@@ -1639,7 +2031,19 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
             <div className="hidden w-24 text-xs text-muted-foreground md:block">
               {new Date(u.createdAt).toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
             </div>
-            <div className="flex w-28 items-center justify-end gap-0.5">
+            <div className="flex w-40 items-center justify-end gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                aria-label={`编辑 ${displayName(u)} 的资料`}
+                onClick={() => {
+                  setEditUser(u)
+                  setEditForm({ nickname: u.nickname || "", email: u.email || "" })
+                }}
+              >
+                <Pencil className="size-3.5" />
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -1661,11 +2065,135 @@ function MembersSection({ users, me, onUpdate }: { users: User[]; me: User; onUp
               >
                 {u.status === "active" ? "禁用" : "启用"}
               </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
+                aria-label={`删除 ${displayName(u)}`}
+                disabled={u.id === me.id}
+                onClick={() => deleteMember(u)}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
             </div>
           </div>
         ))}
         {users.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">暂无成员</p>}
       </div>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle>新增成员</DialogTitle>
+            <DialogDescription>创建账号并分配用户组，成员可使用用户名或邮箱登录。</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={createMember} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="newUsername">用户名</Label>
+                <Input
+                  id="newUsername"
+                  value={createForm.username}
+                  onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })}
+                  placeholder="登录名"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newNickname">昵称</Label>
+                <Input
+                  id="newNickname"
+                  value={createForm.nickname}
+                  onChange={(e) => setCreateForm({ ...createForm, nickname: e.target.value })}
+                  placeholder="留空则使用用户名"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newEmail">邮箱</Label>
+                <Input
+                  id="newEmail"
+                  type="email"
+                  value={createForm.email}
+                  onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newPassword">初始密码</Label>
+                <Input
+                  id="newPassword"
+                  type="password"
+                  value={createForm.password}
+                  onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                  placeholder="至少 8 位"
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newQQ">QQ（选填）</Label>
+                <Input
+                  id="newQQ"
+                  value={createForm.qq}
+                  onChange={(e) => setCreateForm({ ...createForm, qq: e.target.value })}
+                  inputMode="numeric"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newGroup">用户组</Label>
+                <select
+                  id="newGroup"
+                  value={createForm.groupId}
+                  onChange={(e) => setCreateForm({ ...createForm, groupId: e.target.value })}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>取消</Button>
+              <Button type="submit" disabled={creating}>{creating ? "创建中…" : "创建成员"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editUser} onOpenChange={(v) => !v && setEditUser(null)}>
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle>编辑成员资料</DialogTitle>
+            <DialogDescription>{editUser ? `UID ${editUser.id} · ${editUser.username || ""}` : ""}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveMember} className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="editNickname">昵称</Label>
+              <Input
+                id="editNickname"
+                value={editForm.nickname}
+                onChange={(e) => setEditForm({ ...editForm, nickname: e.target.value })}
+                maxLength={32}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="editEmail">邮箱</Label>
+              <Input
+                id="editEmail"
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setEditUser(null)}>取消</Button>
+              <Button type="submit" disabled={editSaving}>{editSaving ? "保存中…" : "保存"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!resetUser} onOpenChange={(v) => !v && setResetUser(null)}>
         <DialogContent className="sm:max-w-[420px]">
@@ -1744,7 +2272,7 @@ function ReportsSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {[
           { key: "open", label: "待处理" },
           { key: "resolved", label: "已处理" },
@@ -1770,7 +2298,7 @@ function ReportsSection() {
       ) : (
         <div className="divide-y divide-border rounded-xl border border-border">
           {items.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-start gap-3 p-4">
+            <div key={r.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
               <div className="min-w-0 flex-1">
                 <p className="text-[13px]">
                   <span className="font-medium">{displayName(r.reporter)}</span>
@@ -1779,16 +2307,16 @@ function ReportsSection() {
                     举报了 {r.targetType === "topic" ? "主题" : "回复"} #{r.targetId}
                   </span>
                 </p>
-                <p className="mt-1 text-sm">{r.reason}</p>
+                <p className="mt-1 break-words text-sm">{r.reason}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{timeAgo(r.createdAt)}</p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex h-8 shrink-0 items-center gap-1.5 self-end sm:self-auto">
                 {r.status === "open" ? (
                   <>
-                    <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={() => act(r.id, "dismissed")}>
+                    <Button size="sm" variant="outline" className="h-8 rounded-lg px-3" onClick={() => act(r.id, "dismissed")}>
                       忽略
                     </Button>
-                    <Button size="sm" className="h-8 rounded-lg" onClick={() => act(r.id, "resolved")}>
+                    <Button size="sm" className="h-8 rounded-lg px-3" onClick={() => act(r.id, "resolved")}>
                       已处理
                     </Button>
                   </>
@@ -1799,9 +2327,10 @@ function ReportsSection() {
                 )}
                 <Button
                   size="sm"
-                  variant="ghost"
-                  className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
+                  variant="outline"
+                  className="h-8 w-8 rounded-lg border-border px-0 text-muted-foreground hover:text-destructive"
                   aria-label="删除举报记录"
+                  title="删除举报记录"
                   onClick={() => removeReport(r)}
                 >
                   <Trash2 className="size-3.5" />
@@ -1813,6 +2342,53 @@ function ReportsSection() {
       )}
     </div>
   )
+}
+
+function auditActionText(action: string) {
+  const map: Record<string, string> = {
+    "topic.update": "编辑主题",
+    "topic.delete": "删除主题",
+    "topic.pin": "置顶主题",
+    "topic.lock": "锁定主题",
+    "topic.move": "移动主题",
+    "post.update": "编辑回复",
+    "post.delete": "删除回复",
+    "user.create": "新增成员",
+    "user.update": "编辑成员",
+    "user.delete": "删除成员",
+    "user.password": "重置密码",
+    "report.update": "处理举报",
+    "report.delete": "删除举报",
+    "group.create": "新增用户组",
+    "group.update": "编辑用户组",
+    "group.delete": "删除用户组",
+    "category.create": "新增版块",
+    "category.update": "编辑版块",
+    "category.delete": "删除版块",
+    "tag.create": "新增标签",
+    "tag.update": "编辑标签",
+    "tag.delete": "删除标签",
+    "emoji.create": "新增表情",
+    "emoji.update": "编辑表情",
+    "emoji.delete": "删除表情",
+    "settings.update": "修改设置",
+    "theme.update": "修改主题",
+  }
+  return map[action] || action
+}
+
+function auditTargetText(target: string) {
+  const map: Record<string, string> = {
+    topic: "主题",
+    post: "回复",
+    user: "成员",
+    report: "举报",
+    group: "用户组",
+    category: "版块",
+    tag: "标签",
+    emoji: "表情",
+  }
+  return map[target] || target
 }
 
 function AuditSection() {
@@ -1847,6 +2423,7 @@ function AuditSection() {
   }, [page, q, action])
 
   const pages = Math.max(1, Math.ceil(total / size))
+  const stamp = (v: string) => new Date(v).toLocaleString("zh-CN", { hour12: false })
 
   return (
     <div className="space-y-4">
@@ -1870,7 +2447,7 @@ function AuditSection() {
             setPage(1)
           }}
           aria-label="按操作类型筛选"
-          className="h-9 rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
         >
           <option value="all">全部操作</option>
           <option value="topic">主题</option>
@@ -1890,29 +2467,57 @@ function AuditSection() {
       ) : items.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted-foreground">暂无审计记录</p>
       ) : (
-        <div className="divide-y divide-border rounded-xl border border-border">
-          {items.map((log) => (
-            <div key={log.id} className="flex items-start gap-3 px-4 py-3">
-              <span className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground/60">
-                {new Date(log.createdAt).toLocaleString("zh-CN", { hour12: false })}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px]">
-                  <span className="font-medium">{displayName(log.actor)}</span>{" "}
-                  <span className="font-mono text-xs text-muted-foreground">{log.action}</span>{" "}
-                  <span className="text-muted-foreground">
-                    {log.targetType} #{log.targetId}
-                  </span>
-                </p>
-                {log.detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{log.detail}</p>}
-              </div>
+        <>
+          <div className="hidden overflow-hidden rounded-xl border border-border md:block">
+            <div className="grid grid-cols-[9.5rem_7rem_1fr_6.5rem] items-center gap-3 border-b border-border bg-secondary/40 px-4 py-2 text-xs font-medium text-muted-foreground">
+              <span>时间</span>
+              <span>操作者</span>
+              <span>操作与详情</span>
+              <span className="text-right">对象</span>
             </div>
-          ))}
-        </div>
+            <div className="divide-y divide-border">
+              {items.map((log) => (
+                <div key={log.id} className="grid grid-cols-[9.5rem_7rem_1fr_6.5rem] items-center gap-3 px-4 py-3">
+                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{stamp(log.createdAt)}</span>
+                  <span className="truncate text-[13px] font-medium">{displayName(log.actor)}</span>
+                  <div className="min-w-0">
+                    <p className="text-[13px]">
+                      {auditActionText(log.action)}
+                      {log.detail && <span className="text-muted-foreground"> · {log.detail}</span>}
+                    </p>
+                    <p className="truncate font-mono text-[10px] text-muted-foreground/60">{log.action}</p>
+                  </div>
+                  <span className="text-right text-xs text-muted-foreground">
+                    {auditTargetText(log.targetType)} #{log.targetId}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="divide-y divide-border rounded-xl border border-border md:hidden">
+            {items.map((log) => (
+              <div key={log.id} className="space-y-1.5 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium">{auditActionText(log.action)}</span>
+                  <span className="font-mono text-[10px] tabular-nums text-muted-foreground">{stamp(log.createdAt)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span>{displayName(log.actor)}</span>
+                  <span>·</span>
+                  <span>
+                    {auditTargetText(log.targetType)} #{log.targetId}
+                  </span>
+                </div>
+                {log.detail && <p className="break-words text-xs text-muted-foreground">{log.detail}</p>}
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       {pages > 1 && (
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>
             第 {page} / {pages} 页
           </span>
@@ -1920,13 +2525,7 @@ function AuditSection() {
             <Button size="sm" variant="outline" className="h-8 rounded-lg px-3" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
               上一页
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-lg px-3"
-              disabled={page >= pages}
-              onClick={() => setPage((p) => p + 1)}
-            >
+            <Button size="sm" variant="outline" className="h-8 rounded-lg px-3" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
               下一页
             </Button>
           </div>
@@ -1956,6 +2555,9 @@ function SettingsSection({
     seoGoogleVerify: string
     seoBingVerify: string
     seoNoindex: boolean
+    visibility: string
+    uploads: UploadSettings
+    smtp: SMTPSettings
   }
   setSettings: (s: {
     name: string
@@ -1972,13 +2574,18 @@ function SettingsSection({
     seoGoogleVerify: string
     seoBingVerify: string
     seoNoindex: boolean
+    visibility: string
+    uploads: UploadSettings
+    smtp: SMTPSettings
   }) => void
   onSave: (e: React.FormEvent) => void
 }) {
   const { site } = useApp()
   const toast = useToast()
-  const [tab, setTab] = useState<"basic" | "account" | "seo" | "system">("basic")
+  const [tab, setTab] = useState<"basic" | "account" | "upload" | "mail" | "seo" | "system">("basic")
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [mailTo, setMailTo] = useState("")
+  const [mailTesting, setMailTesting] = useState(false)
   const avatarFileRef = useRef<HTMLInputElement>(null)
 
   async function uploadDefaultAvatar(file: File) {
@@ -2006,10 +2613,96 @@ function SettingsSection({
       if (avatarFileRef.current) avatarFileRef.current.value = ""
     }
   }
+  const uploads = settings.uploads || DEFAULT_UPLOAD_SETTINGS
+
+  function setUploadScope(scope: "global" | "post" | "reply", patch: Partial<{ maxMb: number; types: string[] }>) {
+    setSettings({
+      ...settings,
+      uploads: { ...uploads, [scope]: { ...uploads[scope], ...patch } },
+    })
+  }
+
+  function toggleUploadType(scope: "global" | "post" | "reply", key: string) {
+    const current = uploads[scope].types
+    const next = current.includes(key) ? current.filter((t) => t !== key) : [...current, key]
+    if (next.length === 0) return
+    setUploadScope(scope, { types: next })
+  }
+
+  function UploadTypes({ scope, disabled }: { scope: "global" | "post" | "reply"; disabled?: boolean }) {
+    const customRef = useRef<HTMLInputElement>(null)
+    const options = [
+      ...UPLOAD_TYPE_OPTIONS,
+      ...uploads[scope].types
+        .filter((key) => !UPLOAD_TYPE_OPTIONS.some((o) => o.key === key))
+        .map((key) => ({ key, label: key.toUpperCase() })),
+    ]
+    function addCustom() {
+      const key = (customRef.current?.value || "").trim().toLowerCase().replace(/^\./, "")
+      if (!/^[a-z0-9]{1,10}$/.test(key)) {
+        toast.error("扩展名需为 1-10 位字母或数字")
+        return
+      }
+      if (uploads[scope].types.includes(key)) {
+        if (customRef.current) customRef.current.value = ""
+        return
+      }
+      setUploadScope(scope, { types: [...uploads[scope].types, key] })
+      if (customRef.current) customRef.current.value = ""
+    }
+    return (
+      <div className={cn("space-y-2", disabled && "pointer-events-none opacity-45")}>
+        <div className="flex flex-wrap gap-1.5">
+          {options.map((t) => {
+            const active = uploads[scope].types.includes(t.key)
+            return (
+              <button
+                key={t.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleUploadType(scope, t.key)}
+                disabled={disabled}
+                className={cn(
+                  "rounded-md border px-2 py-1 text-[12px] transition-colors",
+                  active
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                )}
+              >
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+        {!disabled && (
+          <div className="flex items-center gap-1.5">
+            <Input
+              ref={customRef}
+              placeholder="自定义扩展名，如 7z"
+              maxLength={10}
+              className="h-8 w-40 rounded-lg text-xs"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault()
+                  addCustom()
+                }
+              }}
+            />
+            <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg px-3 text-xs" onClick={addCustom}>
+              添加类型
+            </Button>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   const tabs = [
     { key: "basic" as const, label: "站点信息" },
     { key: "account" as const, label: "注册与头像" },
-    { key: "seo" as const, label: "搜索优化" },
+    { key: "upload" as const, label: "附件策略" },
+    { key: "mail" as const, label: "邮件通知" },
+    { key: "seo" as const, label: "SEO 优化" },
     { key: "system" as const, label: "系统信息" },
   ]
 
@@ -2098,6 +2791,216 @@ function SettingsSection({
                 <p className="text-xs text-muted-foreground">用于生成分享链接与邮件中的绝对地址，留空则使用当前访问域名。</p>
               </div>
             </>
+          ) : tab === "upload" ? (
+            <div className="space-y-6">
+              <div className="rounded-xl border border-border bg-secondary/30 p-3.5 text-xs leading-relaxed text-muted-foreground">
+                全局策略对所有上传生效。发帖与回复默认继承全局；关闭继承后可单独收紧，单项上限与类型不得超过全局，保存时会自动收敛。
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-border p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium">全局上限</div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">允许上传的单个文件最大体积。</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={uploads.global.maxMb}
+                      onChange={(e) => setUploadScope("global", { maxMb: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })}
+                      className="w-20 text-center"
+                    />
+                    <span className="text-xs text-muted-foreground">MB</span>
+                  </div>
+                </div>
+                <div className="h-px bg-border" />
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">允许的文件类型</div>
+                  <UploadTypes scope="global" />
+                </div>
+              </div>
+
+              {([
+                { scope: "post" as const, title: "发帖附件", inheritKey: "postInherit" as const, desc: "主题正文与编辑时可上传的文件。" },
+                { scope: "reply" as const, title: "回复附件", inheritKey: "replyInherit" as const, desc: "回复与评论时可上传的文件。" },
+              ]).map((item) => {
+                const inherit = uploads[item.inheritKey]
+                return (
+                  <div key={item.scope} className="space-y-3 rounded-xl border border-border p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="text-sm font-medium">{item.title}</div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{item.desc}</p>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={inherit}
+                          onChange={(e) =>
+                            setSettings({ ...settings, uploads: { ...uploads, [item.inheritKey]: e.target.checked } })
+                          }
+                          className="size-4 rounded border-border accent-[var(--primary)]"
+                        />
+                        继承全局
+                      </label>
+                    </div>
+                    <div className={cn("space-y-3", inherit && "opacity-55")}>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-xs text-muted-foreground">
+                          {inherit ? `跟随全局 ${uploads.global.maxMb}MB` : "自定义上限"}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            type="number"
+                            min={1}
+                            max={uploads.global.maxMb}
+                            value={inherit ? uploads.global.maxMb : uploads[item.scope].maxMb}
+                            disabled={inherit}
+                            onChange={(e) =>
+                              setUploadScope(item.scope, {
+                                maxMb: Math.max(1, Math.min(uploads.global.maxMb, Number(e.target.value) || 1)),
+                              })
+                            }
+                            className="w-20 text-center"
+                          />
+                          <span className="text-xs text-muted-foreground">MB</span>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <span className="text-xs text-muted-foreground">
+                          {inherit ? "跟随全局类型" : "仅可在全局范围内收紧类型"}
+                        </span>
+                        <UploadTypes scope={inherit ? "global" : item.scope} disabled={inherit} />
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : tab === "mail" ? (
+            <div className="space-y-6">
+              <div className="rounded-xl border border-border bg-secondary/30 p-3.5 text-xs leading-relaxed text-muted-foreground">
+                配置 SMTP 后可用于发送注册欢迎邮件与系统通知。密码保存在数据库中，仅管理员可修改；留空表示保持原密码不变。
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border p-4">
+                <div>
+                  <div className="text-sm font-medium">启用邮件通知</div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">关闭后系统不会主动发送任何邮件。</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.smtp.enabled}
+                  onChange={(e) => setSettings({ ...settings, smtp: { ...settings.smtp, enabled: e.target.checked } })}
+                  className="size-4 rounded border-border accent-[var(--primary)]"
+                />
+              </label>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">SMTP 服务器</span>
+                  <Input
+                    value={settings.smtp.host}
+                    onChange={(e) => setSettings({ ...settings, smtp: { ...settings.smtp, host: e.target.value } })}
+                    placeholder="smtp.example.com"
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">端口</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={settings.smtp.port}
+                    onChange={(e) =>
+                      setSettings({ ...settings, smtp: { ...settings.smtp, port: Math.max(1, Math.min(65535, Number(e.target.value) || 1)) } })
+                    }
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">加密方式</span>
+                  <select
+                    value={settings.smtp.encryption}
+                    onChange={(e) => setSettings({ ...settings, smtp: { ...settings.smtp, encryption: e.target.value } })}
+                    className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
+                  >
+                    <option value="ssl">SSL（通常 465）</option>
+                    <option value="starttls">STARTTLS（通常 587）</option>
+                    <option value="none">不加密（内网 25）</option>
+                  </select>
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">发件人名称</span>
+                  <Input
+                    value={settings.smtp.fromName}
+                    onChange={(e) => setSettings({ ...settings, smtp: { ...settings.smtp, fromName: e.target.value } })}
+                    placeholder="Tide"
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">SMTP 用户名</span>
+                  <Input
+                    value={settings.smtp.username}
+                    onChange={(e) => setSettings({ ...settings, smtp: { ...settings.smtp, username: e.target.value } })}
+                    placeholder="通常为邮箱地址"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">SMTP 密码</span>
+                  <Input
+                    type="password"
+                    value={settings.smtp.password}
+                    onChange={(e) => setSettings({ ...settings, smtp: { ...settings.smtp, password: e.target.value } })}
+                    placeholder={settings.smtp.hasPassword ? "已设置，留空保持不变" : "邮箱授权码或密码"}
+                    autoComplete="new-password"
+                  />
+                </label>
+                <label className="space-y-1.5 sm:col-span-2">
+                  <span className="text-xs font-medium text-muted-foreground">发件邮箱</span>
+                  <Input
+                    value={settings.smtp.from}
+                    onChange={(e) => setSettings({ ...settings, smtp: { ...settings.smtp, from: e.target.value } })}
+                    placeholder="留空则使用 SMTP 用户名"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-dashed border-border p-4">
+                <div className="text-sm font-medium">发送测试邮件</div>
+                <p className="text-xs text-muted-foreground">测试使用已保存的配置，修改后请先保存设置。</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={mailTo}
+                    onChange={(e) => setMailTo(e.target.value)}
+                    placeholder="收件邮箱，留空发送到当前管理员邮箱"
+                    className="h-9 flex-1 text-[13px]"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={mailTesting}
+                    className="h-9 rounded-lg px-4"
+                    onClick={async () => {
+                      setMailTesting(true)
+                      try {
+                        await api("/admin/settings/mail/test", { method: "POST", json: { to: mailTo.trim() } })
+                        toast.success("测试邮件已发送，请检查收件箱")
+                      } catch (e: any) {
+                        toast.error(e.message || "发送失败")
+                      } finally {
+                        setMailTesting(false)
+                      }
+                    }}
+                  >
+                    {mailTesting ? "发送中…" : "发送测试"}
+                  </Button>
+                </div>
+              </div>
+            </div>
           ) : tab === "seo" ? (
             <>
               <div className="rounded-xl border border-border bg-secondary/30 p-3.5 text-xs leading-relaxed text-muted-foreground">
@@ -2188,6 +3091,20 @@ function SettingsSection({
             </>
           ) : (
             <>
+              <div className="space-y-2 rounded-xl border border-border p-3.5">
+                <Label htmlFor="contentVisibility">默认内容可见范围</Label>
+                <select
+                  id="contentVisibility"
+                  value={settings.visibility}
+                  onChange={(e) => setSettings({ ...settings, visibility: e.target.value })}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <option value="public">公开 — 所有人可见，搜索引擎可收录</option>
+                  <option value="login">登录可见 — 游客仅见标题</option>
+                  <option value="reply">回复可见 — 回复后才能查看全文</option>
+                </select>
+                <p className="text-xs text-muted-foreground">作为新主题默认值，作者发帖时仍可单独调整。</p>
+              </div>
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">
                 <input
                   type="checkbox"
@@ -2219,7 +3136,7 @@ function SettingsSection({
                     {Array.from({ length: 12 }, (_, i) => (
                       <img
                         key={i}
-                        src={`/avatars/${String(i + 1).padStart(2, "0")}.svg`}
+                        src={`/avatars/tide/${i}.png`}
                         alt=""
                         className="size-8 rounded-full border border-border"
                         loading="lazy"

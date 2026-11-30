@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+
+	"github.com/hk0/tide/internal/render"
 )
 
 type previewReq struct {
@@ -18,5 +20,6 @@ func (s *Server) previewMarkdown(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "预览内容不能超过 20000 字")
 		return
 	}
-	ok(w, map[string]string{"html": s.renderBody(req.Body)})
+	opts := render.Options{LoggedIn: true, CanViewReply: true, Owner: true}
+	ok(w, map[string]string{"html": s.renderStoredHTML(req.Body, "", opts)})
 }

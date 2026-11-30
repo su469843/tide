@@ -3,9 +3,12 @@ package api
 import (
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/store"
 )
@@ -38,24 +41,30 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"seoGoogleVerify":  store.GetSetting(db, "site.seo_google_verify", ""),
 		"seoBingVerify":    store.GetSetting(db, "site.seo_bing_verify", ""),
 		"seoNoindex":       store.GetSetting(db, "site.seo_noindex", "false") == "true",
+		"uploads":          readUploadSettings(db),
+		"visibility":       readContentVisibility(db),
+		"smtp":             publicSMTP(db),
 	})
 }
 
 type settingsReq struct {
-	Name             string `json:"name"`
-	Tagline          string `json:"tagline"`
-	Domain           string `json:"domain"`
-	AvatarMode       string `json:"avatarMode"`
-	AvatarCustom     string `json:"avatarCustom"`
-	RegistrationOpen bool   `json:"registrationOpen"`
-	SeoTitle         string `json:"seoTitle"`
-	SeoDescription   string `json:"seoDescription"`
-	SeoKeywords      string `json:"seoKeywords"`
-	SeoImage         string `json:"seoImage"`
-	SeoTwitter       string `json:"seoTwitter"`
-	SeoGoogleVerify  string `json:"seoGoogleVerify"`
-	SeoBingVerify    string `json:"seoBingVerify"`
-	SeoNoindex       bool   `json:"seoNoindex"`
+	Name             string         `json:"name"`
+	Tagline          string         `json:"tagline"`
+	Domain           string         `json:"domain"`
+	AvatarMode       string         `json:"avatarMode"`
+	AvatarCustom     string         `json:"avatarCustom"`
+	RegistrationOpen bool           `json:"registrationOpen"`
+	SeoTitle         string         `json:"seoTitle"`
+	SeoDescription   string         `json:"seoDescription"`
+	SeoKeywords      string         `json:"seoKeywords"`
+	SeoImage         string         `json:"seoImage"`
+	SeoTwitter       string         `json:"seoTwitter"`
+	SeoGoogleVerify  string         `json:"seoGoogleVerify"`
+	SeoBingVerify    string         `json:"seoBingVerify"`
+	SeoNoindex       bool           `json:"seoNoindex"`
+	Visibility       string         `json:"visibility"`
+	Uploads          uploadSettings `json:"uploads"`
+	SMTP             smtpSettings   `json:"smtp"`
 }
 
 func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +133,49 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "SEO 社交或验证信息过长")
 		return
 	}
+	smtpCfg, err := validateSMTP(req.SMTP)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if smtpCfg.Password == "" {
+		smtpCfg.Password = store.GetSetting(s.DB(), "mail.password", "")
+	}
+	visibility := normalizeVisibility(req.Visibility)
+	if req.Uploads.Global.MaxMB > 0 || len(req.Uploads.Global.Types) > 0 {
+		global := uploadLimits{
+			MaxMB: uploadMax(strconv.Itoa(req.Uploads.Global.MaxMB)),
+			Types: normalizeUploadTypes(req.Uploads.Global.Types),
+		}
+		if req.Uploads.Global.MaxMB < 1 || req.Uploads.Global.MaxMB > 50 {
+			fail(w, http.StatusBadRequest, "全局附件大小需为 1-50MB")
+			return
+		}
+		post := uploadLimits{MaxMB: uploadMax(strconv.Itoa(req.Uploads.Post.MaxMB)), Types: normalizeUploadTypes(req.Uploads.Post.Types)}
+		reply := uploadLimits{MaxMB: uploadMax(strconv.Itoa(req.Uploads.Reply.MaxMB)), Types: normalizeUploadTypes(req.Uploads.Reply.Types)}
+		if !req.Uploads.PostInherit && (req.Uploads.Post.MaxMB < 1 || req.Uploads.Post.MaxMB > global.MaxMB) {
+			fail(w, http.StatusBadRequest, "发帖附件大小不能超过全局上限")
+			return
+		}
+		if !req.Uploads.ReplyInherit && (req.Uploads.Reply.MaxMB < 1 || req.Uploads.Reply.MaxMB > global.MaxMB) {
+			fail(w, http.StatusBadRequest, "回复附件大小不能超过全局上限")
+			return
+		}
+		// Keep explicit overrides inside the global ceiling so the two layers never conflict.
+		post.MaxMB = minInt(post.MaxMB, global.MaxMB)
+		reply.MaxMB = minInt(reply.MaxMB, global.MaxMB)
+		post.Types = intersectUploadTypes(global.Types, post.Types)
+		reply.Types = intersectUploadTypes(global.Types, reply.Types)
+		db := s.DB()
+		store.SetSetting(db, "upload.max_mb", strconv.Itoa(global.MaxMB))
+		store.SetSetting(db, "upload.types", uploadTypesText(global.Types))
+		store.SetSetting(db, "upload.post_inherit", boolStr(req.Uploads.PostInherit))
+		store.SetSetting(db, "upload.post_max_mb", strconv.Itoa(post.MaxMB))
+		store.SetSetting(db, "upload.post_types", uploadTypesText(post.Types))
+		store.SetSetting(db, "upload.reply_inherit", boolStr(req.Uploads.ReplyInherit))
+		store.SetSetting(db, "upload.reply_max_mb", strconv.Itoa(reply.MaxMB))
+		store.SetSetting(db, "upload.reply_types", uploadTypesText(reply.Types))
+	}
 	db := s.DB()
 	store.SetSetting(db, "site.name", req.Name)
 	store.SetSetting(db, "site.tagline", req.Tagline)
@@ -139,9 +191,12 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "site.seo_google_verify", googleVerify)
 	store.SetSetting(db, "site.seo_bing_verify", bingVerify)
 	store.SetSetting(db, "site.seo_noindex", boolStr(req.SeoNoindex))
+	store.SetSetting(db, "content.visibility", visibility)
+	saveSMTPSettings(db, smtpCfg)
 	s.cfg.SiteName = req.Name
 	s.cfg.Tagline = req.Tagline
 	_ = s.cfg.Save()
+	s.invalidateSite()
 	ok(w, map[string]any{"saved": true})
 }
 
@@ -152,6 +207,7 @@ type categoryReq struct {
 	Slug        string `json:"slug"`
 	Description string `json:"description"`
 	Color       string `json:"color"`
+	Icon        string `json:"icon"`
 	Position    int    `json:"position"`
 }
 
@@ -172,6 +228,11 @@ func (s *Server) createCategory(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "版块标识需为 2-32 位小写字母、数字或短横线")
 		return
 	}
+	icon, okIcon := normalizeCategoryIcon(req.Icon)
+	if !okIcon {
+		fail(w, http.StatusBadRequest, "版块图标需为图片地址或 1-8 个字符的表情/文字")
+		return
+	}
 	db := s.DB()
 	var exists int64
 	db.Model(&store.Category{}).Where("slug = ?", req.Slug).Count(&exists)
@@ -184,12 +245,14 @@ func (s *Server) createCategory(w http.ResponseWriter, r *http.Request) {
 		Slug:        req.Slug,
 		Description: req.Description,
 		Color:       trim(req.Color),
+		Icon:        icon,
 		Position:    req.Position,
 	}
 	if err := db.Create(&cat).Error; err != nil {
 		fail(w, http.StatusInternalServerError, "创建失败")
 		return
 	}
+	s.invalidateSite()
 	ok(w, cat)
 }
 
@@ -224,8 +287,15 @@ func (s *Server) updateCategory(w http.ResponseWriter, r *http.Request) {
 	if c := trim(req.Color); c != "" {
 		updates["color"] = c
 	}
+	icon, okIcon := normalizeCategoryIcon(req.Icon)
+	if !okIcon {
+		fail(w, http.StatusBadRequest, "版块图标需为图片地址或 1-8 个字符的表情/文字")
+		return
+	}
+	updates["icon"] = icon
 	updates["position"] = req.Position
 	db.Model(&cat).Updates(updates)
+	s.invalidateSite()
 	ok(w, cat)
 }
 
@@ -248,7 +318,14 @@ func (s *Server) deleteCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	db.Delete(&cat)
+	s.invalidateSite()
 	ok(w, map[string]any{"deleted": true})
+}
+
+type adminUserRow struct {
+	store.User
+	Username string `json:"username"`
+	Email    string `json:"email"`
 }
 
 func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
@@ -264,10 +341,171 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 	tx.Count(&total)
 	var users []store.User
 	tx.Preload("Group").Order("id asc").Offset((page - 1) * size).Limit(size).Find(&users)
+	rows := make([]adminUserRow, 0, len(users))
 	for i := range users {
 		users[i].Hydrate()
+		rows = append(rows, adminUserRow{User: users[i], Username: users[i].Username, Email: users[i].Email})
 	}
-	ok(w, map[string]any{"items": users, "total": total})
+	ok(w, map[string]any{"items": rows, "total": total})
+}
+
+type adminCreateUserReq struct {
+	Username string `json:"username"`
+	Nickname string `json:"nickname"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	QQ       string `json:"qq"`
+	GroupID  uint   `json:"groupId"`
+}
+
+func (s *Server) adminCreateUser(w http.ResponseWriter, r *http.Request) {
+	me := currentUser(r)
+	var req adminCreateUserReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.Username = trim(req.Username)
+	req.Nickname = trim(req.Nickname)
+	req.Email = strings.ToLower(trim(req.Email))
+	req.QQ = strings.TrimSpace(req.QQ)
+	if !usernameRe.MatchString(req.Username) {
+		fail(w, http.StatusBadRequest, "用户名需为 2-24 位中英文、数字、下划线或短横线")
+		return
+	}
+	if len([]rune(req.Nickname)) > 32 {
+		fail(w, http.StatusBadRequest, "昵称不能超过 32 字")
+		return
+	}
+	if !emailRe.MatchString(req.Email) {
+		fail(w, http.StatusBadRequest, "邮箱格式不正确")
+		return
+	}
+	if len(req.Password) < 8 {
+		fail(w, http.StatusBadRequest, "密码至少 8 位")
+		return
+	}
+	if req.QQ != "" && !qqRe.MatchString(req.QQ) {
+		fail(w, http.StatusBadRequest, "QQ 号格式不正确")
+		return
+	}
+	db := s.DB()
+	var exists int64
+	db.Model(&store.User{}).Where("username = ?", req.Username).Count(&exists)
+	if exists > 0 {
+		fail(w, http.StatusConflict, "用户名已被占用")
+		return
+	}
+	db.Model(&store.User{}).Where("email = ?", req.Email).Count(&exists)
+	if exists > 0 {
+		fail(w, http.StatusConflict, "邮箱已被注册")
+		return
+	}
+	var group store.UserGroup
+	if req.GroupID > 0 {
+		if err := db.First(&group, req.GroupID).Error; err != nil {
+			fail(w, http.StatusBadRequest, "用户组不存在")
+			return
+		}
+	} else if db.Where("is_default = ?", true).Order("position asc").First(&group).Error != nil {
+		db.Where("slug = ?", "member").First(&group)
+	}
+	if group.ID == 0 {
+		fail(w, http.StatusBadRequest, "请选择用户组")
+		return
+	}
+	if group.Has(store.PermAdminAccess) && !me.HasPermission(store.PermAll) {
+		fail(w, http.StatusForbidden, "无权创建管理员组成员")
+		return
+	}
+	hash, err := hashPassword(req.Password)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "创建失败")
+		return
+	}
+	role := "member"
+	if group.Slug == "admin" {
+		role = "admin"
+	}
+	mode := store.GetSetting(db, "site.avatar_mode", "cartoon")
+	custom := store.GetSetting(db, "site.avatar_custom", "")
+	now := time.Now()
+	user := store.User{
+		Username:     req.Username,
+		Nickname:     req.Nickname,
+		Email:        req.Email,
+		QQ:           req.QQ,
+		PasswordHash: hash,
+		Role:         role,
+		GroupID:      group.ID,
+		Avatar:       resolveAvatar(mode, req.Email, req.QQ, custom, req.Email+req.Username),
+		Status:       "active",
+		CreatedAt:    now,
+		LastSeenAt:   now,
+	}
+	if err := db.Create(&user).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "创建失败")
+		return
+	}
+	if user.Nickname == "" {
+		user.Nickname = "用户" + strconv.Itoa(int(user.ID))
+		db.Model(&user).Update("nickname", user.Nickname)
+	}
+	user.Group = &group
+	user.Hydrate()
+	s.audit(me.ID, "user.create", "user", user.ID, user.Username)
+	ok(w, user)
+}
+
+func (s *Server) adminDeleteUser(w http.ResponseWriter, r *http.Request) {
+	me := currentUser(r)
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的用户编号")
+		return
+	}
+	if id == me.ID {
+		fail(w, http.StatusBadRequest, "不能删除自己的账号")
+		return
+	}
+	db := s.DB()
+	var user store.User
+	if err := db.Preload("Group").First(&user, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "用户不存在")
+		return
+	}
+	if user.Role == "admin" || (user.Group != nil && user.Group.Has(store.PermAdminAccess)) {
+		var admins int64
+		db.Model(&store.User{}).Where("role = ?", "admin").Count(&admins)
+		if admins <= 1 {
+			fail(w, http.StatusBadRequest, "至少需要保留一名管理员")
+			return
+		}
+	}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ?", user.ID).Delete(&store.Session{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", user.ID).Delete(&store.Bookmark{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ? OR actor_id = ?", user.ID, user.ID).Delete(&store.Notification{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", user.ID).Delete(&store.Reaction{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("reporter_id = ?", user.ID).Delete(&store.Report{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&user).Error
+	})
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "删除失败")
+		return
+	}
+	s.audit(me.ID, "user.delete", "user", user.ID, user.Username)
+	ok(w, map[string]any{"deleted": true})
 }
 
 type adminUserReq struct {
@@ -275,6 +513,7 @@ type adminUserReq struct {
 	GroupID  *uint  `json:"groupId"`
 	Status   string `json:"status"`
 	Nickname string `json:"nickname"`
+	Email    string `json:"email"`
 }
 
 func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -306,6 +545,10 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadRequest, "不能移除自己的管理权限")
 			return
 		}
+		if group.Has(store.PermAdminAccess) && !me.HasPermission(store.PermAll) {
+			fail(w, http.StatusForbidden, "无权授予管理员组成员")
+			return
+		}
 		updates["group_id"] = group.ID
 		if group.Slug == "admin" {
 			updates["role"] = "admin"
@@ -322,6 +565,10 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadRequest, "不能取消自己的管理员身份")
 			return
 		}
+		if req.Role == "admin" && !me.HasPermission(store.PermAll) {
+			fail(w, http.StatusForbidden, "无权授予管理员身份")
+			return
+		}
 		updates["role"] = req.Role
 	}
 	if req.Nickname != "" {
@@ -331,6 +578,19 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updates["nickname"] = req.Nickname
+	}
+	if email := strings.ToLower(trim(req.Email)); email != "" && email != strings.ToLower(user.Email) {
+		if !emailRe.MatchString(email) {
+			fail(w, http.StatusBadRequest, "邮箱格式不正确")
+			return
+		}
+		var exists int64
+		db.Model(&store.User{}).Where("email = ? AND id <> ?", email, user.ID).Count(&exists)
+		if exists > 0 {
+			fail(w, http.StatusConflict, "邮箱已被占用")
+			return
+		}
+		updates["email"] = email
 	}
 	if req.Status != "" {
 		if req.Status != "active" && req.Status != "banned" {

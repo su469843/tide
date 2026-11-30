@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Empty } from "@/components/Empty"
 import { TideMark } from "@/components/TideMark"
+import { Captcha } from "@/components/Captcha"
 
 export function RegisterPage() {
   const { site, setUser, refreshSite } = useApp()
@@ -20,6 +21,8 @@ export function RegisterPage() {
   const [qq, setQq] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaOn = !!(site?.security?.enabled && site.security.register)
 
   if (site && !site.registrationOpen) {
     return (
@@ -38,9 +41,13 @@ export function RegisterPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
+    if (captchaOn && !captchaToken) {
+      setError("请先完成安全验证")
+      return
+    }
     setLoading(true)
     try {
-      const user = await api<User>("/auth/register", { json: { username, nickname, email, password, qq } })
+      const user = await api<User>("/auth/register", { json: { username, nickname, email, password, qq, captchaToken: captchaToken || "" } })
       setUser(user)
       await refreshSite()
       navigate("/", { replace: true })
@@ -110,6 +117,7 @@ export function RegisterPage() {
               required
             />
           </div>
+          {captchaOn && <Captcha scene="register" onToken={setCaptchaToken} />}
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "创建中…" : "创建账号"}

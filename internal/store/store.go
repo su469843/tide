@@ -54,7 +54,7 @@ func Migrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(
 		&UserGroup{}, &User{}, &Session{}, &Category{}, &Topic{}, &Post{}, &Reaction{}, &Setting{},
 		&Tag{}, &Bookmark{}, &Notification{}, &Report{}, &AuditLog{},
-		&EmojiPack{}, &EmojiItem{},
+		&EmojiPack{}, &EmojiItem{}, &FriendLink{},
 	); err != nil {
 		return err
 	}

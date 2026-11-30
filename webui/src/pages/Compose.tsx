@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Check, Hash, Send, X } from "lucide-react"
 import { api } from "@/lib/api"
@@ -21,14 +21,15 @@ interface TagRow {
 }
 
 export function ComposePage() {
-  const { user, refreshSite } = useApp()
+  const { user, site, refreshSite } = useApp()
   const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [cats, setCats] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState("")
+  const [visibility, setVisibility] = useState<"public" | "login" | "reply">("public")
   const [title, setTitle] = useState("")
-  const [body, setBody] = useState("")
+  const bodyRef = useRef("")
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [tagQuery, setTagQuery] = useState("")
   const [knownTags, setKnownTags] = useState<TagRow[]>([])
@@ -50,6 +51,11 @@ export function ComposePage() {
       })
       .catch(() => {})
   }, [params])
+
+  useEffect(() => {
+    const fallback = site?.content?.visibility
+    if (fallback) setVisibility(fallback)
+  }, [site?.content?.visibility])
 
   if (!user) {
     return (
@@ -100,7 +106,7 @@ export function ComposePage() {
     setSubmitting(true)
     try {
       const topic = await api<Topic>("/topics", {
-        json: { categoryId: Number(categoryId), title, body, tags: selectedTags },
+        json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility },
       })
       await refreshSite()
       toast.success("主题已发布")
@@ -146,6 +152,33 @@ export function ComposePage() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>可见范围</Label>
+            <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-border p-1">
+              {[
+                { key: "public", label: "公开" },
+                { key: "login", label: "登录可见" },
+                { key: "reply", label: "回复可见" },
+              ].map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setVisibility(opt.key as typeof visibility)}
+                  aria-pressed={visibility === opt.key}
+                  className={cn(
+                    "rounded-md px-2 py-1.5 text-[13px] transition-colors",
+                    visibility === opt.key ? "bg-foreground text-background" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {visibility === "public" ? "所有人可见，搜索引擎可收录。" : visibility === "login" ? "游客只能看到标题，登录后可见全文。" : "游客与未回复用户只能看到标题，回复后可见全文。"}
+            </p>
           </div>
 
           <div className="space-y-2">
@@ -225,7 +258,7 @@ export function ComposePage() {
 
           <div className="space-y-2">
             <Label>正文</Label>
-            <MarkdownEditor value={body} onChange={setBody} rows={14} maxLength={20000} placeholder="写下你的主题，支持 Markdown、图片与表情…" />
+            <MarkdownEditor onChange={(v) => (bodyRef.current = v)} rows={14} maxLength={20000} placeholder="写下你的主题，支持 Markdown、图片、附件与表情…" />
           </div>
 
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}

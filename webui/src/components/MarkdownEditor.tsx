@@ -3,6 +3,7 @@ import {
   Bold,
   Code2,
   Eye,
+  Film,
   Heading2,
   ImagePlus,
   Italic,
@@ -10,6 +11,7 @@ import {
   List,
   ListOrdered,
   Loader2,
+  Paperclip,
   PencilLine,
   Quote,
   Strikethrough,
@@ -17,6 +19,7 @@ import {
 import { api } from "@/lib/api"
 import { EmojiPicker } from "@/components/EmojiPicker"
 import { useToast } from "@/components/Toast"
+import { useApp } from "@/context/AppContext"
 import { cn } from "@/lib/utils"
 
 type Tool = "bold" | "italic" | "strike" | "heading" | "quote" | "code" | "list" | "ordered" | "link"
@@ -41,33 +44,50 @@ export function MarkdownEditor({
   maxLength = 20000,
   autoFocus,
   className,
+  kind = "post",
 }: {
-  value: string
+  value?: string
   onChange: (next: string) => void
   placeholder?: string
   rows?: number
   maxLength?: number
   autoFocus?: boolean
   className?: string
+  kind?: "post" | "reply"
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const attachRef = useRef<HTMLInputElement>(null)
   const toast = useToast()
+  const { site } = useApp()
+  const uploadPolicy = kind === "reply" ? site?.uploads?.reply : site?.uploads?.post
+  const maxMB = uploadPolicy?.maxMb || 10
+  const uploadTypes = uploadPolicy?.types?.length ? uploadPolicy.types : ["jpg", "jpeg", "png", "gif", "webp", "pdf", "zip", "txt", "md"]
+  const imageTypes = uploadTypes.filter((t) => ["jpg", "jpeg", "png", "gif", "webp"].includes(t))
+  const acceptAll = uploadTypes.map((t) => `.${t}`).join(",")
+  const acceptImages = (imageTypes.length > 0 ? imageTypes : ["jpg", "png", "gif", "webp"]).map((t) => `.${t}`).join(",")
+  const [internal, setInternal] = useState("")
+  const current = value ?? internal
   const [mode, setMode] = useState<"write" | "preview">("write")
   const [preview, setPreview] = useState("")
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
 
+  function change(next: string) {
+    if (value === undefined) setInternal(next)
+    onChange(next)
+  }
+
   function selection() {
     const el = ref.current
-    const start = el?.selectionStart ?? value.length
-    const end = el?.selectionEnd ?? value.length
+    const start = el?.selectionStart ?? current.length
+    const end = el?.selectionEnd ?? current.length
     return { el, start, end }
   }
 
   function replace(next: string, caretStart: number, caretEnd: number) {
-    onChange(next)
+    change(next)
     requestAnimationFrame(() => {
       const el = ref.current
       if (!el) return
@@ -78,17 +98,17 @@ export function MarkdownEditor({
 
   function wrap(prefix: string, suffix: string, fallback: string) {
     const { start, end } = selection()
-    const picked = value.slice(start, end) || fallback
-    const next = value.slice(0, start) + prefix + picked + suffix + value.slice(end)
+    const picked = current.slice(start, end) || fallback
+    const next = current.slice(0, start) + prefix + picked + suffix + current.slice(end)
     replace(next, start + prefix.length, start + prefix.length + picked.length)
   }
 
   function prefixLines(prefix: string) {
     const { el, start, end } = selection()
-    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1
-    const chunk = value.slice(lineStart, end)
+    const lineStart = current.lastIndexOf("\n", Math.max(0, start - 1)) + 1
+    const chunk = current.slice(lineStart, end)
     const lines = chunk.split("\n").map((line) => prefix + line).join("\n")
-    const next = value.slice(0, lineStart) + lines + value.slice(end)
+    const next = current.slice(0, lineStart) + lines + current.slice(end)
     const added = lines.length - chunk.length
     replace(next, start + prefix.length, end + added)
     el?.focus()
@@ -96,7 +116,7 @@ export function MarkdownEditor({
 
   function insertText(text: string) {
     const { start, end } = selection()
-    const next = value.slice(0, start) + text + value.slice(end)
+    const next = current.slice(0, start) + text + current.slice(end)
     replace(next, start + text.length, start + text.length)
   }
 
@@ -124,13 +144,18 @@ export function MarkdownEditor({
     }
   }
 
-  async function uploadImage(file: File) {
-    if (!file.type.startsWith("image/")) {
-      setError("请选择图片文件")
+  async function uploadFile(file: File) {
+    const ext = (file.name.split(".").pop() || "").toLowerCase().replace("jpeg", "jpg")
+    if (!uploadTypes.includes(ext)) {
+      const msg = `不支持该文件类型，可上传 ${uploadTypes.join("、")}`
+      setError(msg)
+      toast.error(msg)
       return
     }
-    if (file.size > 6 * 1024 * 1024) {
-      setError("图片不能超过 6MB")
+    if (file.size > maxMB * 1024 * 1024) {
+      const msg = `文件不能超过 ${maxMB}MB`
+      setError(msg)
+      toast.error(msg)
       return
     }
     setError("")
@@ -138,18 +163,33 @@ export function MarkdownEditor({
     try {
       const fd = new FormData()
       fd.append("file", file)
-      const res = await fetch("/api/uploads", { method: "POST", body: fd, credentials: "same-origin" })
+      const res = await fetch(`/api/uploads?kind=${kind}`, { method: "POST", body: fd, credentials: "same-origin" })
       const payload = await res.json().catch(() => null)
-      if (!res.ok || payload?.ok === false) throw new Error(payload?.error || "图片上传失败")
-      insertText(`![图片](${payload.data.url})`)
-      toast.success("图片已插入")
+      if (!res.ok || payload?.ok === false) throw new Error(payload?.error || "上传失败")
+      const data = payload.data || {}
+      const name = String(data.name || file.name || "附件").replace(/[\[\]]/g, "")
+      const uploadKind = data.kind || (data.isImage ? "image" : "file")
+      if (uploadKind === "image") {
+        insertText(`![${name}](${data.url})`)
+        toast.success("图片已插入")
+      } else if (uploadKind === "audio") {
+        insertText(`[audio](${data.url})`)
+        toast.success("音频已插入")
+      } else if (uploadKind === "video") {
+        insertText(`[video](${data.url})`)
+        toast.success("视频已插入")
+      } else {
+        insertText(`[附件：${name}](${data.url})`)
+        toast.success("附件已插入")
+      }
     } catch (e: any) {
-      const msg = e?.message || "图片上传失败"
+      const msg = e?.message || "上传失败"
       setError(msg)
       toast.error(msg)
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ""
+      if (attachRef.current) attachRef.current.value = ""
     }
   }
 
@@ -158,7 +198,7 @@ export function MarkdownEditor({
     setLoadingPreview(true)
     setError("")
     try {
-      const data = await api<{ html: string }>("/preview", { json: { body: value } })
+      const data = await api<{ html: string }>("/preview", { json: { body: current } })
       setPreview(data.html || "")
     } catch (e: any) {
       setError(e?.message || "预览加载失败")
@@ -220,6 +260,29 @@ export function MarkdownEditor({
         >
           {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <ImagePlus className="size-3.5" />}
         </button>
+        <button
+          type="button"
+          title={`上传附件（≤${maxMB}MB）`}
+          aria-label="上传附件"
+          disabled={uploading || mode === "preview"}
+          onClick={() => attachRef.current?.click()}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+        >
+          <Paperclip className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          title="插入音视频或外链"
+          aria-label="插入音视频或外链"
+          disabled={mode === "preview"}
+          onClick={() => {
+            const url = window.prompt("粘贴音频、视频或 B 站 / YouTube 链接")
+            if (url && url.trim()) insertText(`[embed](${url.trim()})`)
+          }}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+        >
+          <Film className="size-3.5" />
+        </button>
         <EmojiPicker onPick={insertText} />
         <span className="ml-auto hidden pr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground sm:block">
           Markdown
@@ -230,15 +293,15 @@ export function MarkdownEditor({
         <textarea
           ref={ref}
           autoFocus={autoFocus}
-          value={value}
+          value={current}
           maxLength={maxLength}
           rows={rows}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => change(e.target.value)}
           onPaste={(e) => {
             const file = e.clipboardData.files?.[0]
             if (file) {
               e.preventDefault()
-              uploadImage(file)
+              uploadFile(file)
             }
           }}
           placeholder={placeholder}
@@ -260,19 +323,29 @@ export function MarkdownEditor({
       )}
 
       <div className="flex items-center justify-between border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
-        <span>{error || "支持 Markdown，可直接粘贴图片上传"}</span>
+        <span>{error || `支持 Markdown，图片与附件单文件 ≤${maxMB}MB`}</span>
         <span className="tabular-nums">
-          {value.length}/{maxLength}
+          {current.length}/{maxLength}
         </span>
       </div>
       <input
         ref={fileRef}
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp"
+        accept={acceptImages}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]
-          if (file) uploadImage(file)
+          if (file) uploadFile(file)
+        }}
+      />
+      <input
+        ref={attachRef}
+        type="file"
+        accept={acceptAll}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) uploadFile(file)
         }}
       />
     </div>

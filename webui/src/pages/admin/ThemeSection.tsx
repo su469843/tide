@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react"
-import { ArrowLeft, Bookmark, Hash, Home, Image, ImageOff, MoveHorizontal, MoveVertical, PenLine, Smartphone, User } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ArrowLeft, Bookmark, ExternalLink, Hash, Home, Image, ImageOff, Link2, MoveHorizontal, MoveVertical, PenLine, Smartphone, Upload, User } from "lucide-react"
 import { api } from "@/lib/api"
 import type { ThemeSettings } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 const FAB_OPTIONS = [
   { key: "home", label: "首页", icon: Home },
   { key: "compose", label: "发帖", icon: PenLine },
-  { key: "topics", label: "话题", icon: Hash },
+  { key: "tags", label: "标签", icon: Hash },
   { key: "bookmarks", label: "收藏", icon: Bookmark },
   { key: "me", label: "我的", icon: User },
 ]
@@ -22,6 +22,9 @@ const DEFAULT_THEME: ThemeSettings = {
   fabLayout: "vertical",
   feedImages: "right",
   darkTransition: true,
+  externalLink: true,
+  logo: "",
+  icon: "",
 }
 
 export function ThemeSection({ onBack }: { onBack?: () => void }) {
@@ -30,6 +33,9 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
   const [theme, setTheme] = useState<ThemeSettings>(site?.theme || DEFAULT_THEME)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState<"logo" | "icon" | null>(null)
+  const logoRef = useRef<HTMLInputElement>(null)
+  const iconRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     api<ThemeSettings>("/admin/theme")
@@ -50,6 +56,33 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
         fabItems: on ? cur.fabItems.filter((x) => x !== key) : [...cur.fabItems, key],
       }
     })
+  }
+
+  async function uploadAsset(file: File, key: "logo" | "icon") {
+    if (!file.type.startsWith("image/")) {
+      toast.error("请选择图片文件")
+      return
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      toast.error("图片不能超过 6MB")
+      return
+    }
+    setUploading(key)
+    try {
+      const fd = new FormData()
+      fd.append("file", file)
+      const res = await fetch("/api/uploads?kind=avatar", { method: "POST", body: fd, credentials: "same-origin" })
+      const payload = await res.json().catch(() => null)
+      if (!res.ok || payload?.ok === false) throw new Error(payload?.error || "上传失败")
+      setTheme((cur) => ({ ...cur, [key]: payload.data.url }))
+      toast.success(key === "logo" ? "Logo 已上传，保存后生效" : "站点图标已上传，保存后生效")
+    } catch (e: any) {
+      toast.error(e?.message || "上传失败")
+    } finally {
+      setUploading(null)
+      if (key === "logo" && logoRef.current) logoRef.current.value = ""
+      if (key === "icon" && iconRef.current) iconRef.current.value = ""
+    }
   }
 
   async function save(e: React.FormEvent) {
@@ -84,18 +117,59 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
         </span>
       </div>
 
-      <section className="rounded-xl border border-border p-4 sm:p-5">
-        <div className="flex items-center gap-3.5">
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-border text-foreground">
-            <TideMark className="size-7" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-medium">潮汐印记</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">单圆环、日轮与波浪组成的品牌标记，替换原先容易误认为菜单的三横线图标。</p>
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-medium">品牌标识</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            上传站点头部 Logo 与浏览器标签页图标，留空时沿用 Tide 默认标记。
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-border p-3.5">
+            <p className="text-[13px] font-medium">Logo</p>
+            <div className="mt-3 flex h-16 items-center justify-center rounded-lg border border-dashed border-border bg-secondary/30">
+              {theme.logo ? (
+                <img src={theme.logo} alt="Logo" className="max-h-10 max-w-[180px] object-contain" />
+              ) : (
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  <TideMark className="size-7" />
+                  <span className="text-xs">Tide 默认</span>
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <Button type="button" variant="outline" size="sm" className="h-8 rounded-lg px-2.5 text-[12px]" onClick={() => logoRef.current?.click()} disabled={uploading === "logo"}>
+                <Upload className="size-3.5" /> {uploading === "logo" ? "上传中…" : "上传"}
+              </Button>
+              {theme.logo && (
+                <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg px-2.5 text-[12px]" onClick={() => setTheme({ ...theme, logo: "" })}>
+                  恢复默认
+                </Button>
+              )}
+              <input ref={logoRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && uploadAsset(e.target.files[0], "logo")} />
+            </div>
           </div>
-          <span className="ml-auto shrink-0 rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-            使用中
-          </span>
+          <div className="rounded-xl border border-border p-3.5">
+            <p className="text-[13px] font-medium">站点图标</p>
+            <div className="mt-3 flex h-16 items-center justify-center rounded-lg border border-dashed border-border bg-secondary/30">
+              {theme.icon ? (
+                <img src={theme.icon} alt="Icon" className="size-10 rounded-md object-contain" />
+              ) : (
+                <TideMark className="size-7 text-muted-foreground" />
+              )}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <Button type="button" variant="outline" size="sm" className="h-8 rounded-lg px-2.5 text-[12px]" onClick={() => iconRef.current?.click()} disabled={uploading === "icon"}>
+                <Upload className="size-3.5" /> {uploading === "icon" ? "上传中…" : "上传"}
+              </Button>
+              {theme.icon && (
+                <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg px-2.5 text-[12px]" onClick={() => setTheme({ ...theme, icon: "" })}>
+                  恢复默认
+                </Button>
+              )}
+              <input ref={iconRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && uploadAsset(e.target.files[0], "icon")} />
+            </div>
+          </div>
         </div>
       </section>
 
@@ -103,7 +177,7 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
         <div>
           <h2 className="text-sm font-medium">移动悬浮菜单</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            只放高频入口。搜索、通知、标签索引等仍从顶部导航进入，不再占用悬浮菜单。
+            只放高频入口。搜索、通知等仍从顶部导航进入，不再占用悬浮菜单。
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -165,7 +239,7 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
           <Smartphone className="size-3.5 shrink-0" />
-          悬浮菜单仅在手机端出现，顺序固定为首页、发帖、话题、收藏、我的。
+          悬浮菜单仅在手机端出现，顺序固定为首页、发帖、标签、收藏、我的。
         </div>
       </section>
 
@@ -216,9 +290,34 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
 
       <section className="space-y-3">
         <div>
+          <h2 className="text-sm font-medium">站外链接</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            开启后，正文中的外部链接会先进入站内提示页，确认后再以新标签页打开目标网站。
+          </p>
+        </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">
+          <input
+            type="checkbox"
+            checked={theme.externalLink}
+            onChange={(e) => setTheme({ ...theme, externalLink: e.target.checked })}
+            className="mt-0.5 size-4 rounded border-border accent-[var(--primary)]"
+          />
+          <span>
+            <span className="flex items-center gap-1.5 text-sm font-medium"><Link2 className="size-4" /> 站外链接提示</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">关闭后站外链接会直接跳转，不显示提醒页面。</span>
+          </span>
+        </label>
+        <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+          <ExternalLink className="size-3.5 shrink-0" />
+          目标地址始终在新标签页打开，并附带 noreferrer 安全属性。
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div>
           <h2 className="text-sm font-medium">暗色切换</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            从点击位置扩散圆形遮罩完成明暗切换，只执行 transform 动画，减少重绘与卡顿。
+            使用浏览器 View Transition 从点击位置圆形扩散，新旧画面同时存在，切换过程中不会出现空白或内容消失。
           </p>
         </div>
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">

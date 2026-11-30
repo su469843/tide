@@ -34,6 +34,38 @@ type tagReq struct {
 	Name string `json:"name"`
 }
 
+func (s *Server) createTag(w http.ResponseWriter, r *http.Request) {
+	var req tagReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	name := trim(req.Name)
+	if l := len([]rune(name)); l < 1 || l > 20 {
+		fail(w, http.StatusBadRequest, "标签名称需为 1-20 字")
+		return
+	}
+	slug := tagSlug(name)
+	if slug == "" {
+		fail(w, http.StatusBadRequest, "标签名称需包含文字或数字")
+		return
+	}
+	db := s.DB()
+	var count int64
+	db.Model(&store.Tag{}).Where("name = ? OR slug = ?", name, slug).Count(&count)
+	if count > 0 {
+		fail(w, http.StatusConflict, "已存在同名标签")
+		return
+	}
+	tag := store.Tag{Name: name, Slug: slug, CreatedAt: time.Now()}
+	if err := db.Create(&tag).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "创建失败")
+		return
+	}
+	s.audit(currentUser(r).ID, "tag.create", "tag", tag.ID, tag.Name)
+	ok(w, tag)
+}
+
 func (s *Server) updateTag(w http.ResponseWriter, r *http.Request) {
 	id, valid := strconvUint(chi.URLParam(r, "id"))
 	if !valid {

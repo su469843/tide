@@ -231,6 +231,59 @@
   }
 }
 
+.markdown-body .tide-media {
+  margin: 1.1em 0;
+}
+.markdown-body .tide-media iframe,
+.markdown-body .tide-media video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: #000;
+}
+.markdown-body .tide-media audio {
+  width: 100%;
+}
+.markdown-body .tide-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+.markdown-body .tide-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.tide-gate {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  font-size: 0.9rem;
+}
+.tide-gate strong {
+  display: block;
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+.tide-gate p {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+}
+.tide-gate-icon {
+  font-size: 1.2rem;
+  color: var(--color-foreground);
+}
+
 @keyframes fab-in {
   from { opacity: 0; transform: translateY(10px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -260,14 +313,34 @@
   }
 }
 
-.theme-reveal {
-  position: fixed;
-  z-index: 9999;
-  border-radius: 9999px;
-  pointer-events: none;
-  transform-origin: center;
-  will-change: transform;
-  contain: strict;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-circle 520ms cubic-bezier(.22, .8, .22, 1) both;
+}
+
+@keyframes theme-circle {
+  from {
+    clip-path: circle(0px at var(--theme-x, 100%) var(--theme-y, 0%));
+  }
+  to {
+    clip-path: circle(var(--theme-radius, 150vmax) at var(--theme-x, 100%) var(--theme-y, 0%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }
 
 .tide-emoji {

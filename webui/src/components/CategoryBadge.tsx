@@ -19,7 +19,13 @@ export function CategoryBadge({ category, linked = true, className }: { category
   )
   const inner = (
     <>
-      <span className={cn("size-1.5 rounded-full", dots[category.color || ""] || "bg-muted-foreground")} />
+      {/^https?:\/\//.test(category.icon || "") ? (
+        <img src={category.icon} alt="" className="size-3.5 object-contain" />
+      ) : category.icon ? (
+        <span className="text-[13px] leading-none">{category.icon}</span>
+      ) : (
+        <span className={cn("size-1.5 rounded-full", dots[category.color || ""] || "bg-muted-foreground")} />
+      )}
       <span>{category.name}</span>
     </>
   )

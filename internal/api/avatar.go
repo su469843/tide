@@ -8,11 +8,13 @@ import (
 	"strings"
 )
 
-var cartoonAvatars = []string{
-	"/avatars/01.svg", "/avatars/02.svg", "/avatars/03.svg", "/avatars/04.svg",
-	"/avatars/05.svg", "/avatars/06.svg", "/avatars/07.svg", "/avatars/08.svg",
-	"/avatars/09.svg", "/avatars/10.svg", "/avatars/11.svg", "/avatars/12.svg",
-}
+var cartoonAvatars = func() []string {
+	out := make([]string, 57)
+	for i := range out {
+		out[i] = fmt.Sprintf("/avatars/tide/%d.png", i)
+	}
+	return out
+}()
 
 func cartoonAvatar(seed string) string {
 	h := fnv.New32a()

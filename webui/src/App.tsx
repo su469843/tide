@@ -18,6 +18,7 @@ const BookmarksPage = lazy(() => import("@/pages/Bookmarks").then((m) => ({ defa
 const NotificationsPage = lazy(() => import("@/pages/Notifications").then((m) => ({ default: m.NotificationsPage })))
 const TagsPage = lazy(() => import("@/pages/Tags").then((m) => ({ default: m.TagsPage })))
 const AboutPage = lazy(() => import("@/pages/About").then((m) => ({ default: m.AboutPage })))
+const GoPage = lazy(() => import("@/pages/Go").then((m) => ({ default: m.GoPage })))
 const InstallPage = lazy(() => import("@/pages/Install").then((m) => ({ default: m.InstallPage })))
 const NotFoundPage = lazy(() => import("@/pages/NotFound").then((m) => ({ default: m.NotFoundPage })))
 
@@ -77,6 +78,7 @@ function Shell() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="admin" element={<AdminPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="go" element={<GoPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TideMark } from "@/components/TideMark"
+import { Captcha } from "@/components/Captcha"
 
 export function LoginPage() {
   const { site, setUser, refreshSite } = useApp()
@@ -18,13 +19,19 @@ export function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaOn = !!(site?.security?.enabled && site.security.login)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
+    if (captchaOn && !captchaToken) {
+      setError("请先完成安全验证")
+      return
+    }
     setLoading(true)
     try {
-      const user = await api<User>("/auth/login", { json: { identity, password } })
+      const user = await api<User>("/auth/login", { json: { identity, password, captchaToken: captchaToken || "" } })
       setUser(user)
       await refreshSite()
       navigate(next, { replace: true })
@@ -62,6 +69,7 @@ export function LoginPage() {
               required
             />
           </div>
+          {captchaOn && <Captcha scene="login" onToken={setCaptchaToken} />}
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "登录中…" : "登录"}

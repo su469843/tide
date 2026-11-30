@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, Bookmark, Eye, Flag, Heart, Lock, MessageSquare, MoreHorizontal, Pencil, Pin, Send, Trash2 } from "lucide-react"
+import { ArrowLeft, Bookmark, Eye, Flag, Hash, Heart, Lock, MessageSquare, MoreHorizontal, Pencil, Pin, Send, Trash2, Unlock, X } from "lucide-react"
 import { api } from "@/lib/api"
-import type { Post, Topic } from "@/lib/types"
+import type { Category, Post, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -69,6 +69,11 @@ export function TopicPage() {
   const [reportTarget, setReportTarget] = useState<{ type: "topic" | "post"; id: number } | null>(null)
   const [reportReason, setReportReason] = useState("")
   const [reportMsg, setReportMsg] = useState("")
+  const [cats, setCats] = useState<Category[]>([])
+  const [editCategoryId, setEditCategoryId] = useState("")
+  const [editTags, setEditTags] = useState<string[]>([])
+  const [tagDraft, setTagDraft] = useState("")
+  const [knownTags, setKnownTags] = useState<{ id: number; name: string; count: number }[]>([])
 
   const load = useCallback(() => {
     let alive = true
@@ -91,6 +96,15 @@ export function TopicPage() {
   }, [id])
 
   useEffect(() => load(), [load])
+
+  useEffect(() => {
+    Promise.all([api<{ items: Category[] }>("/categories"), api<{ items: { id: number; name: string; count: number }[] }>("/tags")])
+      .then(([c, t]) => {
+        setCats(c.items || [])
+        setKnownTags(t.items || [])
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (!data || !hash.startsWith("#p")) return
@@ -137,7 +151,36 @@ export function TopicPage() {
     if (!data) return
     setEditTitle(data.topic.title)
     setEditBody(data.topic.rawBody)
+    setEditCategoryId(String(data.topic.categoryId || data.topic.category?.id || ""))
+    setEditTags((data.topic.tags || []).map((t) => t.name))
+    setTagDraft("")
     setEditOpen(true)
+  }
+
+  function addEditTag(raw: string) {
+    const name = raw.trim().replace(/^#/, "").replace(/\s+/g, " ").slice(0, 20)
+    if (!name) return
+    setEditTags((list) => (list.includes(name) || list.length >= 5 ? list : [...list, name]))
+    setTagDraft("")
+  }
+
+  function onEditTagKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" || e.key === "," || e.key === "，") {
+      e.preventDefault()
+      addEditTag(tagDraft)
+    } else if (e.key === "Backspace" && !tagDraft && editTags.length > 0) {
+      setEditTags((list) => list.slice(0, -1))
+    }
+  }
+
+  async function moderateTopic(patch: { pinned?: boolean; locked?: boolean }) {
+    try {
+      const updated = await api<Topic>(`/topics/${id}`, { method: "PUT", json: patch })
+      setData((d) => (d ? { ...d, topic: { ...d.topic, ...updated } } : d))
+      toast.success(patch.pinned !== undefined ? (patch.pinned ? "主题已置顶" : "已取消置顶") : patch.locked ? "主题已锁定" : "主题已解锁")
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
+    }
   }
 
   async function saveTopic(e: React.FormEvent) {
@@ -146,7 +189,12 @@ export function TopicPage() {
     try {
       const updated = await api<Topic>(`/topics/${id}`, {
         method: "PUT",
-        json: { title: editTitle, body: editBody },
+        json: {
+          title: editTitle,
+          body: editBody,
+          ...(editCategoryId ? { categoryId: Number(editCategoryId) } : {}),
+          tags: editTags,
+        },
       })
       setData((d) => (d ? { ...d, topic: { ...d.topic, ...updated } } : d))
       setEditOpen(false)
@@ -270,6 +318,8 @@ export function TopicPage() {
 
   const { topic, posts } = data
   const readMin = Math.max(1, Math.round((topic.rawBody || "").length / 400))
+  const canManage = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("content.manage"))
+  const isAuthor = !!user && user.id === topic.user?.id
 
   return (
     <div className="mx-auto w-full max-w-[720px]">
@@ -323,7 +373,30 @@ export function TopicPage() {
         )}
 
         <div className="mt-6 border-t border-border pt-6">
-          <Markdown html={topic.bodyHtml} />
+          {topic.gated ? (
+            <div className="rounded-xl border border-dashed border-border bg-secondary/30 px-5 py-8 text-center">
+              <Lock className="mx-auto size-5 text-muted-foreground" />
+              <p className="mt-2 text-sm font-medium">{topic.gatedReason || "登录后可见全部内容"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">参与讨论后，这里的内容会完整呈现。</p>
+              {!user ? (
+                <Button asChild size="sm" className="mt-4 h-8 rounded-lg px-3 text-[13px]">
+                  <Link to={`/login?next=${encodeURIComponent(`/t/${topic.id}`)}`}>登录查看</Link>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-4 h-8 rounded-lg px-3 text-[13px]"
+                  onClick={() => document.getElementById("reply-box")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                >
+                  回复后查看
+                </Button>
+              )}
+            </div>
+          ) : (
+            <Markdown html={topic.bodyHtml} />
+          )}
         </div>
 
         <Signature bio={topic.user?.bio} className="mt-6" />
@@ -367,11 +440,22 @@ export function TopicPage() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
-                {user && (user.id === topic.user?.id || user.role === "admin") && (
+                {user && (isAuthor || canManage) && (
                   <>
                     <DropdownMenuItem onClick={openEditTopic}>
                       <Pencil className="size-4" /> 编辑主题
                     </DropdownMenuItem>
+                    {canManage && (
+                      <DropdownMenuItem onClick={() => moderateTopic({ pinned: !topic.pinned })}>
+                        <Pin className={cn("size-4", topic.pinned && "fill-current")} /> {topic.pinned ? "取消置顶" : "置顶主题"}
+                      </DropdownMenuItem>
+                    )}
+                    {(isAuthor || canManage) && (
+                      <DropdownMenuItem onClick={() => moderateTopic({ locked: !topic.locked })}>
+                        {topic.locked ? <Unlock className="size-4" /> : <Lock className="size-4" />}
+                        {topic.locked ? "解锁主题" : "锁定主题"}
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={removeTopic} className="text-destructive focus:text-destructive">
                       <Trash2 className="size-4" /> 删除主题
                     </DropdownMenuItem>
@@ -398,7 +482,11 @@ export function TopicPage() {
           全部回复 <span className="normal-case tracking-normal">({posts.length})</span>
         </h2>
 
-        {posts.length === 0 ? (
+        {topic.gated ? (
+          <p className="mt-2 rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+            {user ? "回复后即可查看全部回复。" : "登录并参与讨论后即可查看全部回复。"}
+          </p>
+        ) : posts.length === 0 ? (
           <Empty title="还没有回复" description="来抢沙发，留下第一条讨论。" />
         ) : (
           <div className="relative mt-2 border-t border-border">
@@ -435,7 +523,7 @@ export function TopicPage() {
                       <Heart className={cn("size-3.5", likedPosts.includes(p.id) && "fill-current")} /> {p.likeCount}
                     </button>
                     <div className="ml-3 flex items-center gap-1">
-                      {user && (user.id === p.user?.id || user.role === "admin") && (
+                      {user && (user.id === p.user?.id || canManage) && (
                         <>
                           <button
                             onClick={() => setEditPost(p)}
@@ -471,7 +559,7 @@ export function TopicPage() {
         )}
       </section>
 
-      <section className="mt-8 rounded-xl border border-border p-4">
+      <section id="reply-box" className="mt-8 scroll-mt-20 rounded-xl border border-border p-4">
         {!user ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">登录后即可参与讨论</p>
@@ -497,7 +585,8 @@ export function TopicPage() {
                   rows={6}
                   maxLength={20000}
                   autoFocus
-                  placeholder="写下你的回复，支持 Markdown、图片与表情…"
+                  kind="reply"
+                  placeholder="写下你的回复，支持 Markdown、图片、附件与表情…"
                 />
               ) : (
                 <Textarea
@@ -538,13 +627,71 @@ export function TopicPage() {
             <DialogDescription>修改标题与正文，保存后立即生效。</DialogDescription>
           </DialogHeader>
           <form onSubmit={saveTopic} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="editTitle">标题</Label>
+                <Input id="editTitle" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} maxLength={120} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editCategory">版块</Label>
+                <select
+                  id="editCategory"
+                  value={editCategoryId}
+                  onChange={(e) => setEditCategoryId(e.target.value)}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  {cats.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <div className="space-y-2">
-              <Label htmlFor="editTitle">标题</Label>
-              <Input id="editTitle" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} maxLength={120} required />
+              <Label htmlFor="editTags">标签</Label>
+              {editTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {editTags.map((tag) => (
+                    <span key={tag} className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/60 py-1 pl-2 pr-1 text-[12px]">
+                      <Hash className="size-3 text-muted-foreground" />
+                      {tag}
+                      <button
+                        type="button"
+                        onClick={() => setEditTags((list) => list.filter((x) => x !== tag))}
+                        className="grid size-4 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+                        aria-label={`移除标签 ${tag}`}
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <Input
+                id="editTags"
+                value={tagDraft}
+                onChange={(e) => setTagDraft(e.target.value)}
+                onKeyDown={onEditTagKey}
+                placeholder={editTags.length >= 5 ? "已达到 5 个标签上限" : "输入标签后回车添加"}
+                disabled={editTags.length >= 5}
+              />
+              {tagDraft.trim() === "" && knownTags.length > 0 && editTags.length < 5 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {knownTags.filter((t) => !editTags.includes(t.name)).slice(0, 6).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => addEditTag(t.name)}
+                      className="rounded-md border border-border px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                    >
+                      #{t.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="editBody">正文</Label>
-              <MarkdownEditor value={editBody} onChange={setEditBody} rows={10} maxLength={20000} />
+              <MarkdownEditor value={editBody} onChange={setEditBody} rows={10} maxLength={20000} kind="post" />
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setEditOpen(false)}>
@@ -629,29 +776,34 @@ function Signature({ bio, className }: { bio?: string; className?: string }) {
 }
 
 function ReadingProgress() {
-  const [progress, setProgress] = useState(0)
+  const barRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    function update() {
+    let frame = 0
+    function paint() {
+      frame = 0
       const doc = document.documentElement
       const max = doc.scrollHeight - doc.clientHeight
-      setProgress(max > 0 ? Math.min(1, Math.max(0, doc.scrollTop / max)) : 0)
+      const progress = max > 0 ? Math.min(1, Math.max(0, doc.scrollTop / max)) : 0
+      if (barRef.current) barRef.current.style.transform = `scaleX(${progress})`
     }
-    update()
-    window.addEventListener("scroll", update, { passive: true })
-    window.addEventListener("resize", update)
+    function requestPaint() {
+      if (frame) return
+      frame = requestAnimationFrame(paint)
+    }
+    paint()
+    window.addEventListener("scroll", requestPaint, { passive: true })
+    window.addEventListener("resize", requestPaint)
     return () => {
-      window.removeEventListener("scroll", update)
-      window.removeEventListener("resize", update)
+      if (frame) cancelAnimationFrame(frame)
+      window.removeEventListener("scroll", requestPaint)
+      window.removeEventListener("resize", requestPaint)
     }
   }, [])
 
   return (
     <div className="fixed inset-x-0 top-[60px] z-30 h-[2px] bg-transparent" aria-hidden>
-      <div
-        className="h-full origin-left bg-foreground/70 transition-transform duration-75 ease-out"
-        style={{ transform: `scaleX(${progress})` }}
-      />
+      <div ref={barRef} className="h-full origin-left bg-foreground/70 will-change-transform" />
     </div>
   )
 }

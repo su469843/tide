@@ -108,6 +108,7 @@ type Category struct {
 	Name        string    `gorm:"size:64;not null" json:"name"`
 	Description string    `gorm:"size:255" json:"description"`
 	Color       string    `gorm:"size:32" json:"color"`
+	Icon        string    `gorm:"size:255" json:"icon"`
 	Position    int       `gorm:"default:0" json:"position"`
 	TopicCount  int       `json:"topicCount"`
 	CreatedAt   time.Time `json:"createdAt"`
@@ -115,7 +116,7 @@ type Category struct {
 
 type Topic struct {
 	ID             uint      `gorm:"primaryKey" json:"id"`
-	CategoryID     uint      `gorm:"index;not null" json:"categoryId"`
+	CategoryID     uint      `gorm:"index;index:idx_topics_cat_feed,priority:1;not null" json:"categoryId"`
 	UserID         uint      `gorm:"index;not null" json:"userId"`
 	Title          string    `gorm:"size:200;not null" json:"title"`
 	RawBody        string    `gorm:"type:text" json:"rawBody"`
@@ -123,11 +124,14 @@ type Topic struct {
 	Cover          string    `gorm:"-" json:"cover,omitempty"`
 	Pinned         bool      `json:"pinned"`
 	Locked         bool      `json:"locked"`
-	Deleted        bool      `gorm:"index" json:"-"`
+	Visibility     string    `gorm:"size:16;default:public" json:"visibility"`
+	Gated          bool      `gorm:"-" json:"gated,omitempty"`
+	GatedReason    string    `gorm:"-" json:"gatedReason,omitempty"`
+	Deleted        bool      `gorm:"index;index:idx_topics_cat_feed,priority:2" json:"-"`
 	Views          int       `json:"views"`
 	ReplyCount     int       `json:"replyCount"`
 	LikeCount      int       `json:"likeCount"`
-	LastPostAt     time.Time `gorm:"index" json:"lastPostAt"`
+	LastPostAt     time.Time `gorm:"index;index:idx_topics_cat_feed,priority:3" json:"lastPostAt"`
 	LastPostUserID uint      `json:"lastPostUserId"`
 	CreatedAt      time.Time `json:"createdAt"`
 	UpdatedAt      time.Time `json:"updatedAt"`
@@ -138,16 +142,17 @@ type Topic struct {
 
 type Post struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
-	TopicID   uint      `gorm:"index;not null" json:"topicId"`
+	TopicID   uint      `gorm:"index;index:idx_posts_topic_floor,priority:1;not null" json:"topicId"`
 	UserID    uint      `gorm:"index;not null" json:"userId"`
 	RawBody   string    `gorm:"type:text" json:"rawBody"`
 	BodyHTML  string    `gorm:"type:text" json:"bodyHtml"`
-	Floor     int       `json:"floor"`
+	Floor     int       `gorm:"index:idx_posts_topic_floor,priority:3" json:"floor"`
 	LikeCount int       `json:"likeCount"`
-	Deleted   bool      `gorm:"index" json:"-"`
+	Deleted   bool      `gorm:"index;index:idx_posts_topic_floor,priority:2" json:"-"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	User      *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	Topic     *Topic    `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
 }
 
 type Reaction struct {
@@ -191,6 +196,16 @@ type Notification struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Actor     *User     `gorm:"foreignKey:ActorID" json:"actor,omitempty"`
 	Topic     *Topic    `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
+}
+
+type FriendLink struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	Name        string    `gorm:"size:40;not null" json:"name"`
+	URL         string    `gorm:"size:255;not null" json:"url"`
+	Description string    `gorm:"size:160" json:"description"`
+	Position    int       `gorm:"default:0" json:"position"`
+	Enabled     bool      `gorm:"default:true;index" json:"enabled"`
+	CreatedAt   time.Time `json:"createdAt"`
 }
 
 type Report struct {

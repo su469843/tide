@@ -2,13 +2,18 @@ package render
 
 import (
 	"bytes"
+	"fmt"
+	"html"
+	"net/url"
+	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/renderer/html"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
 )
 
 type Renderer struct {
@@ -16,9 +21,22 @@ type Renderer struct {
 	pm *bluemonday.Policy
 }
 
+type Options struct {
+	LoggedIn     bool
+	CanViewReply bool
+	Owner        bool
+	Admin        bool
+}
+
 var (
 	once     sync.Once
 	instance *Renderer
+
+	gateLoginRe = regexp.MustCompile(`(?is)\[login\](.*?)\[/login\]`)
+	gateReplyRe = regexp.MustCompile(`(?is)\[reply\](.*?)\[/reply\]`)
+	mediaRe     = regexp.MustCompile(`(?i)\[(audio|video|embed)\]\(([^)\s]+)\)`)
+	mediaToken  = regexp.MustCompile(`TIDEMEDIA_BLOCK_(\d+)_TIDE`)
+	gateToken   = regexp.MustCompile(`TIDEGATE_BLOCK_(\d+)_TIDE`)
 )
 
 func New() *Renderer {
@@ -26,7 +44,7 @@ func New() *Renderer {
 		md := goldmark.New(
 			goldmark.WithExtensions(extension.GFM),
 			goldmark.WithParserOptions(parser.WithAutoHeadingID()),
-			goldmark.WithRendererOptions(html.WithHardWraps()),
+			goldmark.WithRendererOptions(gmhtml.WithHardWraps()),
 		)
 		instance = &Renderer{md: &md, pm: bluemonday.UGCPolicy()}
 	})
@@ -34,9 +52,205 @@ func New() *Renderer {
 }
 
 func (r *Renderer) HTML(src string) string {
+	return r.Render(src, Options{})
+}
+
+func (r *Renderer) Render(src string, opts Options) string {
+	gates := make([]string, 0, 2)
+	cleaned := replaceGates(src, opts, &gates)
+	media := make([]string, 0, 4)
+	cleaned = mediaRe.ReplaceAllStringFunc(cleaned, func(m string) string {
+		sub := mediaRe.FindStringSubmatch(m)
+		if len(sub) != 3 {
+			return m
+		}
+		block := mediaHTML(sub[1], sub[2])
+		if block == "" {
+			return ""
+		}
+		idx := len(media)
+		media = append(media, block)
+		return fmt.Sprintf("TIDEMEDIA_BLOCK_%d_TIDE", idx)
+	})
 	var buf bytes.Buffer
-	if err := (*r.md).Convert([]byte(src), &buf); err != nil {
+	if err := (*r.md).Convert([]byte(cleaned), &buf); err != nil {
 		return ""
 	}
-	return r.pm.Sanitize(buf.String())
+	out := r.pm.Sanitize(buf.String())
+	out = mediaToken.ReplaceAllStringFunc(out, func(m string) string {
+		sub := mediaToken.FindStringSubmatch(m)
+		if len(sub) != 2 {
+			return m
+		}
+		var idx int
+		fmt.Sscanf(sub[1], "%d", &idx)
+		if idx < 0 || idx >= len(media) {
+			return ""
+		}
+		return media[idx]
+	})
+	out = gateToken.ReplaceAllStringFunc(out, func(m string) string {
+		sub := gateToken.FindStringSubmatch(m)
+		if len(sub) != 2 {
+			return m
+		}
+		var idx int
+		fmt.Sscanf(sub[1], "%d", &idx)
+		if idx < 0 || idx >= len(gates) {
+			return ""
+		}
+		return gates[idx]
+	})
+	return out
+}
+
+func replaceGates(src string, o Options, gates *[]string) string {
+	src = gateLoginRe.ReplaceAllStringFunc(src, func(m string) string {
+		sub := gateLoginRe.FindStringSubmatch(m)
+		if o.LoggedIn || o.Admin {
+			if len(sub) == 2 {
+				return sub[1]
+			}
+			return ""
+		}
+		return gatePlaceholder("登录后可见", gates)
+	})
+	src = gateReplyRe.ReplaceAllStringFunc(src, func(m string) string {
+		sub := gateReplyRe.FindStringSubmatch(m)
+		if o.CanViewReply || o.Owner || o.Admin {
+			if len(sub) == 2 {
+				return sub[1]
+			}
+			return ""
+		}
+		return gatePlaceholder("回复后可见", gates)
+	})
+	return src
+}
+
+func gatePlaceholder(label string, gates *[]string) string {
+	idx := len(*gates)
+	*gates = append(*gates, `<span class="tide-gate"><span class="tide-gate-icon">◈</span><span>`+html.EscapeString(label)+`</span></span>`)
+	return fmt.Sprintf("TIDEGATE_BLOCK_%d_TIDE", idx)
+}
+
+func StripHidden(src string, o Options) string {
+	src = gateLoginRe.ReplaceAllStringFunc(src, func(m string) string {
+		if o.LoggedIn || o.Admin {
+			if sub := gateLoginRe.FindStringSubmatch(m); len(sub) == 2 {
+				return sub[1]
+			}
+		}
+		return ""
+	})
+	src = gateReplyRe.ReplaceAllStringFunc(src, func(m string) string {
+		if o.CanViewReply || o.Owner || o.Admin {
+			if sub := gateReplyRe.FindStringSubmatch(m); len(sub) == 2 {
+				return sub[1]
+			}
+		}
+		return ""
+	})
+	return src
+}
+
+func PlainText(src string) string {
+	src = StripHidden(src, Options{})
+	src = mediaRe.ReplaceAllString(src, " ")
+	src = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`).ReplaceAllString(src, "")
+	src = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`).ReplaceAllString(src, "$1")
+	src = strings.ReplaceAll(src, "\r", "")
+	src = strings.ReplaceAll(src, "\n", " ")
+	src = strings.ReplaceAll(src, "#", "")
+	return strings.Join(strings.Fields(src), " ")
+}
+
+func mediaHTML(kind, raw string) string {
+	raw = html.UnescapeString(strings.TrimSpace(raw))
+	if !safeMediaURL(raw) {
+		return ""
+	}
+	src := html.EscapeString(raw)
+	switch strings.ToLower(kind) {
+	case "audio":
+		if isAudioEmbed(raw) {
+			return ""
+		}
+		return `<span class="tide-media tide-media-audio"><audio controls preload="metadata" src="` + src + `"></audio><a class="tide-media-download" href="` + src + `" target="_blank" rel="noopener noreferrer nofollow">下载音频</a></span>`
+	case "video":
+		if embed := embedURL(raw); embed != "" {
+			return embedHTML(embed)
+		}
+		return `<span class="tide-media tide-media-video"><video controls preload="metadata" playsinline src="` + src + `"></video></span>`
+	case "embed":
+		embed := embedURL(raw)
+		if embed == "" {
+			return ""
+		}
+		return embedHTML(embed)
+	}
+	return ""
+}
+
+func embedHTML(src string) string {
+	return `<span class="tide-media tide-media-embed"><iframe src="` + html.EscapeString(src) + `" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></span>`
+}
+
+func safeMediaURL(raw string) bool {
+	if strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") {
+		return true
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return false
+	}
+	return u.Host != ""
+}
+
+func isAudioEmbed(raw string) bool {
+	lower := strings.ToLower(raw)
+	return strings.Contains(lower, "youtube.com") || strings.Contains(lower, "youtu.be") || strings.Contains(lower, "bilibili.com") || strings.Contains(lower, "vimeo.com")
+}
+
+func embedURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	host := strings.ToLower(strings.TrimPrefix(u.Hostname(), "www."))
+	path := strings.Trim(u.Path, "/")
+	switch host {
+	case "youtube.com", "m.youtube.com":
+		if id := u.Query().Get("v"); id != "" && path == "watch" {
+			return "https://www.youtube.com/embed/" + url.PathEscape(id)
+		}
+		if strings.HasPrefix(path, "embed/") {
+			return "https://www.youtube.com/embed/" + url.PathEscape(strings.TrimPrefix(path, "embed/"))
+		}
+	case "youtu.be":
+		if path != "" {
+			return "https://www.youtube.com/embed/" + url.PathEscape(path)
+		}
+	case "bilibili.com", "m.bilibili.com":
+		if strings.HasPrefix(path, "video/") {
+			id := strings.TrimPrefix(path, "video/")
+			return "https://player.bilibili.com/player.html?bvid=" + url.QueryEscape(id)
+		}
+	case "player.bilibili.com":
+		return raw
+	case "vimeo.com":
+		if path != "" {
+			return "https://player.vimeo.com/video/" + url.PathEscape(path)
+		}
+	case "player.vimeo.com":
+		return raw
+	case "music.163.com":
+		if id := u.Query().Get("id"); id != "" {
+			return "https://music.163.com/outchain/player?type=2&id=" + url.QueryEscape(id)
+		}
+	}
+	return ""
 }

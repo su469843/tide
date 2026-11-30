@@ -13,6 +13,8 @@ export interface UserGroup {
 
 export interface User {
   id: number
+  username?: string
+  email?: string
   nickname: string
   role: "admin" | "member"
   groupId: number
@@ -33,6 +35,7 @@ export interface Category {
   name: string
   description: string
   color: string
+  icon?: string
   position: number
   topicCount: number
 }
@@ -52,6 +55,9 @@ export interface Topic {
   rawBody: string
   bodyHtml: string
   cover?: string
+  visibility?: "public" | "login" | "reply"
+  gated?: boolean
+  gatedReason?: string
   pinned: boolean
   locked: boolean
   views: number
@@ -76,6 +82,7 @@ export interface Post {
   likeCount: number
   createdAt: string
   user?: User
+  topic?: Topic
 }
 
 export interface ThemeSettings {
@@ -83,6 +90,22 @@ export interface ThemeSettings {
   fabLayout: "vertical" | "horizontal"
   feedImages: "none" | "right"
   darkTransition: boolean
+  externalLink: boolean
+  logo: string
+  icon: string
+}
+
+export interface UploadLimits {
+  maxMb: number
+  types: string[]
+}
+
+export interface UploadSettings {
+  global: UploadLimits
+  post: UploadLimits
+  reply: UploadLimits
+  postInherit: boolean
+  replyInherit: boolean
 }
 
 export interface SiteInfo {
@@ -94,7 +117,20 @@ export interface SiteInfo {
   registrationOpen: boolean
   version: string
   theme?: ThemeSettings
+  uploads?: UploadSettings
+  security?: { enabled: boolean; login: boolean; register: boolean }
+  links?: FriendLink[]
+  content?: { visibility: "public" | "login" | "reply" }
   stats: { users: number; topics: number; posts: number; categories: number }
+}
+
+export interface FriendLink {
+  id: number
+  name: string
+  url: string
+  description: string
+  position: number
+  enabled: boolean
 }
 
 export interface Paged<T> {

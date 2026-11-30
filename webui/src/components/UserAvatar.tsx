@@ -11,6 +11,6 @@ export function UserAvatar({
 }) {
   const name = displayName(user)
   const id = user?.id && user.id > 0 ? user.id : 1
-  const fallbackSrc = `/avatars/${String(((id - 1) % 12) + 1).padStart(2, "0")}.svg`
+  const fallbackSrc = `/avatars/tide/${(id - 1) % 57}.png`
   return <Avatar src={user?.avatar || fallbackSrc} alt={name} fallback={initials(name)} className={className} />
 }

@@ -136,6 +136,11 @@ export function HomePage() {
           </button>
           {categories.map((c) => (
             <button key={c.id} onClick={() => setCategory(c.slug)} className={tabClass(category === c.slug)}>
+              {/^https?:\/\//.test(c.icon || "") ? (
+                <img src={c.icon} alt="" className="mr-1 size-3.5 object-contain" />
+              ) : c.icon ? (
+                <span className="mr-1">{c.icon}</span>
+              ) : null}
               {c.name}
             </button>
           ))}

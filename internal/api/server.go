@@ -6,11 +6,14 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"gorm.io/gorm"
 
+	"github.com/hk0/tide/internal/cache"
+	"github.com/hk0/tide/internal/captcha"
 	"github.com/hk0/tide/internal/config"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
@@ -25,11 +28,30 @@ type Server struct {
 	emojiMu  sync.RWMutex
 	emoji    map[string]emojiMeta
 	emojiOff map[string]string
+
+	capSlider *captcha.SliderStore
+	capPoint  *captcha.PointStore
+	capText   *captcha.TextPointStore
+	capInput  *captcha.InputStore
+	capMu     sync.Mutex
+	capTokens map[string]captchaToken
+
+	cacheMu sync.RWMutex
+	cache   *cache.Cache
 }
 
 func New(cfg *config.Config, db *gorm.DB) *Server {
-	s := &Server{db: db, cfg: cfg, r: render.New(), emoji: map[string]emojiMeta{}, emojiOff: map[string]string{}}
+	s := &Server{
+		db: db, cfg: cfg, r: render.New(),
+		emoji: map[string]emojiMeta{}, emojiOff: map[string]string{},
+		capSlider: captcha.NewSliderStore(5*time.Minute, 5),
+		capPoint:  captcha.NewPointStore(5*time.Minute, 5),
+		capText:   captcha.NewTextPointStore(5*time.Minute, 5),
+		capInput:  captcha.NewInputStore(5*time.Minute, 5),
+		capTokens: map[string]captchaToken{},
+	}
 	s.refreshEmoji()
+	s.initCache()
 	return s
 }
 
@@ -43,6 +65,7 @@ func (s *Server) setDB(db *gorm.DB) {
 	s.mu.Lock()
 	s.db = db
 	s.mu.Unlock()
+	s.initCache()
 }
 
 func (s *Server) Config() *config.Config { return s.cfg }
@@ -71,6 +94,7 @@ func (s *Server) Router() http.Handler {
 
 			pub.Get("/site", s.siteInfo)
 			pub.Get("/categories", s.listCategories)
+			pub.Get("/links", s.listLinks)
 			pub.Get("/topics", s.listTopics)
 			pub.Get("/topics/{id}", s.getTopic)
 			pub.Get("/tags", s.listTags)
@@ -78,6 +102,8 @@ func (s *Server) Router() http.Handler {
 			pub.Get("/users/{id}", s.getProfile)
 			pub.Get("/users/{id}/topics", s.listUserTopics)
 			pub.Get("/auth/me", s.me)
+			pub.Get("/captcha/challenge", s.captchaChallenge)
+			pub.Post("/captcha/verify", s.captchaVerify)
 			pub.Post("/auth/register", s.register)
 			pub.Post("/auth/login", s.login)
 			pub.Post("/auth/logout", s.logout)
@@ -108,26 +134,44 @@ func (s *Server) Router() http.Handler {
 				perm := s.requirePermission
 				adm.Use(s.requireUser, s.requireAdminAccess)
 				adm.Get("/admin/stats", s.adminStats)
+				adm.With(perm(store.PermSettings)).Get("/admin/security", s.adminGetSecurity)
+				adm.With(perm(store.PermSettings)).Put("/admin/security", s.adminUpdateSecurity)
 				adm.With(perm(store.PermSettings)).Get("/admin/settings", s.getSettings)
 				adm.With(perm(store.PermSettings)).Put("/admin/settings", s.updateSettings)
+				adm.With(perm(store.PermSettings)).Post("/admin/settings/mail/test", s.testMail)
+				adm.With(perm(store.PermSettings)).Get("/admin/cache", s.adminGetCache)
+				adm.With(perm(store.PermSettings)).Put("/admin/cache", s.adminUpdateCache)
+				adm.With(perm(store.PermSettings)).Post("/admin/cache/test", s.adminTestCache)
+				adm.With(perm(store.PermSettings)).Post("/admin/cache/flush", s.adminFlushCache)
+				adm.With(perm(store.PermContent)).Get("/admin/links", s.adminListLinks)
+				adm.With(perm(store.PermContent)).Post("/admin/links", s.adminCreateLink)
+				adm.With(perm(store.PermContent)).Put("/admin/links/{id}", s.adminUpdateLink)
+				adm.With(perm(store.PermContent)).Delete("/admin/links/{id}", s.adminDeleteLink)
 				adm.With(perm(store.PermTheme)).Get("/admin/theme", s.adminTheme)
 				adm.With(perm(store.PermTheme)).Put("/admin/theme", s.updateTheme)
 				adm.With(perm(store.PermContent)).Post("/admin/categories", s.createCategory)
 				adm.With(perm(store.PermContent)).Put("/admin/categories/{id}", s.updateCategory)
 				adm.With(perm(store.PermContent)).Delete("/admin/categories/{id}", s.deleteCategory)
 				adm.With(perm(store.PermMembers)).Get("/admin/users", s.adminUsers)
+				adm.With(perm(store.PermMembers)).Post("/admin/users", s.adminCreateUser)
 				adm.With(perm(store.PermMembers)).Put("/admin/users/{id}", s.adminUpdateUser)
+				adm.With(perm(store.PermMembers)).Delete("/admin/users/{id}", s.adminDeleteUser)
 				adm.With(perm(store.PermMembers)).Post("/admin/users/{id}/password", s.adminResetPassword)
 				adm.With(perm(store.PermContent)).Get("/admin/topics", s.adminListTopics)
 				adm.With(perm(store.PermContent)).Put("/admin/topics/{id}", s.adminUpdateTopic)
 				adm.With(perm(store.PermContent)).Delete("/admin/topics/{id}", s.adminDeleteTopic)
 				adm.With(perm(store.PermContent)).Get("/admin/posts", s.adminListPosts)
+				adm.With(perm(store.PermContent)).Put("/admin/posts/{id}", s.adminUpdatePost)
 				adm.With(perm(store.PermContent)).Delete("/admin/posts/{id}", s.adminDeletePost)
 				adm.With(perm(store.PermReports)).Get("/admin/reports", s.adminListReports)
 				adm.With(perm(store.PermReports)).Put("/admin/reports/{id}", s.adminUpdateReport)
 				adm.With(perm(store.PermReports)).Delete("/admin/reports/{id}", s.adminDeleteReport)
 				adm.With(perm(store.PermAudit)).Get("/admin/audit", s.adminAudit)
+				adm.With(perm(store.PermContent)).Get("/admin/moderation", s.adminGetModeration)
+				adm.With(perm(store.PermContent)).Put("/admin/moderation", s.adminUpdateModeration)
+				adm.With(perm(store.PermContent)).Post("/admin/moderation/test", s.adminTestModeration)
 				adm.With(perm(store.PermContent)).Get("/admin/tags", s.adminTags)
+				adm.With(perm(store.PermContent)).Post("/admin/tags", s.createTag)
 				adm.With(perm(store.PermContent)).Put("/admin/tags/{id}", s.updateTag)
 				adm.With(perm(store.PermContent)).Delete("/admin/tags/{id}", s.deleteTag)
 				adm.With(perm(store.PermMedia)).Get("/admin/media", s.adminMedia)
@@ -148,7 +192,7 @@ func (s *Server) Router() http.Handler {
 		})
 	})
 
-	r.Handle("/uploads/*", http.StripPrefix("/uploads/", http.FileServer(http.Dir("data/uploads"))))
+	r.Handle("/uploads/*", protectUploads(http.StripPrefix("/uploads/", http.FileServer(http.Dir("data/uploads")))))
 	r.Get("/robots.txt", s.seoRobots)
 	r.Get("/sitemap.xml", s.sitemapXML)
 	r.Get("/llms.txt", s.llmsTxt)
@@ -156,6 +200,30 @@ func (s *Server) Router() http.Handler {
 	r.Get("/rss.xml", s.rssFeed)
 	r.NotFound(s.serveSPA)
 	return r
+}
+
+// protectUploads keeps user files from running as active content even though
+// custom extensions can be enabled by administrators.
+func protectUploads(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Cross-Origin-Resource-Policy", "same-site")
+		ext := strings.ToLower(strings.TrimPrefix(path.Ext(r.URL.Path), "."))
+		if isInlineUploadType(ext) {
+			if ct := uploadContentType(ext); ct != "" {
+				h.Set("Content-Type", ct)
+			}
+			h.Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			name := path.Base(r.URL.Path)
+			if name == "" || name == "." || name == "/" {
+				name = "download"
+			}
+			h.Set("Content-Disposition", "attachment; filename=\""+name+"\"")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func securityHeaders(next http.Handler) http.Handler {

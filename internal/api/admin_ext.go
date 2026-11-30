@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/crypto/bcrypt"
@@ -48,9 +49,12 @@ func (s *Server) adminUpdateTopic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Pinned     *bool `json:"pinned"`
-		Locked     *bool `json:"locked"`
-		CategoryID *uint `json:"categoryId"`
+		Pinned     *bool     `json:"pinned"`
+		Locked     *bool     `json:"locked"`
+		CategoryID *uint     `json:"categoryId"`
+		Title      *string   `json:"title"`
+		Body       *string   `json:"body"`
+		Tags       *[]string `json:"tags"`
 	}
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
@@ -68,6 +72,23 @@ func (s *Server) adminUpdateTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Locked != nil {
 		updates["locked"] = *req.Locked
+	}
+	if req.Title != nil {
+		title := trim(*req.Title)
+		if l := len([]rune(title)); l < 2 || l > 120 {
+			fail(w, http.StatusBadRequest, "标题需为 2-120 字")
+			return
+		}
+		updates["title"] = title
+	}
+	if req.Body != nil {
+		body := trim(*req.Body)
+		if l := len([]rune(body)); l < 1 || l > 20000 {
+			fail(w, http.StatusBadRequest, "正文需为 1-20000 字")
+			return
+		}
+		updates["raw_body"] = body
+		updates["body_html"] = s.renderBody(body)
 	}
 	if req.CategoryID != nil && *req.CategoryID != topic.CategoryID {
 		var cat store.Category
@@ -95,8 +116,14 @@ func (s *Server) adminUpdateTopic(w http.ResponseWriter, r *http.Request) {
 	if len(updates) > 0 {
 		db.Model(&topic).Updates(updates)
 	}
+	if req.Tags != nil {
+		if err := s.syncTags(&topic, *req.Tags); err != nil {
+			fail(w, http.StatusInternalServerError, "保存标签失败")
+			return
+		}
+	}
 	s.audit(u.ID, "topic.moderate", "topic", topic.ID, "管理操作")
-	db.Preload("Category").Preload("User").First(&topic, topic.ID)
+	db.Preload("Category").Preload("User").Preload("Tags").First(&topic, topic.ID)
 	ok(w, topic)
 }
 
@@ -123,6 +150,37 @@ func (s *Server) adminListPosts(w http.ResponseWriter, r *http.Request) {
 	var posts []store.Post
 	tx.Preload("User").Order("id desc").Offset((page - 1) * size).Limit(size).Find(&posts)
 	ok(w, map[string]any{"items": posts, "total": total, "page": page, "size": size})
+}
+
+func (s *Server) adminUpdatePost(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的回复编号")
+		return
+	}
+	var req struct {
+		Body string `json:"body"`
+	}
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	body := trim(req.Body)
+	if l := len([]rune(body)); l < 1 || l > 20000 {
+		fail(w, http.StatusBadRequest, "回复内容需为 1-20000 字")
+		return
+	}
+	db := s.DB()
+	var post store.Post
+	if err := db.First(&post, id).Error; err != nil || post.Deleted {
+		fail(w, http.StatusNotFound, "回复不存在")
+		return
+	}
+	db.Model(&post).Updates(map[string]any{"raw_body": body, "body_html": s.renderBody(body), "updated_at": time.Now()})
+	post.RawBody = body
+	s.audit(u.ID, "post.update", "post", post.ID, "")
+	ok(w, post)
 }
 
 func (s *Server) adminListReports(w http.ResponseWriter, r *http.Request) {
