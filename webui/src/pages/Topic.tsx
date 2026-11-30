@@ -288,12 +288,23 @@ export function TopicPage() {
     if (!body.trim() || posting) return
     setPosting(true)
     setReplyError("")
+    const wasGatedReply = !!data?.topic.gated && data?.topic.visibility === "reply"
     try {
       const post = await api<Post>(`/topics/${id}/posts`, { json: { body } })
       setData((d) => (d ? { ...d, posts: [...d.posts, post], topic: { ...d.topic, replyCount: d.topic.replyCount + 1 } } : d))
       setBody("")
       setAdvancedReply(false)
       refreshSite()
+      if (wasGatedReply) {
+        const fresh = await api<TopicData>(`/topics/${id}`).catch(() => null)
+        if (fresh) {
+          setData(fresh)
+          setLiked(fresh.liked)
+          setBookmarked(!!fresh.bookmarked)
+          setLikeCount(fresh.topic.likeCount)
+          setLikedPosts(fresh.likedPosts || [])
+        }
+      }
       toast.success("回复已发布")
     } catch (e: any) {
       setReplyError(e.message || "回复失败")
