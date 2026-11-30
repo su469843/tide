@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useToast } from "@/components/Toast"
+import { useApp } from "@/context/AppContext"
 
 type FriendLink = {
   id: number
@@ -28,6 +29,7 @@ const empty: Omit<FriendLink, "id"> = { name: "", url: "", description: "", posi
 
 export function LinksSection() {
   const toast = useToast()
+  const { refreshSite } = useApp()
   const [items, setItems] = useState<FriendLink[]>([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false)
@@ -71,6 +73,7 @@ export function LinksSection() {
       else await api("/admin/links", { method: "POST", json: form })
       setOpen(false)
       await load()
+      refreshSite()
       toast.success(editing ? "友链已更新" : "友链已添加")
     } catch (e: any) {
       toast.error(e.message || "保存失败")
@@ -84,6 +87,7 @@ export function LinksSection() {
     try {
       await api(`/admin/links/${link.id}`, { method: "DELETE" })
       await load()
+      refreshSite()
       toast.success("友链已删除")
     } catch (e: any) {
       toast.error(e.message || "删除失败")
