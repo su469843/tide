@@ -22,15 +22,20 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
     <Link
       to={topicPath(topic.id)}
       className={cn(
-        "feed-item group relative block overflow-hidden px-1 py-5 sm:px-2",
-        cover && "feed-immersive min-h-[132px] rounded-xl px-4 py-5 sm:min-h-[148px] sm:px-5",
+        "feed-item group relative block overflow-hidden py-5",
+        cover
+          ? "feed-immersive min-h-[132px] rounded-[var(--radius)] py-5 sm:min-h-[148px]"
+          : "px-1 sm:px-2",
         typeof index === "number" && "sm:grid sm:grid-cols-[30px_minmax(0,1fr)] sm:gap-4",
       )}
     >
       {typeof index === "number" && (
         <span
           aria-hidden
-          className="hidden pt-[3px] font-mono text-[10px] tabular-nums leading-none text-muted-foreground/45 sm:block"
+          className={cn(
+            "hidden pt-[3px] font-mono text-[10px] tabular-nums leading-none text-muted-foreground/45 sm:block",
+            cover && "pl-4 sm:pl-5",
+          )}
         >
           {String(index).padStart(2, "0")}
         </span>
@@ -48,7 +53,7 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
           <span aria-hidden className="feed-immersive-mask pointer-events-none absolute inset-0" />
         </>
       )}
-      <div className="relative z-10 min-w-0">
+      <div className={cn("relative z-10 min-w-0", cover && "px-4 sm:px-5")}>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <CategoryBadge category={topic.category} linked={false} />
           <span className="inline-flex items-center gap-1.5">

@@ -147,6 +147,7 @@ export interface OfficialApp {
   version: string
   description: string
   official: boolean
+  system?: boolean
   enabled: boolean
   defaults: Record<string, unknown>
   navigation?: PluginNavigation
@@ -268,4 +269,148 @@ export interface EmojiPack {
   itemCount?: number
   createdAt: string
   items?: EmojiItem[]
+}
+
+export interface AppCenterViewer {
+  id: number
+  nickname: string
+  developerStatus?: string
+  canManage: boolean
+  canReview: boolean
+  canPublish: boolean
+}
+
+export interface AppCenterMeta {
+  mode: "client" | "hub"
+  hubUrl: string
+  hub: boolean
+  viewer?: AppCenterViewer | null
+  categories: string[]
+}
+
+export interface AppCenterCatalogItem {
+  slug: string
+  kind: "plugin" | "theme"
+  name: string
+  summary: string
+  description?: string
+  homepage?: string
+  repoUrl?: string
+  license?: string
+  ownerName: string
+  latestVersion: string
+  minTideVersion?: string
+  maxTideVersion?: string
+  downloadUrl: string
+  sha256: string
+  downloads: number
+  featured: boolean
+  publishedAt?: string
+}
+
+export interface AppCenterVersion {
+  version: string
+  minTideVersion?: string
+  maxTideVersion?: string
+  downloadUrl: string
+  sha256: string
+  changelog: string
+  publishedAt?: string
+}
+
+export interface AppCenterCatalog {
+  items: AppCenterCatalogItem[]
+  total: number
+  page: number
+  size: number
+  mode: "client" | "hub"
+  hubUrl: string
+}
+
+export interface AppCenterAppDetail {
+  slug: string
+  kind: "plugin" | "theme"
+  name: string
+  summary: string
+  description: string
+  descriptionHtml?: string
+  homepage?: string
+  repoUrl?: string
+  license?: string
+  ownerName: string
+  downloads: number
+  featured: boolean
+  publishedAt?: string
+  versions: AppCenterVersion[]
+}
+
+export interface AppCenterDeveloper {
+  id: number
+  userId: number
+  displayName: string
+  realName: string
+  contact: string
+  experience: string
+  portfolio: string
+  status: "pending" | "approved" | "rejected" | "revoked"
+  reviewNote: string
+  reviewedAt?: string
+  createdAt: string
+  updatedAt: string
+  user?: User
+}
+
+export interface AppCenterAppVersionRecord {
+  id: number
+  appId: number
+  version: string
+  minTideVersion?: string
+  maxTideVersion?: string
+  downloadUrl: string
+  sha256: string
+  changelog: string
+  status: "pending" | "published" | "rejected"
+  reviewNote: string
+  reviewedAt?: string
+  publishedAt?: string
+  createdAt: string
+}
+
+export interface AppCenterAppRecord {
+  id: number
+  ownerId: number
+  slug: string
+  kind: "plugin" | "theme"
+  name: string
+  summary: string
+  description: string
+  homepage?: string
+  repoUrl?: string
+  license: string
+  status: "draft" | "pending" | "published" | "rejected" | "archived"
+  featured: boolean
+  downloads: number
+  reviewNote: string
+  reviewedAt?: string
+  publishedAt?: string
+  createdAt: string
+  updatedAt: string
+  owner?: User
+  versions?: AppCenterAppVersionRecord[]
+}
+
+export interface AppCenterSettings {
+  mode: "client" | "hub"
+  hubUrl: string
+  cacheMinutes: number
+}
+
+export interface AppCenterOverview {
+  mode: string
+  hubUrl: string
+  pendingDevelopers: number
+  pendingApps: number
+  pendingVersions: number
+  publishedApps: number
+  downloads: number
 }

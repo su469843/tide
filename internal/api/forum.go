@@ -14,7 +14,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.3"
+const appVersion = "0.9.4"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
@@ -347,7 +347,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 	topic.Category = &cat
 	topic.User = u
 	db.Preload("Tags").First(&topic, topic.ID)
-	if _, err := s.plugins.Emit(r.Context(), s.pluginRuntime(""), plugin.HookTopicAfterCreate, plugin.TopicAfterCreatePayload{Topic: &topic}); err != nil {
+	if _, err := s.plugins.Emit(r.Context(), s.pluginRuntime("", currentUser(r)), plugin.HookTopicAfterCreate, plugin.TopicAfterCreatePayload{Topic: &topic}); err != nil {
 		log.Printf("topic extension hook: %v", err)
 	}
 	s.bumpFeed()

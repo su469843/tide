@@ -26,6 +26,7 @@ import { Markdown } from "@/components/Markdown"
 import { useToast } from "@/components/Toast"
 import { useApp } from "@/context/AppContext"
 import { cn } from "@/lib/utils"
+import { withJpegAlias } from "@/lib/upload"
 
 type Tool = "bold" | "italic" | "strike" | "heading" | "quote" | "code" | "list" | "ordered" | "link"
 
@@ -67,10 +68,10 @@ export function MarkdownEditor({
   const { site } = useApp()
   const uploadPolicy = kind === "reply" ? site?.uploads?.reply : site?.uploads?.post
   const maxMB = uploadPolicy?.maxMb || 10
-  const uploadTypes = uploadPolicy?.types?.length ? uploadPolicy.types : ["jpg", "jpeg", "png", "gif", "webp", "pdf", "zip", "txt", "md"]
+  const uploadTypes = withJpegAlias(uploadPolicy?.types?.length ? uploadPolicy.types : ["jpg", "jpeg", "png", "gif", "webp", "pdf", "zip", "txt", "md"])
   const imageTypes = uploadTypes.filter((t) => ["jpg", "jpeg", "png", "gif", "webp"].includes(t))
   const acceptAll = uploadTypes.map((t) => `.${t}`).join(",")
-  const acceptImages = (imageTypes.length > 0 ? imageTypes : ["jpg", "png", "gif", "webp"]).map((t) => `.${t}`).join(",")
+  const acceptImages = (imageTypes.length > 0 ? imageTypes : ["jpg", "jpeg", "png", "gif", "webp"]).map((t) => `.${t}`).join(",")
   const [internal, setInternal] = useState("")
   const current = value ?? internal
   const [mode, setMode] = useState<"write" | "preview">("write")

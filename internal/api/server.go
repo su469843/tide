@@ -16,6 +16,7 @@ import (
 	"github.com/hk0/tide/internal/captcha"
 	"github.com/hk0/tide/internal/config"
 	"github.com/hk0/tide/internal/plugin"
+	"github.com/hk0/tide/internal/plugin/appcenter"
 	"github.com/hk0/tide/internal/plugin/communitypulse"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
@@ -71,6 +72,9 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 		},
 	)
 	if err := communitypulse.Register(s.plugins); err != nil {
+		panic(err)
+	}
+	if err := appcenter.Register(s.plugins); err != nil {
 		panic(err)
 	}
 	s.refreshEmoji()
@@ -161,8 +165,6 @@ func (s *Server) Router() http.Handler {
 				adm.Use(s.requireUser, s.requireAdminAccess)
 				adm.Get("/admin/stats", s.adminStats)
 				adm.With(perm(store.PermSettings)).Get("/admin/update", s.adminCheckUpdate)
-				adm.With(perm(store.PermSettings)).Get("/admin/apps", s.adminApps)
-				adm.With(perm(store.PermSettings)).Put("/admin/apps/{id}", s.adminUpdateApp)
 				adm.With(perm(store.PermSettings)).Get("/admin/security", s.adminGetSecurity)
 				adm.With(perm(store.PermSettings)).Put("/admin/security", s.adminUpdateSecurity)
 				adm.With(perm(store.PermSettings)).Get("/admin/settings", s.getSettings)

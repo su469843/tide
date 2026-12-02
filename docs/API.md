@@ -157,8 +157,6 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | PUT | `/api/admin/security` | 保存行为验证策略，立即清理站点配置缓存 |
 | GET | `/api/admin/themes` | 官方主题目录、当前主题与各主题配置 |
 | PUT | `/api/admin/themes` | 启用主题或保存 `activeId`、`configs` |
-| GET | `/api/admin/apps` | 官方应用列表、版本、启停状态与默认配置 |
-| PUT | `/api/admin/apps/{id}` | 启停官方应用 |
 | GET | `/api/admin/update` | 检查 Gitea 正式版本更新 |
 | POST | `/api/checkin` | 手动签到，body 可带 `captchaToken`；自动模式返回已结算状态 |
 | GET | `/api/admin/interactions` | 互动统计、签到配置、任务与最近签到 |
@@ -174,6 +172,23 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 用户字段：`nickname` 为对外显示的昵称，留空时回退用户名。
 
 版块字段：`name`、`slug`（小写字母/数字/连字符）、`description`、`color`、`icon`、`position`。`icon` 支持图片地址或不超过 8 个字符的符号。
+
+## 应用中心
+
+应用中心是官方系统插件 `app-center`，接口前缀 `/api/plugins/app-center`。完整字段、状态机与权限说明见 `docs/APPS.md`。
+
+公开接口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力与分类 |
+| GET | `/api/plugins/app-center/catalog` | 应用目录，支持 `kind`、`q`、`page`、`size` |
+| GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
+| GET | `/api/plugins/app-center/apps/{slug}/download` | 跳转到 HTTPS 包地址并累加下载数，可带 `version` |
+
+登录用户接口：`GET /me`、`POST /developers/apply`、`POST /apps`、`PUT /apps/{id}`、`POST /apps/{id}/versions`、`POST /apps/{id}/submit`、`POST /apps/{id}/archive`。
+
+管理接口位于 `/api/plugins/app-center/admin`，需要 `apps.manage` 或 `apps.review`。原 `/api/admin/apps` 已移除，内置扩展启停迁移至 `/admin/extensions`，分发设置迁移至 `/admin/settings`。
 
 ## 主题与插件
 

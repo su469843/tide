@@ -32,6 +32,8 @@ const (
 	PermMedia       = "media.manage"
 	PermEmoji       = "emoji.manage"
 	PermAudit       = "audit.view"
+	PermApps        = "apps.manage"
+	PermAppsReview  = "apps.review"
 )
 
 func (g *UserGroup) PermissionList() []string {

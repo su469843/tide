@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
+import { withJpegAlias } from "@/lib/upload"
 
 export type MediaTab = "image" | "video" | "audio" | "file" | "embed"
 
@@ -68,7 +69,7 @@ export function MediaDialog({
   const toast = useToast()
   const policy = site?.uploads?.post
   const maxMB = policy?.maxMb || 10
-  const allowed = policy?.types?.length ? policy.types : ["jpg", "jpeg", "png", "gif", "webp", "mp4", "webm", "mp3", "m4a", "pdf", "zip", "txt", "md"]
+  const allowed = withJpegAlias(policy?.types?.length ? policy.types : ["jpg", "jpeg", "png", "gif", "webp", "mp4", "webm", "mp3", "m4a", "pdf", "zip", "txt", "md"])
   const [tab, setTab] = useState<MediaTab>(initialTab)
   const [url, setUrl] = useState("")
   const [name, setName] = useState("")

@@ -36,6 +36,7 @@ type Definition struct {
 	Version     string      `json:"version"`
 	Description string      `json:"description"`
 	Official    bool        `json:"official"`
+	System      bool        `json:"system,omitempty"`
 	Defaults    Config      `json:"defaults"`
 	Navigation  *Navigation `json:"navigation,omitempty"`
 }
@@ -47,6 +48,8 @@ type Context struct {
 	Config   *config.Config
 	Log      *slog.Logger
 	Settings Config
+	User     *store.User
+	Registry *Registry
 }
 
 // RoutesFunc builds a handler whose paths are relative to the plugin mount.

@@ -21,7 +21,7 @@
 | `respond.go` | 插件统一 `{ok,data}` / `{ok,error}` 响应 |
 | `communitypulse/` | 官方示例「社区脉搏」 |
 
-插件元数据包含 `id`、`name`、`version`、`description`、`official`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。
+插件元数据包含 `id`、`name`、`version`、`description`、`official`、`system`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。`system=true` 的插件始终启用，且不会写入启停状态。
 
 ## 编写插件
 
@@ -67,6 +67,8 @@ if err := example.Register(s.plugins); err != nil {
 
 插件路由相对挂载在 `/api/plugins/example/`。前端页面需在编译时加入静态路由，例如 `/apps/example`，并通过公开 `pluginNav` 显示导航。
 
+处理请求时，`plugin.Context` 提供 `User`、`Registry`、`DB`、`Settings` 与 `Log`。`User` 是当前登录用户，未登录为 `nil`；`Registry` 可用于读取或管理编译期插件，例如应用中心内置扩展页。
+
 ## 钩子
 
 | 事件 | 时机 | 说明 |
@@ -79,13 +81,15 @@ if err := example.Register(s.plugins); err != nil {
 
 - 启停键为 `plugin.{id}.enabled`，每次请求实时读取，修改后立即生效。
 - 公共配置键为 `plugin.{id}.config`；Registry 合并插件 `Defaults`，再交给可选 `NormalizeConfig` 校验。
-- `/api/site` 的 `pluginNav` 只包含已启用的官方插件导航。
-- 后台接口：
+- `/api/site` 的 `pluginNav` 只包含已启用的官方插件导航；系统插件始终出现在导航中。
+- 内置扩展的启停与应用分发设置位于「应用中心」后台：`/api/plugins/app-center/admin/extensions` 与 `/settings`。
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/api/admin/apps` | 官方应用列表、版本、默认配置与启停状态 |
-| PUT | `/api/admin/apps/{id}` | 启用或停用官方应用 |
+## 官方系统插件「应用中心」
+
+- 页面：`/apps`、`/apps/developer`、`/apps/:slug`
+- 插件 ID：`app-center`，模式与接口见 `docs/APPS.md`。
+- 能力：社区主题/插件目录、开发者认证、发布审核、推荐位、内置扩展启停、下载分发与 SHA-256 校验。
+- 安全边界：只做目录与下载跳转，不远程加载或执行扩展代码。
 
 ## 官方应用「社区脉搏」
 
@@ -98,4 +102,5 @@ if err := example.Register(s.plugins); err != nil {
 
 - 通知、审核等核心能力逐步迁移为官方插件，验证钩子覆盖面。
 - 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
+- 应用中心只分发静态包，社区应用安装仍由管理员手动完成。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

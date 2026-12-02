@@ -1,0 +1,87 @@
+# 应用中心
+
+应用中心是 Tide 编译期官方系统插件 `app-center`，用于浏览、下载、发布和审核社区主题与插件。插件 ID 为 `app-center`，前台入口为 `/apps`，接口前缀为 `/api/plugins/app-center`。
+
+## 运行模式
+
+| 模式 | 适用 | 能力 |
+| --- | --- | --- |
+| `client` | 自建社区 | 只读官方 Hub 目录并下载；认证、发布、审核接口返回 403 |
+| `hub` | 官方站点 | 接收开发者认证、应用发布、版本审核、推荐与下载分发 |
+
+管理员可在后台「应用中心 → 设置」切换模式、填写官方 Hub 地址与目录缓存分钟数。客户端模式远程读取失败时会回退到缓存；无可用缓存时返回 503。
+
+## 安全边界
+
+- 应用包只允许 HTTPS 下载地址，并强制 64 位 SHA-256 摘要。
+- Tide 只提供目录、校验信息与下载跳转，不远程加载插件、执行远程 JavaScript 或自动替换二进制。
+- 应用说明使用 Markdown 安全渲染，链接仅接受 HTTPS。
+- 下载计数在 Hub 跳转前原子加一。
+
+## 状态
+
+- 应用：`draft` → `pending` → `published` / `rejected`，可转 `archived`。
+- 版本：`pending` → `published` / `rejected`。
+- 开发者：`pending` → `approved` / `rejected`，已认证可被 `revoked`。
+
+公开目录只展示已发布应用的最新已发布版本。审核操作写入操作审计。
+
+## 权限
+
+| 权限 | 说明 |
+| --- | --- |
+| `apps.manage` | 管理内置扩展启用状态与应用中心分发设置 |
+| `apps.review` | 审核开发者认证、应用与版本，维护推荐位 |
+
+管理员角色自动拥有全部权限。系统插件 `app-center` 始终启用，无法在后台停用。
+
+## 公开接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力与分类 |
+| GET | `/api/plugins/app-center/catalog` | 目录，支持 `kind`、`q`、`page`、`size` |
+| GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
+| GET | `/api/plugins/app-center/apps/{slug}/download` | 跳转到应用包并计数，可带 `version` |
+| GET | `/api/plugins/app-center/hub/catalog` | 仅 Hub 模式可用的目录接口 |
+| GET | `/api/plugins/app-center/hub/apps/{slug}` | 仅 Hub 模式可用的详情接口 |
+
+## 成员接口
+
+需登录：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/plugins/app-center/me` | 开发者资料与我的应用 |
+| POST | `/api/plugins/app-center/developers/apply` | 提交或重新提交开发者认证 |
+| POST | `/api/plugins/app-center/apps` | 创建应用并提交首个版本，`draft=true` 存草稿 |
+| PUT | `/api/plugins/app-center/apps/{id}` | 修改草稿或未通过应用的资料 |
+| POST | `/api/plugins/app-center/apps/{id}/versions` | 为已发布或未通过应用提交新版本 |
+| POST | `/api/plugins/app-center/apps/{id}/submit` | 提交草稿或未通过应用审核 |
+| POST | `/api/plugins/app-center/apps/{id}/archive` | 归档应用 |
+
+## 管理接口
+
+管理路由位于 `/api/plugins/app-center/admin`，按权限区分：
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/overview` | 任一应用权限 | 待审数量、已发布数量与累计下载 |
+| GET | `/extensions` | `apps.manage` | 内置扩展清单 |
+| PUT | `/extensions/{id}` | `apps.manage` | 启用或停用内置扩展；系统插件返回 409 |
+| GET | `/settings` | `apps.manage` | 读取应用中心设置 |
+| PUT | `/settings` | `apps.manage` | 保存模式、Hub 地址与缓存分钟数 |
+| GET | `/developers` | `apps.review` | 开发者认证列表，可按 `status` 过滤 |
+| PUT | `/developers/{id}` | `apps.review` | `approve`、`reject` 或 `revoke` |
+| GET | `/apps` | `apps.review` | 应用列表，可按 `status` 过滤 |
+| PUT | `/apps/{id}` | `apps.review` | 更新推荐位 `featured` |
+| PUT | `/apps/{id}/review` | `apps.review` | 审核应用 `approve` / `reject` |
+| PUT | `/apps/{id}/versions/{versionId}/review` | `apps.review` | 审核版本 `approve` / `reject` |
+
+## 数据表
+
+- `appcenter_developers`：`user_id` 唯一，保存展示名、真实姓名、联系方式、经历、作品集与审核状态。
+- `appcenter_apps`：`slug` 唯一，保存类型、简介、说明、许可证、状态、推荐位与下载数。
+- `appcenter_app_versions`：`(app_id, version)` 唯一，保存下载地址、SHA-256、兼容范围、更新说明与审核状态。
+
+插件首次请求时自动迁移以上表。

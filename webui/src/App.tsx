@@ -23,6 +23,9 @@ const GoPage = lazy(() => import("@/pages/Go").then((m) => ({ default: m.GoPage 
 const InstallPage = lazy(() => import("@/pages/Install").then((m) => ({ default: m.InstallPage })))
 const NotFoundPage = lazy(() => import("@/pages/NotFound").then((m) => ({ default: m.NotFoundPage })))
 const CommunityPulsePage = lazy(() => import("@/pages/CommunityPulse").then((m) => ({ default: m.CommunityPulsePage })))
+const AppCenterPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppCenterPage })))
+const AppDetailPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppDetailPage })))
+const DeveloperCenterPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.DeveloperCenterPage })))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -84,6 +87,9 @@ function Shell() {
           <Route path="admin" element={<AdminPage />} />
           <Route path="about" element={<AboutPage />} />
           <Route path="apps/community-pulse" element={<CommunityPulsePage />} />
+          <Route path="apps" element={<AppCenterPage />} />
+          <Route path="apps/developer" element={<DeveloperCenterPage />} />
+          <Route path="apps/:slug" element={<AppDetailPage />} />
           <Route path="go" element={<GoPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

@@ -1,94 +1,570 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowUpRight, PackageCheck, Puzzle } from "lucide-react"
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  Boxes,
+  Check,
+  Download,
+  ExternalLink,
+  PackageCheck,
+  RefreshCw,
+  Save,
+  Settings2,
+  Shield,
+  Star,
+  Store,
+  Users,
+  X,
+} from "lucide-react"
 import { api } from "@/lib/api"
-import type { OfficialApp } from "@/lib/types"
+import type {
+  AppCenterAppRecord,
+  AppCenterDeveloper,
+  AppCenterOverview,
+  AppCenterSettings,
+  OfficialApp,
+} from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Spinner } from "@/components/Spinner"
+import { numberShort, timeAgo } from "@/lib/format"
+
+const BASE = "/plugins/app-center"
+const APP_STATUS: Record<string, { label: string; tone: string }> = {
+  draft: { label: "草稿", tone: "text-muted-foreground" },
+  pending: { label: "待审核", tone: "text-amber-600 dark:text-amber-400" },
+  published: { label: "已发布", tone: "text-emerald-600 dark:text-emerald-400" },
+  rejected: { label: "未通过", tone: "text-destructive" },
+  archived: { label: "已归档", tone: "text-muted-foreground" },
+}
+const DEV_STATUS: Record<string, { label: string; tone: string }> = {
+  pending: { label: "待审核", tone: "text-amber-600 dark:text-amber-400" },
+  approved: { label: "已认证", tone: "text-emerald-600 dark:text-emerald-400" },
+  rejected: { label: "未通过", tone: "text-destructive" },
+  revoked: { label: "已撤销", tone: "text-destructive" },
+}
 
 export function AppsSection() {
-  const { refreshSite } = useApp()
+  const { user, refreshSite } = useApp()
   const toast = useToast()
-  const [items, setItems] = useState<OfficialApp[] | null>(null)
+  const canManage = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("apps.manage"))
+  const canReview = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("apps.review"))
+
+  const [overview, setOverview] = useState<AppCenterOverview | null>(null)
+  const [extensions, setExtensions] = useState<OfficialApp[] | null>(null)
+  const [settings, setSettings] = useState<AppCenterSettings | null>(null)
+  const [developers, setDevelopers] = useState<AppCenterDeveloper[] | null>(null)
+  const [apps, setApps] = useState<AppCenterAppRecord[] | null>(null)
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState("")
+  const [tab, setTab] = useState(canReview ? "review" : canManage ? "extensions" : "review")
+
+  async function load() {
+    setLoading(true)
+    const [overviewData, extensionData, settingsData, developerData, appData] = await Promise.all([
+      api<AppCenterOverview>(`${BASE}/admin/overview`).catch(() => null),
+      canManage ? api<{ items: OfficialApp[] }>(`${BASE}/admin/extensions`).catch(() => null) : Promise.resolve(null),
+      canManage ? api<AppCenterSettings>(`${BASE}/admin/settings`).catch(() => null) : Promise.resolve(null),
+      canReview ? api<{ items: AppCenterDeveloper[] }>(`${BASE}/admin/developers`).catch(() => null) : Promise.resolve(null),
+      canReview ? api<{ items: AppCenterAppRecord[] }>(`${BASE}/admin/apps`).catch(() => null) : Promise.resolve(null),
+    ])
+    setOverview(overviewData)
+    setExtensions(extensionData?.items ?? null)
+    setSettings(settingsData)
+    setDevelopers(developerData?.items ?? null)
+    setApps(appData?.items ?? null)
+    setLoading(false)
+  }
 
   useEffect(() => {
-    api<{ items: OfficialApp[] }>("/admin/apps")
-      .then((data) => setItems(data.items || []))
-      .catch((error) => {
-        setItems([])
-        toast.error(error.message || "加载官方应用失败")
-      })
-  }, [])
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManage, canReview])
 
-  async function toggle(app: OfficialApp) {
+  const pendingApps = useMemo(() => (apps || []).filter((app) => app.status === "pending"), [apps])
+  const pendingVersions = useMemo(
+    () => (apps || []).flatMap((app) => (app.versions || []).filter((version) => version.status === "pending").map((version) => ({ app, version }))),
+    [apps],
+  )
+  const pendingDevelopers = useMemo(() => (developers || []).filter((item) => item.status === "pending"), [developers])
+  const reviewCount = pendingApps.length + pendingVersions.length + pendingDevelopers.length
+
+  async function toggleExtension(app: OfficialApp) {
     setSaving(app.id)
     try {
-      const next = await api<OfficialApp>(`/admin/apps/${encodeURIComponent(app.id)}`, {
+      const next = await api<OfficialApp>(`${BASE}/admin/extensions/${encodeURIComponent(app.id)}`, {
         method: "PUT",
         json: { enabled: !app.enabled },
       })
-      setItems((current) => (current || []).map((item) => (item.id === next.id ? next : item)))
+      setExtensions((current) => (current || []).map((item) => (item.id === next.id ? next : item)))
       await refreshSite()
       toast.success(next.enabled ? `${next.name}已启用` : `${next.name}已停用`)
     } catch (error: any) {
-      toast.error(error.message || "更新应用状态失败")
+      toast.error(error.message || "更新扩展状态失败")
     } finally {
       setSaving("")
     }
   }
 
-  if (!items) return <Spinner />
-  if (items.length === 0) {
-    return <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">当前版本没有可用的官方应用。</div>
+  async function toggleFeatured(app: AppCenterAppRecord) {
+    setSaving(`featured-${app.id}`)
+    try {
+      const next = await api<AppCenterAppRecord>(`${BASE}/admin/apps/${app.id}`, { method: "PUT", json: { featured: !app.featured } })
+      setApps((current) => (current || []).map((item) => (item.id === next.id ? next : item)))
+      toast.success(next.featured ? "已设为推荐" : "已取消推荐")
+    } catch (error: any) {
+      toast.error(error.message || "更新推荐状态失败")
+    } finally {
+      setSaving("")
+    }
   }
 
+  async function saveSettings(event: React.FormEvent) {
+    event.preventDefault()
+    if (!settings) return
+    setSaving("settings")
+    try {
+      const next = await api<AppCenterSettings>(`${BASE}/admin/settings`, { method: "PUT", json: settings })
+      setSettings(next)
+      toast.success("应用中心设置已保存")
+      await load()
+    } catch (error: any) {
+      toast.error(error.message || "保存设置失败")
+    } finally {
+      setSaving("")
+    }
+  }
+
+  if (loading && !overview) return <Spinner />
+
   return (
-    <div className="max-w-3xl space-y-3">
-      {items.map((app) => (
-        <section key={app.id} className="rounded-xl border border-border bg-card p-4 sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
-              <Puzzle className="size-[18px] text-muted-foreground" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[15px] font-semibold">{app.name}</h2>
-                <Badge variant="secondary" className="gap-1 rounded-md px-1.5 text-[10px] font-normal">
-                  <PackageCheck className="size-3" /> 官方
-                </Badge>
-                <span className="font-mono text-[11px] text-muted-foreground">v{app.version}</span>
+    <div className="max-w-4xl space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="待审开发者" value={overview?.pendingDevelopers || 0} icon={Users} />
+        <Stat label="待审应用" value={overview?.pendingApps || 0} icon={Boxes} />
+        <Stat label="待审版本" value={overview?.pendingVersions || 0} icon={RefreshCw} />
+        <Stat label="累计下载" value={overview?.downloads || 0} icon={Download} />
+      </div>
+
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="h-auto flex-wrap justify-start rounded-xl bg-secondary/60 p-1">
+          {canReview && (
+            <TabsTrigger value="review" className="gap-1.5">
+              <Shield className="size-3.5" /> 发布审核
+              {reviewCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{reviewCount}</span>}
+            </TabsTrigger>
+          )}
+          {canReview && <TabsTrigger value="apps" className="gap-1.5"><Store className="size-3.5" /> 应用库</TabsTrigger>}
+          {canReview && <TabsTrigger value="developers" className="gap-1.5"><BadgeCheck className="size-3.5" /> 开发者认证</TabsTrigger>}
+          {canManage && <TabsTrigger value="extensions" className="gap-1.5"><PackageCheck className="size-3.5" /> 内置扩展</TabsTrigger>}
+          {canManage && <TabsTrigger value="settings" className="gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
+        </TabsList>
+
+        {canReview && (
+          <TabsContent value="review">
+            {pendingApps.length + pendingVersions.length + pendingDevelopers.length === 0 ? (
+              <EmptyNote text="当前没有待审核内容。" />
+            ) : (
+              <div className="space-y-6">
+                {pendingDevelopers.length > 0 && (
+                  <section>
+                    <h3 className="text-sm font-medium">开发者认证</h3>
+                    <div className="mt-2 space-y-3">
+                      {pendingDevelopers.map((developer) => (
+                        <DeveloperReview key={developer.id} developer={developer} onDone={load} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {pendingApps.length > 0 && (
+                  <section>
+                    <h3 className="text-sm font-medium">新应用</h3>
+                    <div className="mt-2 space-y-3">
+                      {pendingApps.map((app) => (
+                        <AppReview key={app.id} app={app} onDone={load} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {pendingVersions.length > 0 && (
+                  <section>
+                    <h3 className="text-sm font-medium">版本更新</h3>
+                    <div className="mt-2 space-y-3">
+                      {pendingVersions.map(({ app, version }) => (
+                        <VersionReview key={version.id} app={app} version={version} onDone={load} />
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{app.description}</p>
-              <p className="mt-2 font-mono text-[11px] text-muted-foreground/70">{app.id}</p>
+            )}
+          </TabsContent>
+        )}
+
+        {canReview && (
+          <TabsContent value="apps">
+            {!apps || apps.length === 0 ? (
+              <EmptyNote text="应用库还没有内容。" />
+            ) : (
+              <div className="space-y-2">
+                {apps.map((app) => (
+                  <div key={app.id} className="rounded-xl border border-border bg-card p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] text-muted-foreground">{app.kind === "theme" ? "主题" : "插件"}</span>
+                          <p className="text-sm font-medium">{app.name}</p>
+                          <span className={`text-[11px] ${APP_STATUS[app.status]?.tone || ""}`}>{APP_STATUS[app.status]?.label || app.status}</span>
+                          {app.featured && <Badge variant="coral">推荐</Badge>}
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          /{app.slug} · {app.owner?.nickname || app.owner?.username || "未知作者"} · {numberShort(app.downloads)} 下载
+                        </p>
+                        <p className="mt-1.5 text-xs text-muted-foreground">{app.summary}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={app.featured ? "secondary" : "outline"}
+                          disabled={saving === `featured-${app.id}`}
+                          onClick={() => toggleFeatured(app)}
+                        >
+                          <Star className={app.featured ? "fill-current" : ""} /> {app.featured ? "取消推荐" : "推荐"}
+                        </Button>
+                        {app.status === "published" && (
+                          <Button asChild size="sm" variant="ghost">
+                            <Link to={`/apps/${app.slug}`} target="_blank">查看 <ArrowUpRight /></Link>
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        )}
+
+        {canReview && (
+          <TabsContent value="developers">
+            {!developers || developers.length === 0 ? (
+              <EmptyNote text="还没有开发者认证记录。" />
+            ) : (
+              <div className="space-y-2">
+                {developers.map((developer) => (
+                  <DeveloperRow key={developer.id} developer={developer} onDone={load} />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        )}
+
+        {canManage && (
+          <TabsContent value="extensions">
+            <div className="space-y-3">
+              {(extensions || []).map((app) => (
+                <section key={app.id} className="rounded-xl border border-border bg-card p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
+                      <PackageCheck className="size-[18px] text-muted-foreground" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-sm font-semibold">{app.name}</h2>
+                        <Badge variant="secondary" className="text-[10px]">官方</Badge>
+                        {app.system && <Badge variant="outline" className="text-[10px]">系统</Badge>}
+                        <span className="font-mono text-[11px] text-muted-foreground">v{app.version}</span>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{app.description}</p>
+                      <p className="mt-1.5 font-mono text-[11px] text-muted-foreground/70">{app.id}</p>
+                    </div>
+                    <Button
+                      variant={app.enabled ? "outline" : "default"}
+                      size="sm"
+                      disabled={saving !== "" || app.system}
+                      onClick={() => toggleExtension(app)}
+                      title={app.system ? "系统插件不可停用" : undefined}
+                    >
+                      {saving === app.id ? "保存中…" : app.system ? "始终启用" : app.enabled ? "停用" : "启用"}
+                    </Button>
+                  </div>
+                  {app.enabled && app.navigation && (
+                    <div className="mt-3 border-t border-border pt-2">
+                      <Button asChild variant="ghost" size="sm" className="-ml-2">
+                        <Link to={app.navigation.path}>打开{app.navigation.label} <ExternalLink /></Link>
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              ))}
+              <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+                内置扩展随 Tide 编译并通过版本验证，启停立即生效；系统插件承载应用中心入口，始终启用。
+              </p>
             </div>
-            <Button
-              variant={app.enabled ? "outline" : "default"}
-              size="sm"
-              disabled={saving !== ""}
-              onClick={() => toggle(app)}
-              className="h-8 shrink-0 rounded-lg px-3 text-xs"
-            >
-              {saving === app.id ? "保存中…" : app.enabled ? "停用" : "启用"}
-            </Button>
+          </TabsContent>
+        )}
+
+        {canManage && settings && (
+          <TabsContent value="settings">
+            <form onSubmit={saveSettings} className="max-w-xl space-y-4 rounded-xl border border-border bg-card p-5">
+              <div className="space-y-2">
+                <Label>实例模式</Label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <ModeOption
+                    active={settings.mode === "client"}
+                    title="只读镜像"
+                    description="浏览官方目录并下载，认证与发布由官方 Hub 负责。"
+                    onClick={() => setSettings({ ...settings, mode: "client" })}
+                  />
+                  <ModeOption
+                    active={settings.mode === "hub"}
+                    title="官方 Hub"
+                    description="接收开发者认证、应用发布、审核与分发。"
+                    onClick={() => setSettings({ ...settings, mode: "hub" })}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label>官方 Hub 地址</Label>
+                <Input value={settings.hubUrl} onChange={(event) => setSettings({ ...settings, hubUrl: event.target.value })} placeholder="https://bbs.hk0.cc" />
+                <p className="text-[11px] text-muted-foreground">仅支持 HTTPS。只读镜像会从这里同步目录。</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>目录缓存（分钟）</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={1440}
+                  value={settings.cacheMinutes}
+                  onChange={(event) => setSettings({ ...settings, cacheMinutes: Number(event.target.value) })}
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={saving === "settings"}>
+                  <Save /> 保存设置
+                </Button>
+              </div>
+            </form>
+          </TabsContent>
+        )}
+      </Tabs>
+    </div>
+  )
+}
+
+function Stat({ label, value, icon: Icon }: { label: string; value: number; icon: typeof Users }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-3.5">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] text-muted-foreground">{label}</span>
+        <Icon className="size-3.5 text-muted-foreground" />
+      </div>
+      <p className="mt-2 text-xl font-semibold tabular-nums">{numberShort(value)}</p>
+    </div>
+  )
+}
+
+function EmptyNote({ text }: { text: string }) {
+  return <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{text}</div>
+}
+
+function ModeOption({ active, title, description, onClick }: { active: boolean; title: string; description: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-xl border p-3 text-left transition-colors ${active ? "border-foreground/40 bg-secondary" : "border-border hover:bg-secondary/40"}`}
+    >
+      <p className="text-sm font-medium">{title}</p>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{description}</p>
+    </button>
+  )
+}
+
+function ReviewActions({ onReview, disabled = false }: { onReview: (action: "approve" | "reject", note: string) => Promise<void>; disabled?: boolean }) {
+  const [note, setNote] = useState("")
+  const [busy, setBusy] = useState("")
+  async function run(action: "approve" | "reject") {
+    if (action === "reject" && !note.trim()) return
+    setBusy(action)
+    try {
+      await onReview(action, note.trim())
+      setNote("")
+    } finally {
+      setBusy("")
+    }
+  }
+  return (
+    <div className="mt-3 space-y-2 border-t border-border pt-3">
+      <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="审核说明（拒绝时必填）" className="min-h-16 text-xs" maxLength={500} />
+      <div className="flex justify-end gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={disabled || busy !== "" || !note.trim()} onClick={() => run("reject")}>
+          {busy === "reject" ? "处理中…" : <><X /> 拒绝</>}
+        </Button>
+        <Button type="button" size="sm" disabled={disabled || busy !== ""} onClick={() => run("approve")}>
+          {busy === "approve" ? "处理中…" : <><Check /> 通过</>}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function DeveloperReview({ developer, onDone }: { developer: AppCenterDeveloper; onDone: () => void }) {
+  const toast = useToast()
+  async function review(action: "approve" | "reject", note: string) {
+    try {
+      await api(`${BASE}/admin/developers/${developer.id}`, { method: "PUT", json: { action, note } })
+      toast.success(action === "approve" ? "认证已通过" : "认证已拒绝")
+      onDone()
+    } catch (error: any) {
+      toast.error(error.message || "审核失败")
+      throw error
+    }
+  }
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">{developer.displayName} <span className="font-normal text-muted-foreground">/ {developer.realName}</span></p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {developer.user?.nickname || developer.user?.username} · {developer.contact} · {timeAgo(developer.createdAt)}
+          </p>
+        </div>
+        <Badge variant="outline">待审核</Badge>
+      </div>
+      {developer.portfolio && <a href={developer.portfolio} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">作品集 <ArrowUpRight className="size-3" /></a>}
+      {developer.experience && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{developer.experience}</p>}
+      <ReviewActions onReview={review} />
+    </div>
+  )
+}
+
+function DeveloperRow({ developer, onDone }: { developer: AppCenterDeveloper; onDone: () => void }) {
+  const toast = useToast()
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [note, setNote] = useState("")
+  const [busy, setBusy] = useState("")
+  async function act(action: "approve" | "reject" | "revoke") {
+    if ((action === "reject" || action === "revoke") && !note.trim()) return
+    setBusy(action)
+    try {
+      await api(`${BASE}/admin/developers/${developer.id}`, { method: "PUT", json: { action, note: note.trim() } })
+      toast.success("开发者状态已更新")
+      setNote("")
+      setNoteOpen(false)
+      onDone()
+    } catch (error: any) {
+      toast.error(error.message || "操作失败")
+    } finally {
+      setBusy("")
+    }
+  }
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{developer.displayName} <span className="font-normal text-muted-foreground">/ {developer.realName}</span></p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {developer.user?.nickname || developer.user?.username} · {developer.contact} · {timeAgo(developer.createdAt)}
+          </p>
+          {developer.reviewNote && <p className="mt-1 text-[11px] text-muted-foreground">说明：{developer.reviewNote}</p>}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className={`text-[11px] ${DEV_STATUS[developer.status]?.tone || ""}`}>{DEV_STATUS[developer.status]?.label || developer.status}</span>
+          {developer.status === "pending" && (
+            <>
+              <Button size="sm" variant="outline" onClick={() => setNoteOpen((value) => !value)}>拒绝</Button>
+              <Button size="sm" disabled={busy !== ""} onClick={() => act("approve")}><Check /> 通过</Button>
+            </>
+          )}
+          {developer.status === "approved" && (
+            <Button size="sm" variant="outline" onClick={() => setNoteOpen((value) => !value)}>撤销认证</Button>
+          )}
+        </div>
+      </div>
+      {noteOpen && (
+        <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row">
+          <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="填写审核说明" className="min-h-10 flex-1 text-xs" maxLength={500} />
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setNoteOpen(false)}>取消</Button>
+            <Button size="sm" variant="destructive" disabled={!note.trim() || busy !== ""} onClick={() => act(developer.status === "pending" ? "reject" : "revoke")}>确认</Button>
           </div>
-          {app.enabled && app.navigation && (
-            <div className="mt-4 border-t border-border pt-3">
-              <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 rounded-lg px-2 text-xs">
-                <Link to={app.navigation.path}>
-                  打开{app.navigation.label} <ArrowUpRight className="size-3.5" />
-                </Link>
-              </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function AppReview({ app, onDone }: { app: AppCenterAppRecord; onDone: () => void }) {
+  const toast = useToast()
+  const pending = (app.versions || []).find((version) => version.status === "pending") || app.versions?.[0]
+  async function review(action: "approve" | "reject", note: string) {
+    try {
+      await api(`${BASE}/admin/apps/${app.id}/review`, { method: "PUT", json: { action, note } })
+      toast.success(action === "approve" ? "应用已发布" : "应用已拒绝")
+      onDone()
+    } catch (error: any) {
+      toast.error(error.message || "审核失败")
+      throw error
+    }
+  }
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{app.name} <span className="font-normal text-muted-foreground">/{app.slug}</span></p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {app.kind === "theme" ? "主题" : "插件"} · {app.owner?.nickname || app.owner?.username} · {timeAgo(app.createdAt)}
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{app.summary}</p>
+          {pending && (
+            <div className="mt-2 rounded-lg bg-secondary/50 p-2.5 text-[11px] text-muted-foreground">
+              <p>版本 v{pending.version} · 兼容 {pending.minTideVersion || "*"} – {pending.maxTideVersion || "最新"}</p>
+              <p className="mt-1 break-all font-mono">SHA-256 {pending.sha256}</p>
+              <a href={pending.downloadUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 hover:text-foreground">下载包 <ExternalLink className="size-3" /></a>
             </div>
           )}
-        </section>
-      ))}
-      <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-        官方应用随 Tide 编译并经过版本验证，启停后立即生效，核心社区功能始终可用。
-      </p>
+        </div>
+        <Badge variant="outline">待审核</Badge>
+      </div>
+      <ReviewActions onReview={review} />
+    </div>
+  )
+}
+
+function VersionReview({ app, version, onDone }: { app: AppCenterAppRecord; version: NonNullable<AppCenterAppRecord["versions"]>[number]; onDone: () => void }) {
+  const toast = useToast()
+  async function review(action: "approve" | "reject", note: string) {
+    try {
+      await api(`${BASE}/admin/apps/${app.id}/versions/${version.id}/review`, { method: "PUT", json: { action, note } })
+      toast.success(action === "approve" ? "版本已发布" : "版本已拒绝")
+      onDone()
+    } catch (error: any) {
+      toast.error(error.message || "审核失败")
+      throw error
+    }
+  }
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{app.name} <span className="font-normal text-muted-foreground">v{version.version}</span></p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{app.owner?.nickname || app.owner?.username} · {timeAgo(version.createdAt)}</p>
+          {version.changelog && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{version.changelog}</p>}
+          <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">SHA-256 {version.sha256}</p>
+          <a href={version.downloadUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">下载包 <ExternalLink className="size-3" /></a>
+        </div>
+        <Badge variant="outline">待审核</Badge>
+      </div>
+      <ReviewActions onReview={review} />
     </div>
   )
 }

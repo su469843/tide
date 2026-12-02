@@ -130,9 +130,17 @@ function defaultSEO(site: SiteInfo | null, path: string): Required<Pick<PageSEO,
         title = "标签 · " + name
         description = "按主题聚合的讨论索引。"
         break
+      case path === "/apps":
+        title = "应用中心 · " + name
+        description = "发现并下载 Tide 社区主题与插件。"
+        break
+      case path === "/apps/developer":
+        title = "开发者中心 · " + name
+        description = "申请 Tide 开发者认证并发布主题或插件。"
+        break
       case path.startsWith("/apps/"):
-        title = "官方应用 · " + name
-        description = name + "的扩展应用。"
+        title = "应用详情 · " + name
+        description = "查看 Tide 扩展的版本、校验值与下载地址。"
         break
     }
   }

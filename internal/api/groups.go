@@ -20,6 +20,8 @@ var groupPermOptions = []string{
 	store.PermMedia,
 	store.PermEmoji,
 	store.PermAudit,
+	store.PermApps,
+	store.PermAppsReview,
 }
 
 func regexpSlug(slug string) bool {

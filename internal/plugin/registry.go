@@ -17,6 +17,7 @@ var (
 	ErrInvalidPluginID        = errors.New("invalid plugin id")
 	ErrPersistenceUnavailable = errors.New("plugin enablement persistence unavailable")
 	ErrNotOfficial            = errors.New("plugin is not official")
+	ErrSystemPlugin           = errors.New("system plugin cannot be disabled")
 )
 
 var pluginIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
@@ -107,7 +108,7 @@ func (r *Registry) Catalog() []CatalogEntry {
 		}
 		entries = append(entries, CatalogEntry{
 			Definition: p.Definition,
-			Enabled:    r.Enabled(p.Definition.ID),
+			Enabled:    r.enabled(p),
 		})
 	}
 	return entries
@@ -120,10 +121,24 @@ func (r *Registry) Enabled(id string) bool {
 		return false
 	}
 	r.mu.RLock()
-	_, exists := r.plugins[id]
+	p, exists := r.plugins[id]
 	load := r.loadEnabled
 	r.mu.RUnlock()
-	return exists && load != nil && load(id)
+	return exists && enabled(p, load)
+}
+
+func (r *Registry) enabled(p Plugin) bool {
+	if p.Definition.System {
+		return true
+	}
+	r.mu.RLock()
+	load := r.loadEnabled
+	r.mu.RUnlock()
+	return load != nil && load(p.Definition.ID)
+}
+
+func enabled(p Plugin, load LoadEnabledFunc) bool {
+	return p.Definition.System || (load != nil && load(p.Definition.ID))
 }
 
 // SetEnabled persists enablement for a known official plugin.
@@ -141,6 +156,9 @@ func (r *Registry) SetEnabled(id string, enabled bool) error {
 	if !p.Definition.Official {
 		return fmt.Errorf("%w: %s", ErrNotOfficial, id)
 	}
+	if p.Definition.System {
+		return fmt.Errorf("%w: %s", ErrSystemPlugin, id)
+	}
 	if save == nil {
 		return fmt.Errorf("%w: %s", ErrPersistenceUnavailable, id)
 	}
@@ -155,7 +173,7 @@ func (r *Registry) Navigation() []Navigation {
 	plugins := r.registered()
 	items := make([]Navigation, 0, len(plugins))
 	for _, p := range plugins {
-		if !p.Definition.Official || p.Definition.Navigation == nil || !r.Enabled(p.Definition.ID) {
+		if !p.Definition.Official || p.Definition.Navigation == nil || !r.enabled(p) {
 			continue
 		}
 		nav := *p.Definition.Navigation

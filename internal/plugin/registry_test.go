@@ -100,6 +100,29 @@ func TestRegistryCatalogNavigationAndPersistence(t *testing.T) {
 	}
 }
 
+func TestRegistrySystemPluginAlwaysEnabled(t *testing.T) {
+	registry, state := registryWithState()
+	p := testPlugin("system", true)
+	p.Definition.System = true
+	if err := registry.Register(p); err != nil {
+		t.Fatal(err)
+	}
+	if !registry.Enabled("system") || state["system"] {
+		t.Fatalf("system plugin enabled = %v, persisted = %v", registry.Enabled("system"), state["system"])
+	}
+	navigation := registry.Navigation()
+	if len(navigation) != 1 || navigation[0].PluginID != "system" {
+		t.Fatalf("system navigation = %+v", navigation)
+	}
+	if err := registry.SetEnabled("system", false); !errors.Is(err, plugin.ErrSystemPlugin) {
+		t.Fatalf("SetEnabled(system) error = %v", err)
+	}
+	catalog := registry.Catalog()
+	if len(catalog) != 1 || !catalog[0].Enabled || !catalog[0].System {
+		t.Fatalf("system catalog = %+v", catalog)
+	}
+}
+
 func TestRegistryNormalizeConfigIsolatedFromInputs(t *testing.T) {
 	registry := plugin.NewRegistry(nil, nil)
 	nested := map[string]any{"value": "definition"}

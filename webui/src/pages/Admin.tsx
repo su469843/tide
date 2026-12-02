@@ -99,8 +99,7 @@ interface Stats {
 const emptyForm = { name: "", slug: "", description: "", color: "cyan", icon: "", position: 0 }
 
 const UPLOAD_TYPE_OPTIONS: { key: string; label: string }[] = [
-  { key: "jpg", label: "JPG" },
-  { key: "jpeg", label: "JPEG" },
+  { key: "jpg", label: "JPG / JPEG" },
   { key: "png", label: "PNG" },
   { key: "gif", label: "GIF" },
   { key: "webp", label: "WebP" },
@@ -174,7 +173,7 @@ type Section =
   | "urls"
   | "settings"
 
-type SectionMeta = { key: Section; label: string; desc: string; icon: typeof Users; perm: string }
+type SectionMeta = { key: Section; label: string; desc: string; icon: typeof Users; perm: string | string[] }
 
 const sections: SectionMeta[] = [
   { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard, perm: "admin.access" },
@@ -193,7 +192,7 @@ const sections: SectionMeta[] = [
   { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
   { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
   { key: "interactions", label: "互动管理", desc: "签到、任务与互动数据", icon: CalendarCheck, perm: "content.manage" },
-  { key: "apps", label: "官方应用", desc: "管理随 Tide 提供的官方扩展", icon: Puzzle, perm: "settings.manage" },
+  { key: "apps", label: "应用中心", desc: "审核开发者与应用、管理内置扩展与分发设置", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
@@ -210,8 +209,11 @@ export function AdminPage() {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const rawTab = params.get("tab") as Section | null
-  const hasPerm = (perm: string) =>
-    !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes(perm))
+  const hasPerm = (perm: string | string[]) =>
+    !!user &&
+    (user.role === "admin" ||
+      !!user.permissions?.includes("*") ||
+      (Array.isArray(perm) ? perm.some((item) => user.permissions?.includes(item)) : !!user.permissions?.includes(perm)))
   const visibleSections = sections.filter((s) => hasPerm(s.perm))
   const themeSettingsAllowed = rawTab === "theme-settings" && hasPerm("theme.manage")
   const section: Section = themeSettingsAllowed
