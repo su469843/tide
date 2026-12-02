@@ -23,7 +23,7 @@ type cacheSettings struct {
 }
 
 func defaultCacheSettings() cacheSettings {
-	return cacheSettings{Driver: "memory", Addr: "127.0.0.1:6379", DB: 0, TTL: 10}
+	return cacheSettings{Driver: "memory", Addr: "127.0.0.1:6379", DB: 0, TTL: 300}
 }
 
 func (s *Server) cacheSettings() cacheSettings {
@@ -42,9 +42,9 @@ func (s *Server) cacheSettings() cacheSettings {
 	out.Password = store.GetSetting(db, "cache.password", "")
 	out.HasPassword = out.Password != ""
 	out.DB, _ = strconv.Atoi(store.GetSetting(db, "cache.db", "0"))
-	out.TTL, _ = strconv.Atoi(store.GetSetting(db, "cache.ttl", "10"))
+	out.TTL, _ = strconv.Atoi(store.GetSetting(db, "cache.ttl", "300"))
 	if out.TTL < 1 {
-		out.TTL = 10
+		out.TTL = 300
 	}
 	return out
 }

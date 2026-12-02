@@ -1,14 +1,15 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { api } from "@/lib/api"
-import type { User } from "@/lib/types"
+import { api, ApiError } from "@/lib/api"
+import type { AutoCheckinResult, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TideMark } from "@/components/TideMark"
-import { Captcha } from "@/components/Captcha"
+import { CaptchaDialog } from "@/components/CaptchaDialog"
+import { notifyAutoCheckin } from "@/components/AutoCheckinNotice"
 
 export function LoginPage() {
   const { site, setUser, refreshSite } = useApp()
@@ -19,27 +20,33 @@ export function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
-  const captchaOn = !!(site?.security?.enabled && site.security.login)
+  const [captchaOpen, setCaptchaOpen] = useState(false)
+  const pendingRef = useRef(false)
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setError("")
-    if (captchaOn && !captchaToken) {
-      setError("请先完成安全验证")
-      return
-    }
+  async function perform(token: string) {
     setLoading(true)
     try {
-      const user = await api<User>("/auth/login", { json: { identity, password, captchaToken: captchaToken || "" } })
+      const user = await api<User & { autoCheckin?: AutoCheckinResult }>("/auth/login", { json: { identity, password, captchaToken: token } })
       setUser(user)
+      if (user.autoCheckin) notifyAutoCheckin(user.autoCheckin, true)
       await refreshSite()
       navigate(next, { replace: true })
     } catch (e: any) {
+      if (token === "" && e instanceof ApiError && e.status === 400 && e.message.includes("安全验证")) {
+        pendingRef.current = true
+        setCaptchaOpen(true)
+        return
+      }
       setError(e.message || "登录失败")
     } finally {
       setLoading(false)
     }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setError("")
+    void perform("")
   }
 
   return (
@@ -69,13 +76,27 @@ export function LoginPage() {
               required
             />
           </div>
-          {captchaOn && <Captcha scene="login" onToken={setCaptchaToken} />}
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "登录中…" : "登录"}
           </Button>
         </form>
       </Card>
+
+      <CaptchaDialog
+        open={captchaOpen}
+        scene="login"
+        onOpenChange={(open) => {
+          setCaptchaOpen(open)
+          if (!open) pendingRef.current = false
+        }}
+        onPass={(token) => {
+          if (pendingRef.current) {
+            pendingRef.current = false
+            void perform(token)
+          }
+        }}
+      />
 
       <p className="mt-4 text-center text-sm text-muted-foreground">
         还没有账号？

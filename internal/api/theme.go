@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/store"
+	themeRegistry "github.com/hk0/tide/internal/theme"
 )
 
 var fabAllowed = []string{"home", "compose", "tags", "bookmarks", "me"}
@@ -21,6 +22,8 @@ type themeSettings struct {
 	ExternalLink   bool     `json:"externalLink"`
 	Logo           string   `json:"logo"`
 	Icon           string   `json:"icon"`
+	HeaderCode     string   `json:"headerCode"`
+	FooterCode     string   `json:"footerCode"`
 }
 
 func defaultTheme() themeSettings {
@@ -59,6 +62,8 @@ func readTheme(db *gorm.DB) themeSettings {
 	out.ExternalLink = store.GetSetting(db, "theme.external_link", "true") == "true"
 	out.Logo = store.GetSetting(db, "theme.logo", "")
 	out.Icon = store.GetSetting(db, "theme.icon", "")
+	out.HeaderCode = store.GetSetting(db, "theme.header_code", "")
+	out.FooterCode = store.GetSetting(db, "theme.footer_code", "")
 	return out
 }
 
@@ -94,6 +99,8 @@ type themeReq struct {
 	ExternalLink   bool     `json:"externalLink"`
 	Logo           string   `json:"logo"`
 	Icon           string   `json:"icon"`
+	HeaderCode     string   `json:"headerCode"`
+	FooterCode     string   `json:"footerCode"`
 }
 
 func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +136,12 @@ func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "站点图标需为 http(s) 链接或站内上传文件")
 		return
 	}
+	headerCode := strings.TrimSpace(req.HeaderCode)
+	footerCode := strings.TrimSpace(req.FooterCode)
+	if len([]rune(headerCode)) > 20000 || len([]rune(footerCode)) > 20000 {
+		fail(w, http.StatusBadRequest, "头部或页脚代码不能超过 20000 字")
+		return
+	}
 	raw, _ := json.Marshal(items)
 	db := s.DB()
 	store.SetSetting(db, "theme.fab_items", string(raw))
@@ -138,6 +151,102 @@ func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "theme.external_link", boolStr(req.ExternalLink))
 	store.SetSetting(db, "theme.logo", logo)
 	store.SetSetting(db, "theme.icon", icon)
+	store.SetSetting(db, "theme.header_code", headerCode)
+	store.SetSetting(db, "theme.footer_code", footerCode)
 	s.audit(currentUser(r).ID, "theme.update", "theme", 0, "更新主题配置")
+	s.invalidateSite()
 	ok(w, readTheme(db))
+}
+
+func readThemeConfigs(db *gorm.DB) map[string]map[string]any {
+	configs := map[string]map[string]any{}
+	if db == nil {
+		return configs
+	}
+	raw := strings.TrimSpace(store.GetSetting(db, "site.theme_configs", ""))
+	_ = json.Unmarshal([]byte(raw), &configs)
+	if configs == nil {
+		configs = map[string]map[string]any{}
+	}
+	return configs
+}
+
+func normalizedThemeConfigs(db *gorm.DB) map[string]any {
+	stored := readThemeConfigs(db)
+	out := map[string]any{}
+	for _, definition := range themeRegistry.Catalog() {
+		out[definition.ID] = themeRegistry.Config(definition.ID, stored[definition.ID])
+	}
+	return out
+}
+
+func activeThemeID(db *gorm.DB) string {
+	if db == nil {
+		return themeRegistry.DefaultID
+	}
+	return themeRegistry.Resolve(store.GetSetting(db, "site.active_theme", themeRegistry.DefaultID)).ID
+}
+
+func readActiveTheme(db *gorm.DB) map[string]any {
+	id := activeThemeID(db)
+	definition := themeRegistry.Resolve(id)
+	return map[string]any{
+		"id": id, "name": definition.Name, "description": definition.Description,
+		"light": definition.Light, "dark": definition.Dark,
+		"config": themeRegistry.Config(id, readThemeConfigs(db)[id]),
+	}
+}
+
+func adminThemeCatalog(db *gorm.DB) map[string]any {
+	return map[string]any{
+		"items": themeRegistry.Catalog(), "activeId": activeThemeID(db), "configs": normalizedThemeConfigs(db),
+	}
+}
+
+func (s *Server) adminThemes(w http.ResponseWriter, r *http.Request) {
+	ok(w, adminThemeCatalog(s.DB()))
+}
+
+func (s *Server) updateThemes(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ActiveID string         `json:"activeId"`
+		ThemeID  string         `json:"themeId"`
+		Config   map[string]any `json:"config"`
+	}
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	req.ActiveID = strings.TrimSpace(req.ActiveID)
+	req.ThemeID = strings.TrimSpace(req.ThemeID)
+	if req.ActiveID == "" && req.ThemeID == "" {
+		fail(w, http.StatusBadRequest, "请选择主题或提供主题配置")
+		return
+	}
+	if req.ActiveID != "" {
+		if _, found := themeRegistry.Lookup(req.ActiveID); !found {
+			fail(w, http.StatusBadRequest, "主题不存在")
+			return
+		}
+	}
+	if req.ThemeID != "" {
+		if _, found := themeRegistry.Lookup(req.ThemeID); !found {
+			fail(w, http.StatusBadRequest, "主题不存在")
+			return
+		}
+	}
+	db := s.DB()
+	if req.ActiveID != "" {
+		store.SetSetting(db, "site.active_theme", themeRegistry.Resolve(req.ActiveID).ID)
+	}
+	if req.ThemeID != "" {
+		configs := readThemeConfigs(db)
+		id := themeRegistry.Resolve(req.ThemeID).ID
+		configs[id] = themeRegistry.Config(id, req.Config)
+		raw, _ := json.Marshal(configs)
+		store.SetSetting(db, "site.theme_configs", string(raw))
+	}
+	s.audit(currentUser(r).ID, "theme.select", "theme", 0, "更新主题选择或独立配置")
+	s.invalidateSite()
+	ok(w, adminThemeCatalog(db))
 }

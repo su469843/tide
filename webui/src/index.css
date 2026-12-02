@@ -151,6 +151,27 @@
     text-decoration-thickness: 1px;
   }
 
+  .feed-immersive {
+    isolation: isolate;
+  }
+  .feed-immersive:hover {
+    background: transparent;
+  }
+  .feed-immersive-bg {
+    z-index: 0;
+    opacity: 0.55;
+  }
+  .feed-immersive-mask {
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      var(--color-background) 0%,
+      color-mix(in oklab, var(--color-background) 92%, transparent) 48%,
+      color-mix(in oklab, var(--color-background) 42%, transparent) 78%,
+      color-mix(in oklab, var(--color-background) 6%, transparent) 100%
+    );
+  }
+
   .markdown-body {
     line-height: 1.85;
     font-size: 0.96rem;
@@ -167,6 +188,7 @@
     line-height: 1.4;
     margin-top: 1.6em;
     margin-bottom: 0.5em;
+    scroll-margin-top: 88px;
   }
   .markdown-body h1 { font-size: 1.42em; }
   .markdown-body h2 { font-size: 1.24em; }
@@ -232,18 +254,385 @@
 }
 
 .markdown-body .tide-media {
-  margin: 1.1em 0;
+  margin: 1.35em 0;
 }
 .markdown-body .tide-media iframe,
 .markdown-body .tide-media video {
   width: 100%;
   aspect-ratio: 16 / 9;
+  max-height: 72vh;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: calc(var(--radius-md) + 4px);
   background: #000;
+  object-fit: contain;
+  box-shadow: 0 18px 46px -28px rgba(0, 0, 0, 0.55);
+}
+.markdown-body .tide-media-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-md) + 4px);
+  background: var(--color-surface);
 }
 .markdown-body .tide-media audio {
   width: 100%;
+  height: 42px;
+  accent-color: var(--color-foreground);
+}
+.markdown-body .tide-media-download {
+  align-self: flex-end;
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+}
+.markdown-body .tide-media-download:hover {
+  color: var(--color-foreground);
+}
+
+/* Artplayer 视频播放器（移植自 bbs.lc 旧主题的定制皮肤） */
+.markdown-body .tide-dplayer {
+  position: relative;
+  width: 100%;
+  margin: 1.35em 0;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-md) + 4px);
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 16 / 9;
+  box-shadow: 0 18px 46px -28px rgba(0, 0, 0, 0.55);
+}
+.markdown-body .tide-dplayer .art-video-player {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  background: #000;
+  border-radius: inherit;
+  overflow: hidden;
+  font-family: inherit;
+}
+.markdown-body .tide-dplayer .art-video-player .art-video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+  background: #000;
+}
+.markdown-body .tide-dplayer video {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  object-fit: contain;
+  background: #000;
+}
+.markdown-body .tide-dplayer .art-currentTime,
+.markdown-body .tide-dplayer .art-duration {
+  font-variant-numeric: tabular-nums;
+}
+.markdown-body .tide-dplayer .art-control-progress {
+  padding: 0 10px;
+}
+.markdown-body .tide-dplayer .art-progress-played,
+.markdown-body .tide-dplayer .art-volume-current {
+  background-color: var(--color-foreground) !important;
+}
+.markdown-body .tide-dplayer .art-state {
+  background: none;
+}
+.markdown-body .tide-dplayer .art-bottom {
+  z-index: 80 !important;
+  pointer-events: none !important;
+}
+.markdown-body .tide-dplayer .art-bottom .art-controls,
+.markdown-body .tide-dplayer .art-bottom .art-progress {
+  transform: translateY(0) !important;
+  pointer-events: auto !important;
+}
+.markdown-body .tide-dplayer .art-loading,
+.markdown-body .tide-dplayer .art-mask,
+.markdown-body .tide-dplayer .art-layers {
+  z-index: 40 !important;
+  pointer-events: none !important;
+}
+
+/* 音乐播放器卡片 */
+.markdown-body .tide-music {
+  display: block;
+  margin: 1.35em 0;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-md) + 4px);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.markdown-body .tide-music-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.9rem 1rem;
+}
+.markdown-body .tide-music-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 8% 20%, rgba(0, 0, 0, 0.05), transparent 55%);
+  pointer-events: none;
+}
+.dark .markdown-body .tide-music-card::before {
+  background: radial-gradient(circle at 8% 20%, rgba(255, 255, 255, 0.06), transparent 55%);
+}
+.markdown-body .tide-music-disc {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: #fff;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.18), transparent 34%),
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 4px),
+    radial-gradient(circle, #3b4150 0%, #20242f 55%, #11141c 100%);
+  box-shadow: 0 4px 12px rgba(15, 18, 27, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.markdown-body .tide-music-disc::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f4f5f9 0%, #dde0e8 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.markdown-body .tide-music-note {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  line-height: 1;
+  color: #111;
+}
+.markdown-body .tide-music-card[data-state="playing"] .tide-music-disc {
+  animation: tide-music-spin 4s linear infinite;
+  box-shadow: 0 8px 20px rgba(15, 18, 27, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+@keyframes tide-music-spin {
+  to { transform: rotate(360deg); }
+}
+.markdown-body .tide-music-main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.markdown-body .tide-music-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.markdown-body .tide-music-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+.markdown-body .tide-music-source {
+  flex: 0 0 auto;
+  font-size: 0.68rem;
+  color: var(--color-muted-foreground);
+}
+.markdown-body .tide-music-range {
+  --pct: 0%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.markdown-body .tide-music-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-foreground) 0 var(--pct), var(--color-border) var(--pct) 100%);
+}
+.markdown-body .tide-music-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+.markdown-body .tide-music-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-foreground);
+}
+.markdown-body .tide-music-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--color-background);
+  border: 2px solid var(--color-foreground);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+.markdown-body .tide-music-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-background);
+  border: 2px solid var(--color-foreground);
+}
+.markdown-body .tide-music-times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted-foreground);
+}
+.markdown-body .tide-music-toggle {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--color-background);
+  background: var(--color-foreground);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.markdown-body .tide-music-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+.markdown-body .tide-music-toggle:hover {
+  transform: scale(1.06);
+}
+.markdown-body .tide-music-card[data-state="playing"] .tide-music-toggle {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-foreground) 12%, transparent);
+}
+.markdown-body .tide-music-card[data-state="error"] .tide-music-toggle {
+  background: var(--color-destructive);
+  color: #fff;
+}
+.markdown-body .tide-music-foot {
+  padding: 0 1rem 0.7rem;
+  font-size: 0.65rem;
+  color: var(--color-muted-foreground);
+}
+.markdown-body .tide-music-download {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.markdown-body .tide-music-audio {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .markdown-body .tide-dplayer {
+    margin: 1em 0;
+    border-radius: var(--radius-md);
+  }
+  .markdown-body .tide-dplayer .art-video-player .art-control-pip,
+  .markdown-body .tide-dplayer .art-video-player .art-control-fullscreenWeb {
+    display: none !important;
+  }
+  .markdown-body .tide-dplayer .art-video-player .art-controls,
+  .markdown-body .tide-dplayer .art-video-player .art-controls-left,
+  .markdown-body .tide-dplayer .art-video-player .art-controls-right {
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+  .markdown-body .tide-dplayer .art-video-player .art-controls-left .art-control-time {
+    min-width: 0 !important;
+    overflow: hidden;
+  }
+  .markdown-body .tide-music-card {
+    gap: 0.7rem;
+    padding: 0.75rem 0.8rem;
+  }
+  .markdown-body .tide-music-disc {
+    width: 42px;
+    height: 42px;
+  }
+  .markdown-body .tide-music-disc::before {
+    inset: 10px;
+  }
+  .markdown-body .tide-music-toggle {
+    width: 38px;
+    height: 38px;
+  }
+  .markdown-body .tide-music-source {
+    display: none;
+  }
+  .markdown-body .tide-music-foot {
+    padding: 0 0.8rem 0.6rem;
+  }
+}
+.markdown-body .tide-toc {
+  margin: 1.2em 0 1.6em;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: 0.9rem;
+}
+.markdown-body .tide-toc summary {
+  cursor: pointer;
+  padding: 0.7rem 1rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+  list-style: none;
+}
+.markdown-body .tide-toc summary::-webkit-details-marker {
+  display: none;
+}
+.markdown-body .tide-toc summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 0.45rem;
+  transition: transform 0.15s ease;
+}
+.markdown-body .tide-toc[open] summary::before {
+  transform: rotate(90deg);
+}
+.markdown-body .tide-toc ul {
+  margin: 0;
+  padding: 0 1rem 0.85rem 1.9rem;
+  list-style: none;
+}
+.markdown-body .tide-toc li {
+  margin: 0.2rem 0;
+}
+.markdown-body .tide-toc .tide-toc-3 {
+  padding-left: 1rem;
+  font-size: 0.85rem;
+}
+.markdown-body .tide-toc a {
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+}
+.markdown-body .tide-toc a:hover {
+  color: var(--color-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .markdown-body .tide-embed {
   position: relative;

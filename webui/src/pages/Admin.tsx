@@ -28,6 +28,8 @@ import {
   Palette,
   Images,
   ExternalLink,
+  CalendarCheck,
+  Puzzle,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
@@ -58,7 +60,12 @@ import { ModerationSection } from "@/pages/admin/ModerationSection"
 import { SecuritySection } from "@/pages/admin/SecuritySection"
 import { LinksSection } from "@/pages/admin/LinksSection"
 import { CacheSection } from "@/pages/admin/CacheSection"
+import { InteractionsSection } from "@/pages/admin/InteractionsSection"
+import { UrlSection } from "@/pages/admin/UrlSection"
+import { AppsSection } from "@/pages/admin/AppsSection"
+import { SystemUpdate } from "@/pages/admin/SystemUpdate"
 import { SYSTEM_NAME, SYSTEM_OFFICIAL_LABEL, SYSTEM_OFFICIAL_URL, SYSTEM_REPO_LABEL, SYSTEM_REPO_URL } from "@/lib/site-meta"
+import { topicHashPath } from "@/lib/topic-link"
 import { cn } from "@/lib/utils"
 
 const COLORS = ["sky", "violet", "emerald", "amber", "rose", "cyan"]
@@ -162,6 +169,9 @@ type Section =
   | "groups"
   | "links"
   | "cache"
+  | "interactions"
+  | "apps"
+  | "urls"
   | "settings"
 
 type SectionMeta = { key: Section; label: string; desc: string; icon: typeof Users; perm: string }
@@ -169,7 +179,6 @@ type SectionMeta = { key: Section; label: string; desc: string; icon: typeof Use
 const sections: SectionMeta[] = [
   { key: "overview", label: "概览", desc: "站点运行与内容概况", icon: LayoutDashboard, perm: "admin.access" },
   { key: "theme", label: "主题管理", desc: "浏览当前启用的前台主题", icon: Palette, perm: "theme.manage" },
-  { key: "theme-settings", label: "主题设置", desc: "配置当前主题的品牌、悬浮菜单、配图与暗色动画", icon: Palette, perm: "theme.manage" },
   { key: "media", label: "媒体库", desc: "筛选图片并清理未关联文件", icon: Images, perm: "media.manage" },
   { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText, perm: "content.manage" },
   { key: "moderation", label: "内容审核", desc: "敏感词拦截与云端审核策略", icon: Shield, perm: "content.manage" },
@@ -183,26 +192,33 @@ const sections: SectionMeta[] = [
   { key: "security", label: "安全管理", desc: "本地行为验证与登录注册防护", icon: Shield, perm: "settings.manage" },
   { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
   { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
+  { key: "interactions", label: "互动管理", desc: "签到、任务与互动数据", icon: CalendarCheck, perm: "content.manage" },
+  { key: "apps", label: "官方应用", desc: "管理随 Tide 提供的官方扩展", icon: Puzzle, perm: "settings.manage" },
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
 const sectionGroups: { label: string; keys: Section[] }[] = [
-  { label: "运营", keys: ["overview", "theme", "media", "content", "moderation", "categories", "tags", "emojis", "links"] },
-  { label: "社区", keys: ["members", "groups", "reports"] },
-  { label: "系统", keys: ["audit", "security", "cache", "settings"] },
+  { label: "概览", keys: ["overview"] },
+  { label: "内容", keys: ["content", "categories", "tags", "emojis", "media", "moderation"] },
+  { label: "社区", keys: ["interactions", "members", "groups", "reports"] },
+  { label: "站点", keys: ["links", "theme"] },
+  { label: "系统", keys: ["apps", "security", "cache", "audit", "settings"] },
 ]
 
 export function AdminPage() {
-  const { user } = useApp()
+  const { user, refreshSite } = useApp()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const rawTab = params.get("tab") as Section | null
   const hasPerm = (perm: string) =>
     !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes(perm))
   const visibleSections = sections.filter((s) => hasPerm(s.perm))
-  const section: Section = visibleSections.some((s) => s.key === rawTab)
-    ? (rawTab as Section)
-    : visibleSections[0]?.key ?? "overview"
+  const themeSettingsAllowed = rawTab === "theme-settings" && hasPerm("theme.manage")
+  const section: Section = themeSettingsAllowed
+    ? "theme-settings"
+    : visibleSections.some((s) => s.key === rawTab)
+      ? (rawTab as Section)
+      : visibleSections[0]?.key ?? "overview"
 
   const [stats, setStats] = useState<Stats | null>(null)
   const [cats, setCats] = useState<Category[]>([])
@@ -224,6 +240,7 @@ export function AdminPage() {
     seoBingVerify: "",
     seoNoindex: false,
     visibility: "public",
+    permalink: "default",
     uploads: DEFAULT_UPLOAD_SETTINGS,
     smtp: DEFAULT_SMTP_SETTINGS,
   })
@@ -255,6 +272,7 @@ export function AdminPage() {
         seoBingVerify: "",
         seoNoindex: false,
         visibility: "public",
+        permalink: "default",
         uploads: DEFAULT_UPLOAD_SETTINGS,
         smtp: DEFAULT_SMTP_SETTINGS,
       }
@@ -279,6 +297,7 @@ export function AdminPage() {
               seoBingVerify: string
               seoNoindex: boolean
               visibility: string
+              permalink: string
               uploads: UploadSettings
               smtp: SMTPSettings
             }>("/admin/settings")
@@ -376,7 +395,7 @@ export function AdminPage() {
     }
   }
 
-  async function moderateTopic(t: Topic, patch: { pinned?: boolean; locked?: boolean }) {
+  async function moderateTopic(t: Topic, patch: { pinScope?: Topic["pinScope"]; locked?: boolean }) {
     try {
       const updated = await api<Topic>(`/admin/topics/${t.id}`, { method: "PUT", json: patch })
       setTopics((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...updated } : x)))
@@ -412,13 +431,16 @@ export function AdminPage() {
     e.preventDefault()
     try {
       await api("/admin/settings", { method: "PUT", json: settings })
+      await refreshSite()
       toast.success("系统设置已保存")
     } catch (e: any) {
       toast.error(e.message || "保存失败")
     }
   }
 
-  const current = visibleSections.find((s) => s.key === section)!
+  const current =
+    visibleSections.find((s) => s.key === section) ||
+    ({ key: "theme-settings", label: "主题设置", desc: "配置当前主题的品牌、悬浮菜单、配图与暗色动画", icon: Palette, perm: "theme.manage" } as SectionMeta)
 
   return (
     <div className="min-h-dvh bg-background">
@@ -524,6 +546,10 @@ export function AdminPage() {
             <LinksSection />
           ) : section === "cache" ? (
             <CacheSection />
+          ) : section === "interactions" ? (
+            <InteractionsSection />
+          ) : section === "apps" ? (
+            <AppsSection />
           ) : (
             <SettingsSection settings={settings} setSettings={setSettings} onSave={saveSettings} />
           )}
@@ -751,7 +777,7 @@ function ContentSection({
   topics: Topic[]
   cats: Category[]
   onRemove: (t: Topic) => void
-  onModerate: (t: Topic, patch: { pinned?: boolean; locked?: boolean }) => void
+  onModerate: (t: Topic, patch: { pinScope?: Topic["pinScope"]; locked?: boolean }) => void
   onEdit: (t: Topic, patch: { title: string; body: string; tags: string[]; categoryId?: number }) => Promise<void>
 }) {
   const toast = useToast()
@@ -864,7 +890,7 @@ function ContentSection({
             {topics.map((t) => (
               <div key={t.id} className="flex items-start gap-3 py-3.5">
                 <div className="min-w-0 flex-1">
-                  <Link to={`/t/${t.id}`} className="line-clamp-2 text-sm font-medium leading-snug hover:underline hover:underline-offset-4">
+                  <Link to={topicHashPath(t.id)} className="line-clamp-2 text-sm font-medium leading-snug hover:underline hover:underline-offset-4">
                     {t.title}
                   </Link>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -885,16 +911,16 @@ function ContentSection({
                   >
                     <Pencil className="size-4" />
                   </button>
-                  <button
-                    onClick={() => onModerate(t, { pinned: !t.pinned })}
-                    className={cn(
-                      "grid size-9 place-items-center rounded-lg transition-colors hover:bg-secondary",
-                      t.pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                    )}
-                    aria-label={t.pinned ? "取消置顶" : "置顶"}
+                  <select
+                    value={t.pinScope || (t.pinned ? "global" : "none")}
+                    onChange={(e) => onModerate(t, { pinScope: e.target.value as Topic["pinScope"] })}
+                    className="h-8 max-w-[92px] rounded-lg border border-border bg-background px-1.5 text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground"
+                    aria-label="置顶范围"
                   >
-                    <Pin className={cn("size-4", t.pinned && "fill-current")} />
-                  </button>
+                    <option value="none">不置顶</option>
+                    <option value="category">版块置顶</option>
+                    <option value="global">全站置顶</option>
+                  </select>
                   <button
                     onClick={() => onModerate(t, { locked: !t.locked })}
                     className={cn(
@@ -932,7 +958,7 @@ function ContentSection({
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   <span>{displayName(p.user)}</span>
                   <span>·</span>
-                  <Link to={`/t/${p.topicId}#p${p.id}`} className="hover:text-foreground hover:underline">
+                  <Link to={topicHashPath(p.topicId, p.id)} className="hover:text-foreground hover:underline">
                     主题 #{p.topicId} · {p.floor} 楼
                   </Link>
                   <span>·</span>
@@ -1985,38 +2011,52 @@ function MembersSection({
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-4 flex items-center justify-between gap-3">
         <p className="text-[13px] text-muted-foreground">共 {users.length} 位成员</p>
-        <Button size="sm" className="h-9 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
+        <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
           <Plus className="size-3.5" /> 新增成员
         </Button>
       </div>
-      <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:flex">
-        <span className="flex-1">成员</span>
-        <span className="w-28">用户组</span>
-        <span className="w-20">状态</span>
-        <span className="w-24">加入时间</span>
-        <span className="w-40 text-right">操作</span>
+      <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_112px_72px_96px_208px]">
+        <span>成员</span>
+        <span>用户组</span>
+        <span>状态</span>
+        <span>加入时间</span>
+        <span className="text-right">操作</span>
       </div>
       <div className="divide-y divide-border">
         {users.map((u) => (
-          <div key={u.id} className="flex flex-wrap items-center gap-3 py-3.5 md:flex-nowrap">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <UserAvatar user={u} className="size-8" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{displayName(u)}</p>
-                <p className="text-xs text-muted-foreground">
+          <div
+            key={u.id}
+            className="flex flex-col gap-3 py-4 md:grid md:grid-cols-[minmax(0,1fr)_112px_72px_96px_208px] md:items-center md:gap-3 md:py-3.5"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <UserAvatar user={u} className="size-9 md:size-8" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="truncate text-sm font-medium">{displayName(u)}</p>
+                  <span
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[10px] md:hidden",
+                      u.status === "active" ? "bg-secondary text-muted-foreground" : "bg-destructive/10 text-destructive",
+                    )}
+                  >
+                    {u.status === "active" ? "正常" : "禁用"}
+                  </span>
+                </div>
+                <p className="truncate text-xs text-muted-foreground">
                   UID {u.id}
-                  {u.status !== "active" && " · 已禁用"}
+                  {u.username ? ` · @${u.username}` : ""}
                 </p>
               </div>
             </div>
-            <div className="w-28">
+            <div className="flex items-center gap-2 md:block">
+              <span className="w-12 shrink-0 text-[11px] text-muted-foreground md:hidden">用户组</span>
               <select
                 value={u.groupId || u.group?.id || 0}
                 onChange={(e) => onUpdate(u, { groupId: Number(e.target.value) })}
                 disabled={u.id === me.id}
-                className="h-8 w-full rounded-lg border border-input bg-background px-1.5 text-[13px] disabled:opacity-60"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-[13px] disabled:opacity-60 md:w-full md:px-1.5"
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -2025,41 +2065,39 @@ function MembersSection({
                 ))}
               </select>
             </div>
-            <div className="hidden w-20 md:block">
+            <div className="hidden md:block">
               <span className="text-[13px] text-muted-foreground">{u.status === "active" ? "正常" : "禁用"}</span>
             </div>
-            <div className="hidden w-24 text-xs text-muted-foreground md:block">
+            <div className="hidden text-xs text-muted-foreground md:block">
               {new Date(u.createdAt).toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
             </div>
-            <div className="flex w-40 items-center justify-end gap-0.5">
+            <div className="flex items-center gap-1 border-t border-border/60 pt-3 md:w-full md:justify-end md:border-0 md:pt-0">
               <Button
                 variant="ghost"
-                size="icon"
-                className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
-                aria-label={`编辑 ${displayName(u)} 的资料`}
+                size="sm"
+                className="h-8 flex-1 rounded-lg px-2 text-[12px] md:flex-none md:px-2.5"
                 onClick={() => {
                   setEditUser(u)
                   setEditForm({ nickname: u.nickname || "", email: u.email || "" })
                 }}
               >
-                <Pencil className="size-3.5" />
+                <Pencil className="size-3.5" /> 编辑
               </Button>
               <Button
                 variant="ghost"
-                size="icon"
-                className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
-                aria-label={`重置 ${displayName(u)} 的密码`}
+                size="sm"
+                className="h-8 flex-1 rounded-lg px-2 text-[12px] md:flex-none md:px-2.5"
                 onClick={() => {
                   setPassword("")
                   setResetUser(u)
                 }}
               >
-                <KeyRound className="size-3.5" />
+                <KeyRound className="size-3.5" /> 密码
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 rounded-lg px-2 text-[13px]"
+                className="h-8 flex-1 rounded-lg px-2 text-[12px] md:flex-none md:px-2.5"
                 disabled={u.id === me.id}
                 onClick={() => onUpdate(u, { status: u.status === "active" ? "banned" : "active" })}
               >
@@ -2068,7 +2106,7 @@ function MembersSection({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
+                className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-destructive"
                 aria-label={`删除 ${displayName(u)}`}
                 disabled={u.id === me.id}
                 onClick={() => deleteMember(u)}
@@ -2556,6 +2594,7 @@ function SettingsSection({
     seoBingVerify: string
     seoNoindex: boolean
     visibility: string
+    permalink: string
     uploads: UploadSettings
     smtp: SMTPSettings
   }
@@ -2575,6 +2614,7 @@ function SettingsSection({
     seoBingVerify: string
     seoNoindex: boolean
     visibility: string
+    permalink: string
     uploads: UploadSettings
     smtp: SMTPSettings
   }) => void
@@ -2582,7 +2622,7 @@ function SettingsSection({
 }) {
   const { site } = useApp()
   const toast = useToast()
-  const [tab, setTab] = useState<"basic" | "account" | "upload" | "mail" | "seo" | "system">("basic")
+  const [tab, setTab] = useState<"basic" | "account" | "upload" | "mail" | "seo" | "url" | "system">("basic")
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [mailTo, setMailTo] = useState("")
   const [mailTesting, setMailTesting] = useState(false)
@@ -2703,19 +2743,20 @@ function SettingsSection({
     { key: "upload" as const, label: "附件策略" },
     { key: "mail" as const, label: "邮件通知" },
     { key: "seo" as const, label: "SEO 优化" },
+    { key: "url" as const, label: "地址与跳转" },
     { key: "system" as const, label: "系统信息" },
   ]
 
   return (
     <div className="max-w-xl">
-      <div className="mb-5 flex items-center gap-1.5 border-b border-border pb-3">
+      <div className="mb-5 flex items-center gap-1.5 overflow-x-auto border-b border-border pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
             className={cn(
-              "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
+              "shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
               tab === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -2725,6 +2766,7 @@ function SettingsSection({
       </div>
 
       {tab === "system" ? (
+        <div className="space-y-4">
         <div className="divide-y divide-border rounded-xl border border-border text-[13px]">
           <div className="flex items-center justify-between gap-4 px-4 py-3">
             <span className="text-muted-foreground">系统名称</span>
@@ -2766,6 +2808,36 @@ function SettingsSection({
           </div>
           <div className="px-4 py-3 text-xs leading-relaxed text-muted-foreground">
             系统级配置集中在此处管理；版块、表情、成员、举报等内容运营能力位于对应独立模块中。
+          </div>
+        </div>
+        <SystemUpdate />
+        </div>
+      ) : tab === "url" ? (
+        <div className="space-y-6">
+          <form onSubmit={onSave} className="space-y-4">
+            <div className="space-y-2 rounded-xl border border-border p-3.5">
+              <Label htmlFor="permalink">主题固定链接</Label>
+              <select
+                id="permalink"
+                value={settings.permalink}
+                onChange={(e) => setSettings({ ...settings, permalink: e.target.value })}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <option value="default">/t/{"{id}"} — 简洁（默认）</option>
+                <option value="archives">/archives/{"{id}"}.html — 归档样式</option>
+                <option value="thread">/thread-{"{id}"}.html — 论坛样式</option>
+                <option value="topic">/topic/{"{id}"} — 目录样式</option>
+              </select>
+              <p className="text-xs text-muted-foreground">
+                伪静态地址不依赖服务器重写规则，由 Tide 直接响应；旧地址仍可访问并自动规范到新地址。修改后 sitemap、RSS 与分享链接会同步更新。
+              </p>
+            </div>
+            <Button type="submit" className="h-9 rounded-lg px-4 text-[13px]">
+              保存设置
+            </Button>
+          </form>
+          <div className="border-t border-border pt-6">
+            <UrlSection />
           </div>
         </div>
       ) : (

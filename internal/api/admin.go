@@ -43,6 +43,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"seoNoindex":       store.GetSetting(db, "site.seo_noindex", "false") == "true",
 		"uploads":          readUploadSettings(db),
 		"visibility":       readContentVisibility(db),
+		"permalink":        readPermalink(db),
 		"smtp":             publicSMTP(db),
 	})
 }
@@ -63,6 +64,7 @@ type settingsReq struct {
 	SeoBingVerify    string         `json:"seoBingVerify"`
 	SeoNoindex       bool           `json:"seoNoindex"`
 	Visibility       string         `json:"visibility"`
+	Permalink        string         `json:"permalink"`
 	Uploads          uploadSettings `json:"uploads"`
 	SMTP             smtpSettings   `json:"smtp"`
 }
@@ -142,6 +144,7 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 		smtpCfg.Password = store.GetSetting(s.DB(), "mail.password", "")
 	}
 	visibility := normalizeVisibility(req.Visibility)
+	permalink := normalizePermalink(req.Permalink)
 	if req.Uploads.Global.MaxMB > 0 || len(req.Uploads.Global.Types) > 0 {
 		global := uploadLimits{
 			MaxMB: uploadMax(strconv.Itoa(req.Uploads.Global.MaxMB)),
@@ -192,6 +195,7 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "site.seo_bing_verify", bingVerify)
 	store.SetSetting(db, "site.seo_noindex", boolStr(req.SeoNoindex))
 	store.SetSetting(db, "content.visibility", visibility)
+	store.SetSetting(db, "site.permalink", permalink)
 	saveSMTPSettings(db, smtpCfg)
 	s.cfg.SiteName = req.Name
 	s.cfg.Tagline = req.Tagline

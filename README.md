@@ -7,13 +7,14 @@
 
 ## 特性
 
-- 版块、主题、回复、点赞，支持 Markdown（goldmark 渲染 + bluemonday 过滤）
-- 会话登录（bcrypt 密码哈希、HttpOnly Cookie）
-- 管理后台：站点设置、版块管理、用户管理、内容删除
+- 版块、主题、回复、点赞、收藏、通知与两级楼中楼，支持 Markdown（goldmark 渲染 + bluemonday 过滤）
+- 会话登录（bcrypt 密码哈希、HttpOnly Cookie）、每日签到与本地位图行为验证
+- 管理后台：内容、版块、成员、互动、主题、官方应用、行为验证、缓存、URL 跳转与系统设置
 - 首装向导 `/install`，支持 SQLite / MySQL / PostgreSQL
 - 单文件部署：前端构建产物通过 `//go:embed` 打进二进制
-- 明暗双主题，极简黑白排版与响应式布局
-- 无外部服务依赖，SQLite 开箱即用
+- 内置主题库（潮汐 / 暖阳）与编译期官方插件系统，默认无外部服务依赖
+- 服务端 SEO 与 SPA 路由级 title、description、canonical、Open Graph、JSON-LD
+- 明暗双主题，极简黑白排版与响应式布局，SQLite 开箱即用
 
 ## 技术栈
 
@@ -74,6 +75,8 @@ export TIDE_ADMIN_PASSWORD='请替换为强密码'
 │   ├── config/                 # data/config.json 的读写与默认值
 │   ├── store/                  # GORM 模型、连接、迁移、种子数据
 │   ├── render/                 # Markdown 渲染与 XSS 过滤
+│   ├── theme/                  # 内置主题注册表与设计令牌
+│   ├── plugin/                 # 编译期插件注册表与官方应用
 │   └── api/                    # 路由、中间件、JSON 接口
 ├── webui/
 │   ├── embed.go                # //go:embed all:dist
@@ -87,7 +90,8 @@ export TIDE_ADMIN_PASSWORD='请替换为强密码'
 - `docs/API.md` HTTP 接口说明
 - `docs/DEPLOYMENT.md` 部署、反向代理与升级
 - `docs/THEMES.md` 主题与设计令牌
-- `docs/PLUGINS.md` 扩展与插件设计
+- `docs/PLUGINS.md` 编译期插件与官方应用开发
+- `docs/MIGRATION.md` 旧社区账号、内容与链接迁移
 - `docs/ROADMAP.md` 路线图
 - `docs/ADMIN_PLAN.md` 管理后台信息架构与建设计划
 

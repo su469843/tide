@@ -3,6 +3,8 @@ package store
 import (
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type UserGroup struct {
@@ -89,17 +91,19 @@ type User struct {
 	Status       string     `gorm:"size:16;default:active" json:"status"`
 	TopicCount   int        `json:"topicCount"`
 	PostCount    int        `json:"postCount"`
+	Points       int        `json:"points"`
 	CreatedAt    time.Time  `json:"createdAt"`
 	LastSeenAt   time.Time  `json:"lastSeenAt"`
 }
 
 type Session struct {
-	Token     string    `gorm:"primaryKey;size:64"`
-	UserID    uint      `gorm:"index;not null"`
-	ExpiresAt time.Time `gorm:"index"`
-	IP        string    `gorm:"size:64"`
-	UserAgent string    `gorm:"size:255"`
-	CreatedAt time.Time
+	Token      string    `gorm:"primaryKey;size:64"`
+	UserID     uint      `gorm:"index;not null"`
+	ExpiresAt  time.Time `gorm:"index"`
+	IP         string    `gorm:"size:64"`
+	UserAgent  string    `gorm:"size:255"`
+	CheckInDay string    `gorm:"size:10;index"`
+	CreatedAt  time.Time
 }
 
 type Category struct {
@@ -123,6 +127,7 @@ type Topic struct {
 	BodyHTML       string    `gorm:"type:text" json:"bodyHtml"`
 	Cover          string    `gorm:"-" json:"cover,omitempty"`
 	Pinned         bool      `json:"pinned"`
+	PinScope       string    `gorm:"size:16;default:none;index" json:"pinScope"`
 	Locked         bool      `json:"locked"`
 	Visibility     string    `gorm:"size:16;default:public" json:"visibility"`
 	Gated          bool      `gorm:"-" json:"gated,omitempty"`
@@ -140,6 +145,40 @@ type Topic struct {
 	Tags           []Tag     `gorm:"many2many:topic_tags;" json:"tags,omitempty"`
 }
 
+const (
+	PinNone     = "none"
+	PinCategory = "category"
+	PinGlobal   = "global"
+)
+
+func NormalizePinScope(scope string) string {
+	switch strings.ToLower(strings.TrimSpace(scope)) {
+	case PinCategory:
+		return PinCategory
+	case PinGlobal:
+		return PinGlobal
+	default:
+		return PinNone
+	}
+}
+
+func (t *Topic) SetPinScope(scope string) {
+	t.PinScope = NormalizePinScope(scope)
+	t.Pinned = t.PinScope != PinNone
+}
+
+func (t *Topic) AfterFind(_ *gorm.DB) error {
+	if strings.TrimSpace(t.PinScope) == "" {
+		if t.Pinned {
+			t.PinScope = PinGlobal
+		} else {
+			t.PinScope = PinNone
+		}
+	}
+	t.SetPinScope(t.PinScope)
+	return nil
+}
+
 type Post struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
 	TopicID   uint      `gorm:"index;index:idx_posts_topic_floor,priority:1;not null" json:"topicId"`
@@ -147,12 +186,15 @@ type Post struct {
 	RawBody   string    `gorm:"type:text" json:"rawBody"`
 	BodyHTML  string    `gorm:"type:text" json:"bodyHtml"`
 	Floor     int       `gorm:"index:idx_posts_topic_floor,priority:3" json:"floor"`
+	ParentID  uint      `gorm:"index" json:"parentId"`
+	ReplyToID uint      `json:"replyToId"`
 	LikeCount int       `json:"likeCount"`
 	Deleted   bool      `gorm:"index;index:idx_posts_topic_floor,priority:2" json:"-"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	User      *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	Topic     *Topic    `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
+	ReplyTo   *User     `gorm:"-" json:"replyTo,omitempty"`
 }
 
 type Reaction struct {
@@ -250,4 +292,47 @@ type EmojiItem struct {
 	Position  int       `gorm:"default:0" json:"position"`
 	Enabled   bool      `gorm:"default:true" json:"enabled"`
 	CreatedAt time.Time `json:"createdAt"`
+}
+
+type CheckIn struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    uint      `gorm:"uniqueIndex:idx_checkin_user_day;not null" json:"userId"`
+	Day       string    `gorm:"uniqueIndex:idx_checkin_user_day;size:10;not null" json:"day"`
+	Points    int       `json:"points"`
+	Streak    int       `json:"streak"`
+	CreatedAt time.Time `json:"createdAt"`
+	User      *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}
+
+type InteractionTask struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Title     string    `gorm:"size:60;not null" json:"title"`
+	Action    string    `gorm:"size:16;not null" json:"action"`
+	Goal      int       `gorm:"default:1" json:"goal"`
+	Reward    int       `gorm:"default:1" json:"reward"`
+	Period    string    `gorm:"size:16;default:daily" json:"period"`
+	Enabled   bool      `gorm:"default:true" json:"enabled"`
+	Position  int       `gorm:"default:0" json:"position"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+type TaskClaim struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    uint      `gorm:"uniqueIndex:idx_claim_user_task_period;not null" json:"userId"`
+	TaskID    uint      `gorm:"uniqueIndex:idx_claim_user_task_period;not null" json:"taskId"`
+	PeriodKey string    `gorm:"uniqueIndex:idx_claim_user_task_period;size:16;not null" json:"periodKey"`
+	Reward    int       `json:"reward"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type Redirect struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	From      string    `gorm:"uniqueIndex;size:190;not null" json:"from"`
+	To        string    `gorm:"size:500;not null" json:"to"`
+	Code      int       `gorm:"default:301" json:"code"`
+	Enabled   bool      `gorm:"default:true" json:"enabled"`
+	Hits      int64     `gorm:"default:0" json:"hits"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }

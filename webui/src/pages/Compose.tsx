@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Check, Hash, Send, X } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, Hash, Send, X } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Category, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -9,9 +9,11 @@ import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Empty } from "@/components/Empty"
+import { CaptchaDialog } from "@/components/CaptchaDialog"
 import { MarkdownEditor } from "@/components/MarkdownEditor"
 import { useToast } from "@/components/Toast"
 import { cn } from "@/lib/utils"
+import { topicPath } from "@/lib/topic-link"
 
 interface TagRow {
   id: number
@@ -35,6 +37,9 @@ export function ComposePage() {
   const [knownTags, setKnownTags] = useState<TagRow[]>([])
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const [captchaOpen, setCaptchaOpen] = useState(false)
+  const pendingRef = useRef(false)
+  const captchaOn = !!(site?.security?.enabled && site.security.topic)
 
   useEffect(() => {
     Promise.all([
@@ -96,26 +101,35 @@ export function ComposePage() {
     }
   }
 
-  async function submit(e: React.FormEvent) {
+  async function perform(token: string) {
+    setSubmitting(true)
+    try {
+      const topic = await api<Topic>("/topics", {
+        json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility, captchaToken: token },
+      })
+      await refreshSite()
+      toast.success("主题已发布")
+      navigate(topicPath(topic.id))
+    } catch (e: any) {
+      setError(e.message || "发布失败")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function submit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
     if (!categoryId) {
       setError("请选择版块")
       return
     }
-    setSubmitting(true)
-    try {
-      const topic = await api<Topic>("/topics", {
-        json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility },
-      })
-      await refreshSite()
-      toast.success("主题已发布")
-      navigate(`/t/${topic.id}`)
-    } catch (e: any) {
-      setError(e.message || "发布失败")
-    } finally {
-      setSubmitting(false)
+    if (captchaOn) {
+      pendingRef.current = true
+      setCaptchaOpen(true)
+      return
     }
+    void perform("")
   }
 
   const suggestions = knownTags
@@ -155,33 +169,6 @@ export function ComposePage() {
           </div>
 
           <div className="space-y-2">
-            <Label>可见范围</Label>
-            <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-border p-1">
-              {[
-                { key: "public", label: "公开" },
-                { key: "login", label: "登录可见" },
-                { key: "reply", label: "回复可见" },
-              ].map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setVisibility(opt.key as typeof visibility)}
-                  aria-pressed={visibility === opt.key}
-                  className={cn(
-                    "rounded-md px-2 py-1.5 text-[13px] transition-colors",
-                    visibility === opt.key ? "bg-foreground text-background" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {visibility === "public" ? "所有人可见，搜索引擎可收录。" : visibility === "login" ? "游客只能看到标题，登录后可见全文。" : "游客与未回复用户只能看到标题，回复后可见全文。"}
-            </p>
-          </div>
-
-          <div className="space-y-2">
             <Label htmlFor="title">标题</Label>
             <Input
               id="title"
@@ -198,35 +185,34 @@ export function ComposePage() {
               <Label htmlFor="tags">标签</Label>
               <span className="text-[11px] text-muted-foreground">最多 5 个</span>
             </div>
-            {selectedTags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {selectedTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/60 py-1 pl-2 pr-1 text-[12px]"
+            <div className="flex h-10 items-center gap-1.5 overflow-x-auto rounded-md border border-input px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {selectedTags.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-secondary/70 py-1 pl-2 pr-1 text-[12px]"
+                >
+                  <Hash className="size-3 text-muted-foreground" />
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(tag)}
+                    aria-label={`移除标签 ${tag}`}
+                    className="grid size-4 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
                   >
-                    <Hash className="size-3 text-muted-foreground" />
-                    {tag}
-                    <button
-                      type="button"
-                      onClick={() => removeTag(tag)}
-                      aria-label={`移除标签 ${tag}`}
-                      className="grid size-4 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <Input
-              id="tags"
-              value={tagQuery}
-              onChange={(e) => setTagQuery(e.target.value)}
-              onKeyDown={onTagKey}
-              placeholder={selectedTags.length >= 5 ? "已达到 5 个标签上限" : "搜索或输入新标签，回车添加"}
-              disabled={selectedTags.length >= 5}
-            />
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ))}
+              <input
+                id="tags"
+                value={tagQuery}
+                onChange={(e) => setTagQuery(e.target.value)}
+                onKeyDown={onTagKey}
+                placeholder={selectedTags.length >= 5 ? "已达到 5 个标签上限" : selectedTags.length ? "继续添加…" : "搜索或输入新标签，回车添加"}
+                disabled={selectedTags.length >= 5}
+                className="h-8 min-w-[132px] flex-1 border-0 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground/70 disabled:cursor-not-allowed"
+              />
+            </div>
             {selectedTags.length < 5 && (tagQuery || suggestions.length > 0) && (
               <div className="flex flex-wrap gap-1.5 pt-0.5">
                 {tagQuery.trim() && !knownTags.some((t) => t.name === tagQuery.trim()) && (
@@ -261,6 +247,43 @@ export function ComposePage() {
             <MarkdownEditor onChange={(v) => (bodyRef.current = v)} rows={14} maxLength={20000} placeholder="写下你的主题，支持 Markdown、图片、附件与表情…" />
           </div>
 
+          <details className="group rounded-lg border border-border">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                可见范围
+                <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[11px] text-foreground">
+                  {visibility === "public" ? "公开" : visibility === "login" ? "登录可见" : "回复可见"}
+                </span>
+              </span>
+              <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-2 px-3 pb-3 pt-1">
+              <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-border p-1">
+                {[
+                  { key: "public", label: "公开" },
+                  { key: "login", label: "登录可见" },
+                  { key: "reply", label: "回复可见" },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setVisibility(opt.key as typeof visibility)}
+                    aria-pressed={visibility === opt.key}
+                    className={cn(
+                      "rounded-md px-2 py-1.5 text-[13px] transition-colors",
+                      visibility === opt.key ? "bg-foreground text-background" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {visibility === "public" ? "所有人可见，搜索引擎可收录。" : visibility === "login" ? "游客只能看到标题，登录后可见全文。" : "游客与未回复用户只能看到标题，回复后可见全文。"}
+              </p>
+            </div>
+          </details>
+
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
           <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
@@ -273,6 +296,21 @@ export function ComposePage() {
           </div>
         </form>
       </Card>
+
+      <CaptchaDialog
+        open={captchaOpen}
+        scene="topic"
+        onOpenChange={(open) => {
+          setCaptchaOpen(open)
+          if (!open) pendingRef.current = false
+        }}
+        onPass={(token) => {
+          if (pendingRef.current) {
+            pendingRef.current = false
+            void perform(token)
+          }
+        }}
+      />
     </div>
   )
 }

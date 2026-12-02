@@ -26,6 +26,7 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 		CategoryID *uint     `json:"categoryId"`
 		Tags       *[]string `json:"tags"`
 		Pinned     *bool     `json:"pinned"`
+		PinScope   *string   `json:"pinScope"`
 		Locked     *bool     `json:"locked"`
 		Visibility *string   `json:"visibility"`
 	}
@@ -79,12 +80,20 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 	if req.Visibility != nil {
 		updates["visibility"] = normalizeVisibility(*req.Visibility)
 	}
-	if req.Pinned != nil {
+	if req.Pinned != nil || req.PinScope != nil {
 		if !canManage {
 			fail(w, http.StatusForbidden, "需要内容管理权限才能置顶")
 			return
 		}
-		updates["pinned"] = *req.Pinned
+		scope := store.PinNone
+		if req.Pinned != nil && *req.Pinned {
+			scope = store.PinGlobal
+		}
+		if req.PinScope != nil {
+			scope = store.NormalizePinScope(*req.PinScope)
+		}
+		updates["pin_scope"] = scope
+		updates["pinned"] = scope != store.PinNone
 	}
 	if req.Locked != nil {
 		if !isAuthor && !canManage {
@@ -100,23 +109,26 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err := db.Transaction(func(tx *gorm.DB) error {
+			res := tx.Model(&store.Topic{}).Where("id = ?", topic.ID).Update("category_id", cat.ID)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return gorm.ErrRecordNotFound
+			}
 			if err := tx.Model(&store.Category{}).Where("id = ?", topic.CategoryID).
 				UpdateColumn("topic_count", gorm.Expr("CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END")).Error; err != nil {
 				return err
 			}
-			if err := tx.Model(&store.Category{}).Where("id = ?", cat.ID).
-				UpdateColumn("topic_count", gorm.Expr("topic_count + 1")).Error; err != nil {
-				return err
-			}
-			return tx.Model(&topic).Update("category_id", cat.ID).Error
+			return tx.Model(&store.Category{}).Where("id = ?", cat.ID).
+				UpdateColumn("topic_count", gorm.Expr("topic_count + 1")).Error
 		})
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "移动版块失败")
 			return
 		}
-		updates["category_id"] = cat.ID
 	}
-	if err := db.Model(&topic).Updates(updates).Error; err != nil {
+	if err := db.Model(&store.Topic{}).Where("id = ?", topic.ID).Updates(updates).Error; err != nil {
 		fail(w, http.StatusInternalServerError, "保存失败")
 		return
 	}
@@ -254,6 +266,10 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 func (s *Server) removePost(post *store.Post) error {
 	return s.DB().Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(post).Update("deleted", true).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&store.Post{}).Where("parent_id = ? AND deleted = ?", post.ID, false).
+			Update("parent_id", 0).Error; err != nil {
 			return err
 		}
 		if err := tx.Model(&store.Topic{}).Where("id = ?", post.TopicID).
@@ -453,8 +469,13 @@ func (s *Server) syncTags(topic *store.Topic, names []string) error {
 		}
 		seen[slug] = true
 		var tag store.Tag
-		if err := db.Where("slug = ?", slug).FirstOrCreate(&tag, store.Tag{Name: name, Slug: slug, CreatedAt: time.Now()}).Error; err != nil {
-			return err
+		if err := db.Where("slug = ?", slug).First(&tag).Error; err != nil {
+			tag = store.Tag{Name: name, Slug: slug, CreatedAt: time.Now()}
+			if err := db.Create(&tag).Error; err != nil {
+				if retry := db.Where("slug = ?", slug).First(&tag).Error; retry != nil {
+					return err
+				}
+			}
 		}
 		if len(tags) == 5 {
 			break

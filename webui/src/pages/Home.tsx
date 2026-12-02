@@ -73,7 +73,7 @@ export function HomePage() {
 
   const tabClass = (on: boolean) =>
     cn(
-      "relative inline-flex h-10 shrink-0 snap-start items-center whitespace-nowrap text-[13px] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px",
+      "relative inline-flex h-9 shrink-0 items-center whitespace-nowrap text-[13px] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px",
       on
         ? "font-medium text-foreground after:bg-foreground"
         : "text-muted-foreground after:bg-transparent hover:text-foreground",
@@ -89,10 +89,10 @@ export function HomePage() {
           <p
             className={cn(
               "mt-1 truncate text-[12.5px] leading-[1.4] text-muted-foreground",
-              !q && !tag && !category && "hidden sm:block",
+              !q && !tag && "hidden sm:block",
             )}
           >
-            {q || tag || category
+            {q || tag
               ? `找到 ${data.total} 个相关主题`
               : activeCat?.description || site?.tagline || "分享想法，参与讨论"}
           </p>
@@ -130,7 +130,7 @@ export function HomePage() {
       )}
 
       {!q && !tag && categories.length > 0 && (
-        <div className="-mx-4 mt-2.5 flex h-10 snap-x snap-mandatory items-stretch gap-5 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 mt-2.5 flex flex-nowrap items-center gap-x-5 overflow-x-auto overflow-y-hidden border-b border-border px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
           <button onClick={() => setCategory("")} className={tabClass(!category)}>
             全部
           </button>
@@ -146,7 +146,7 @@ export function HomePage() {
           ))}
           <Link
             to="/tags"
-            className="ml-auto hidden h-10 shrink-0 snap-start items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+            className="ml-auto hidden h-9 items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
           >
             <Hash className="size-3.5" /> 标签
           </Link>

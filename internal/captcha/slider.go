@@ -23,7 +23,7 @@ import (
 const (
 	sliderTol       = 10                     // 落点容差（像素）
 	sliderRotTol    = 8.0                    // 旋转角容差（度）
-	sliderMinElapse = 400 * time.Millisecond // 最小耗时：人看图到拖动至少几百毫秒，脚本往往几十毫秒就提交
+	sliderMinElapse = 250 * time.Millisecond // 最小耗时：人看图到拖动至少几百毫秒，脚本往往几十毫秒就提交
 )
 
 // SliderStore 是并发安全的滑块验证码存储。每个挑战一次性，校验成功或超限即销毁。
@@ -149,11 +149,11 @@ type TrailPoint struct {
 
 // 轨迹合法性阈值：只拦明显脚本，正常人手滑一律放行。
 const (
-	trailMinPoints = 8    // 采样点太少，多半是脚本一次性提交
+	trailMinPoints = 3    // 采样点过少才视为脚本一次性提交
 	trailMaxPoints = 2000 // 防御恶意灌入超长轨迹
 	trailMaxJump   = 0.35 // 单步横移超过轨道宽度的比例即视为瞬移
 	trailEndGuard  = 6.0  // 末点与提交落点的最大偏差（像素）
-	trailJitterX   = 2.0  // 允许的横向回退抖动（像素）
+	trailBackMax   = 0.7  // 累计回退距离占轨道宽度的上限；允许越过缺口后拖回
 	trailMinSpanMS = 80   // 轨迹总时长下限，配合 sliderMinElapse 拦截秒过
 	trailMaxSpanMS = 30000
 	trailRiskLimit = 70 // 风险分达到该值即判定为机器
@@ -179,19 +179,24 @@ func checkTrail(trail []TrailPoint, finalX int, trackWidth float64) string {
 		return "trail_slow"
 	}
 	prev := trail[0]
+	back := 0.0
 	for i := 1; i < len(trail); i++ {
 		p := trail[i]
 		if p.T < prev.T {
 			return "trail_time"
 		}
 		dx := p.X - prev.X
-		if dx < -trailJitterX {
-			return "trail_back"
+		// 允许越过缺口后拖回：只累计回退距离，超过轨道大半才判异常。
+		if dx < 0 {
+			back += -dx
 		}
 		if trackWidth > 0 && dx > trackWidth*trailMaxJump {
 			return "trail_jump"
 		}
 		prev = p
+	}
+	if trackWidth > 0 && back > trackWidth*trailBackMax {
+		return "trail_back"
 	}
 	// 末点必须贴合提交落点，防止「轨迹是一段、提交是另一段」的拼接绕过。
 	if diff := trail[len(trail)-1].X - float64(finalX); diff > trailEndGuard || diff < -trailEndGuard {

@@ -15,13 +15,13 @@ import {
   Bookmark,
   Hash,
   LayoutGrid,
+  CalendarCheck,
+  Activity,
 } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { UserAvatar } from "@/components/UserAvatar"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -32,8 +32,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { displayName } from "@/lib/format"
+import { SearchPanel } from "@/components/SearchPanel"
+import { SiteCode } from "@/components/SiteCode"
 import { TideMark } from "@/components/TideMark"
 import { ImageLightbox } from "@/components/ImageLightbox"
+import { AutoCheckinNotice } from "@/components/AutoCheckinNotice"
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -47,7 +50,6 @@ export function Layout() {
   const { pathname } = useLocation()
   const isAuthPage = pathname === "/login" || pathname === "/register"
   const isAdmin = pathname.startsWith("/admin")
-  const [q, setQ] = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
   const [unread, setUnread] = useState(0)
 
@@ -82,19 +84,13 @@ export function Layout() {
     navigate("/")
   }
 
-  function doSearch(e: React.FormEvent) {
-    e.preventDefault()
-    const term = q.trim()
-    setSearchOpen(false)
-    navigate(term ? `/?q=${encodeURIComponent(term)}` : "/")
-  }
-
   const name = site?.name || "潮汐 Tide"
 
   if (isAdmin) return <Outlet />
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
+      <SiteCode header={site?.theme?.headerCode} footer={site?.theme?.footerCode} />
       <header className="sticky top-0 z-40 border-b border-border bg-background">
         <div className="mx-auto flex h-[60px] w-full max-w-[720px] items-center gap-1.5 px-4 sm:px-5">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
@@ -113,6 +109,11 @@ export function Layout() {
             <NavLink to="/about" className={navLink}>
               关于
             </NavLink>
+            {site?.pluginNav?.map((item) => (
+              <NavLink key={item.pluginId} to={item.path} className={navLink}>
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
 
           <button
@@ -171,6 +172,11 @@ export function Layout() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                  <Link to={`/u/${user.id}#checkin`}>
+                    <CalendarCheck className="size-4" /> 每日签到
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link to="/bookmarks">
                     <Bookmark className="size-4" /> 我的收藏
                   </Link>
@@ -210,6 +216,7 @@ export function Layout() {
           )}
         </div>
       </header>
+      <AutoCheckinNotice />
 
       <main
         className={cn(
@@ -254,37 +261,7 @@ export function Layout() {
 
       {!isAuthPage && <MobileNav />}
 
-      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <DialogContent className="top-[14vh] max-w-[560px] translate-y-0 gap-0 overflow-hidden p-0 [&>button]:hidden">
-          <DialogTitle className="sr-only">搜索</DialogTitle>
-          <form onSubmit={doSearch} className="flex items-center gap-2 px-4 py-2.5">
-            <Search className="size-[18px] shrink-0 text-muted-foreground" />
-            <Input
-              autoFocus
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="搜索主题、内容…"
-              className="h-9 flex-1 border-0 bg-transparent px-1 text-[15px] shadow-none focus-visible:ring-0"
-            />
-            <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground sm:block">
-              Esc
-            </kbd>
-            <Button type="submit" size="sm" className="h-8 rounded-lg px-3 text-[13px]">
-              搜索
-            </Button>
-          </form>
-          <div className="flex items-center justify-between border-t border-border bg-secondary/40 px-4 py-2 text-xs text-muted-foreground">
-            <span>按标题与正文检索，回车确认</span>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(false)}
-              className="rounded px-1.5 py-0.5 transition-colors hover:text-foreground"
-            >
-              关闭
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SearchPanel open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   )
 }
@@ -364,6 +341,25 @@ function MobileNav() {
                   </Link>
                 )
               })}
+              {site?.pluginNav?.map((item) => (
+                <Link
+                  key={item.pluginId}
+                  to={item.path}
+                  aria-label={item.label}
+                  title={item.label}
+                  className={cn(
+                    "rounded-[14px] border border-transparent text-muted-foreground transition-colors",
+                    horizontalFab
+                      ? "flex min-w-[58px] flex-col items-center gap-1 px-2 py-2 text-center"
+                      : "flex items-center gap-2.5 px-3 py-2.5",
+                    "hover:border-black/5 hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10",
+                    pathname === item.path && "bg-white/35 text-foreground dark:bg-white/10",
+                  )}
+                >
+                  <Activity className="size-[18px] shrink-0" strokeWidth={1.8} />
+                  <span className={cn("leading-none tracking-wide", horizontalFab ? "text-[11px]" : "text-[13px]")}>{item.label}</span>
+                </Link>
+              ))}
             </div>
           </div>
         )}

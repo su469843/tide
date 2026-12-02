@@ -9,6 +9,8 @@ interface SecuritySettings {
   enabled: boolean
   login: boolean
   register: boolean
+  topic: boolean
+  post: boolean
   modes: string[]
   sliderRotate: boolean
 }
@@ -17,6 +19,8 @@ const DEFAULT: SecuritySettings = {
   enabled: false,
   login: true,
   register: true,
+  topic: true,
+  post: true,
   modes: ["slider", "point", "text", "chars", "math"],
   sliderRotate: true,
 }
@@ -89,6 +93,8 @@ export function SecuritySection() {
         {[
           { key: "login" as const, label: "登录", desc: "提交登录前需要验证" },
           { key: "register" as const, label: "注册", desc: "提交注册前需要验证" },
+          { key: "topic" as const, label: "发帖", desc: "提交新主题前需要验证" },
+          { key: "post" as const, label: "回复", desc: "提交回复前需要验证" },
         ].map((item) => (
           <label key={item.key} className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border px-3 py-2.5">
             <div>

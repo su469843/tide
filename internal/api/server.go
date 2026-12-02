@@ -15,6 +15,8 @@ import (
 	"github.com/hk0/tide/internal/cache"
 	"github.com/hk0/tide/internal/captcha"
 	"github.com/hk0/tide/internal/config"
+	"github.com/hk0/tide/internal/plugin"
+	"github.com/hk0/tide/internal/plugin/communitypulse"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 	"github.com/hk0/tide/webui"
@@ -38,17 +40,38 @@ type Server struct {
 
 	cacheMu sync.RWMutex
 	cache   *cache.Cache
+	plugins *plugin.Registry
+
+	redirectMu  sync.RWMutex
+	redirectMap map[string]store.Redirect
+	redirectAt  time.Time
 }
 
 func New(cfg *config.Config, db *gorm.DB) *Server {
 	s := &Server{
 		db: db, cfg: cfg, r: render.New(),
 		emoji: map[string]emojiMeta{}, emojiOff: map[string]string{},
-		capSlider: captcha.NewSliderStore(5*time.Minute, 5),
-		capPoint:  captcha.NewPointStore(5*time.Minute, 5),
-		capText:   captcha.NewTextPointStore(5*time.Minute, 5),
-		capInput:  captcha.NewInputStore(5*time.Minute, 5),
-		capTokens: map[string]captchaToken{},
+		capSlider:   captcha.NewSliderStore(5*time.Minute, 5),
+		capPoint:    captcha.NewPointStore(5*time.Minute, 5),
+		capText:     captcha.NewTextPointStore(5*time.Minute, 5),
+		capInput:    captcha.NewInputStore(5*time.Minute, 5),
+		capTokens:   map[string]captchaToken{},
+		redirectMap: map[string]store.Redirect{},
+	}
+	s.plugins = plugin.NewRegistry(
+		func(id string) bool {
+			return s.DB() != nil && store.GetSetting(s.DB(), "plugin."+id+".enabled", "false") == "true"
+		},
+		func(id string, enabled bool) error {
+			if s.DB() == nil {
+				return plugin.ErrPersistenceUnavailable
+			}
+			store.SetSetting(s.DB(), "plugin."+id+".enabled", boolStr(enabled))
+			return nil
+		},
+	)
+	if err := communitypulse.Register(s.plugins); err != nil {
+		panic(err)
 	}
 	s.refreshEmoji()
 	s.initCache()
@@ -93,8 +116,10 @@ func (s *Server) Router() http.Handler {
 			pub.Use(s.loadUser)
 
 			pub.Get("/site", s.siteInfo)
+			pub.Handle("/plugins/{id}/*", http.HandlerFunc(s.servePlugin))
 			pub.Get("/categories", s.listCategories)
 			pub.Get("/links", s.listLinks)
+			pub.Get("/checkin", s.getCheckin)
 			pub.Get("/topics", s.listTopics)
 			pub.Get("/topics/{id}", s.getTopic)
 			pub.Get("/tags", s.listTags)
@@ -112,6 +137,7 @@ func (s *Server) Router() http.Handler {
 				auth.Use(s.requireUser)
 				auth.Post("/preview", s.previewMarkdown)
 				auth.Post("/uploads", s.uploadImage)
+				auth.Post("/checkin", s.createCheckin)
 				auth.Post("/topics", s.createTopic)
 				auth.Put("/topics/{id}", s.updateTopic)
 				auth.Delete("/topics/{id}", s.deleteTopic)
@@ -134,6 +160,9 @@ func (s *Server) Router() http.Handler {
 				perm := s.requirePermission
 				adm.Use(s.requireUser, s.requireAdminAccess)
 				adm.Get("/admin/stats", s.adminStats)
+				adm.With(perm(store.PermSettings)).Get("/admin/update", s.adminCheckUpdate)
+				adm.With(perm(store.PermSettings)).Get("/admin/apps", s.adminApps)
+				adm.With(perm(store.PermSettings)).Put("/admin/apps/{id}", s.adminUpdateApp)
 				adm.With(perm(store.PermSettings)).Get("/admin/security", s.adminGetSecurity)
 				adm.With(perm(store.PermSettings)).Put("/admin/security", s.adminUpdateSecurity)
 				adm.With(perm(store.PermSettings)).Get("/admin/settings", s.getSettings)
@@ -143,10 +172,21 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermSettings)).Put("/admin/cache", s.adminUpdateCache)
 				adm.With(perm(store.PermSettings)).Post("/admin/cache/test", s.adminTestCache)
 				adm.With(perm(store.PermSettings)).Post("/admin/cache/flush", s.adminFlushCache)
+				adm.With(perm(store.PermContent)).Get("/admin/interactions", s.adminGetInteractions)
+				adm.With(perm(store.PermContent)).Put("/admin/interactions/settings", s.adminUpdateInteractionSettings)
+				adm.With(perm(store.PermContent)).Post("/admin/interactions/tasks", s.adminCreateInteractionTask)
+				adm.With(perm(store.PermContent)).Put("/admin/interactions/tasks/{id}", s.adminUpdateInteractionTask)
+				adm.With(perm(store.PermContent)).Delete("/admin/interactions/tasks/{id}", s.adminDeleteInteractionTask)
+				adm.With(perm(store.PermSettings)).Get("/admin/redirects", s.adminListRedirects)
+				adm.With(perm(store.PermSettings)).Post("/admin/redirects", s.adminCreateRedirect)
+				adm.With(perm(store.PermSettings)).Put("/admin/redirects/{id}", s.adminUpdateRedirect)
+				adm.With(perm(store.PermSettings)).Delete("/admin/redirects/{id}", s.adminDeleteRedirect)
 				adm.With(perm(store.PermContent)).Get("/admin/links", s.adminListLinks)
 				adm.With(perm(store.PermContent)).Post("/admin/links", s.adminCreateLink)
 				adm.With(perm(store.PermContent)).Put("/admin/links/{id}", s.adminUpdateLink)
 				adm.With(perm(store.PermContent)).Delete("/admin/links/{id}", s.adminDeleteLink)
+				adm.With(perm(store.PermTheme)).Get("/admin/themes", s.adminThemes)
+				adm.With(perm(store.PermTheme)).Put("/admin/themes", s.updateThemes)
 				adm.With(perm(store.PermTheme)).Get("/admin/theme", s.adminTheme)
 				adm.With(perm(store.PermTheme)).Put("/admin/theme", s.updateTheme)
 				adm.With(perm(store.PermContent)).Post("/admin/categories", s.createCategory)
@@ -238,6 +278,9 @@ func securityHeaders(next http.Handler) http.Handler {
 }
 
 func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
+	if s.tryRedirect(w, r) {
+		return
+	}
 	dist, err := webui.Dist()
 	if err != nil {
 		http.Error(w, "frontend unavailable", http.StatusInternalServerError)
@@ -247,7 +290,7 @@ func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
 	if name == "" || name == "." {
 		name = "index.html"
 	}
-	if data, err := fs.ReadFile(dist, name); err == nil {
+	if data, err := fs.ReadFile(dist, name); err == nil && name != "index.html" {
 		w.Header().Set("Content-Type", contentType(name))
 		if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "avatars/") || strings.HasPrefix(name, "emoji/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

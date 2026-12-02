@@ -43,12 +43,21 @@ const STAGE_H = 220
 const TRAIL_MIN_GAP = 8
 const TRAIL_MAX = 120
 
-export function Captcha({ scene, onToken, className }: { scene: "login" | "register"; onToken: (token: string | null) => void; className?: string }) {
+export function Captcha({ scene, onToken, className }: { scene: string; onToken: (token: string | null) => void; className?: string }) {
   const [ch, setCh] = useState<Challenge | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "checking" | "pass" | "fail">("loading")
   const [message, setMessage] = useState("")
+  const retryRef = useRef<number | null>(null)
+
+  const clearRetry = useCallback(() => {
+    if (retryRef.current !== null) {
+      window.clearTimeout(retryRef.current)
+      retryRef.current = null
+    }
+  }, [])
 
   const load = useCallback(async () => {
+    clearRetry()
     setStatus("loading")
     setMessage("")
     onToken(null)
@@ -65,12 +74,21 @@ export function Captcha({ scene, onToken, className }: { scene: "login" | "regis
       setStatus("fail")
       setMessage("验证加载失败，请点击刷新")
     }
-  }, [scene, onToken])
+  }, [scene, onToken, clearRetry])
 
   useEffect(() => {
     void load()
+    return clearRetry
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene])
+
+  function scheduleRetry() {
+    clearRetry()
+    retryRef.current = window.setTimeout(() => {
+      retryRef.current = null
+      void load()
+    }, 1500)
+  }
 
   async function verify(payload: Record<string, unknown>) {
     if (!ch) return
@@ -87,12 +105,14 @@ export function Captcha({ scene, onToken, className }: { scene: "login" | "regis
         return
       }
       setStatus("fail")
-      setMessage(res.message || "验证未通过，请刷新重试")
+      setMessage(res.message || "验证未通过，正在重新加载")
       onToken(null)
+      scheduleRetry()
     } catch (e: any) {
       setStatus("fail")
-      setMessage(e?.message || "验证失败，请重试")
+      setMessage(e?.message || "验证失败，正在重新加载")
       onToken(null)
+      scheduleRetry()
     }
   }
 
@@ -105,7 +125,10 @@ export function Captcha({ scene, onToken, className }: { scene: "login" | "regis
         {status === "fail" && <X className="size-3.5 text-destructive" />}
         <button
           type="button"
-          onClick={load}
+          onClick={() => {
+            clearRetry()
+            void load()
+          }}
           disabled={status === "checking"}
           className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
         >
@@ -195,19 +218,19 @@ function SliderBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolea
       applyHx(0)
       return
     }
-    const points = trailRef.current
-    if (points.length < 8) {
-      const now = Math.round(performance.now())
-      while (trailRef.current.length < 8) {
-        trailRef.current.push({ t: now, x: Math.round(tx), y: thumbY + Math.round((ch.thumbH || 0) / 2) })
-      }
+    const finalX = Math.round(thumbX + (hxRef.current / travel) * (maxTx - thumbX))
+    const finalY = thumbY + Math.round((ch.thumbH || 0) / 2)
+    const trail = trailRef.current
+    const last = trail[trail.length - 1]
+    if (!last || last.x !== finalX || last.y !== finalY) {
+      trail.push({ t: Math.round(performance.now()), x: finalX, y: finalY })
     }
     onVerify({
-      x: Math.round(tx),
+      x: finalX,
       y: thumbY,
       rotation: rotRef.current,
       trackWidth: maxTx,
-      trail: trailRef.current,
+      trail,
     })
   }
 
@@ -245,7 +268,7 @@ function SliderBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolea
           onPointerUp={onUp}
           onPointerCancel={onUp}
           aria-label="拖动滑块完成拼图"
-          className="absolute inset-y-0 left-0 flex items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-transform disabled:opacity-70"
+          className="absolute inset-y-0 left-0 flex touch-none items-center justify-center rounded-full bg-foreground text-background shadow-sm disabled:opacity-70"
           style={{ width: `${(HANDLE_W / STAGE_W) * 100}%`, transform: `translateX(${(hx / STAGE_W) * 100 * (STAGE_W / HANDLE_W)}%)` }}
         >
           <span className="text-xs font-medium">拖动</span>

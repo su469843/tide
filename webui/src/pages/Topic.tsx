@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Bookmark, Eye, Flag, Hash, Heart, Lock, MessageSquare, MoreHorizontal, Pencil, Pin, Send, Trash2, Unlock, X } from "lucide-react"
 import { api } from "@/lib/api"
@@ -13,6 +13,8 @@ import { Markdown } from "@/components/Markdown"
 import { MarkdownEditor } from "@/components/MarkdownEditor"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
+import { CaptchaDialog } from "@/components/CaptchaDialog"
+import { usePageSEO, siteURL } from "@/components/RouteMetadata"
 import { EmojiPicker } from "@/components/EmojiPicker"
 import { useToast } from "@/components/Toast"
 import { Input } from "@/components/ui/input"
@@ -33,6 +35,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
+import { topicPath } from "@/lib/topic-link"
 import { cn } from "@/lib/utils"
 
 interface TopicData {
@@ -44,10 +47,11 @@ interface TopicData {
 }
 
 export function TopicPage() {
-  const { id = "" } = useParams()
+  const { id: rawId = "" } = useParams()
+  const id = rawId.replace(/\.html$/i, "")
   const navigate = useNavigate()
   const { hash } = useLocation()
-  const { user, refreshSite } = useApp()
+  const { user, site, refreshSite } = useApp()
   const toast = useToast()
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const [data, setData] = useState<TopicData | null>(null)
@@ -58,8 +62,13 @@ export function TopicPage() {
   const [likedPosts, setLikedPosts] = useState<number[]>([])
   const [body, setBody] = useState("")
   const [advancedReply, setAdvancedReply] = useState(false)
+  const [replyTarget, setReplyTarget] = useState<{ id: number; name: string } | null>(null)
+  const [expanded, setExpanded] = useState<number[]>([])
   const [posting, setPosting] = useState(false)
   const [replyError, setReplyError] = useState("")
+  const [captchaOpen, setCaptchaOpen] = useState(false)
+  const pendingReplyRef = useRef(false)
+  const captchaOn = !!(site?.security?.enabled && site.security.post)
   const [bookmarked, setBookmarked] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [editTitle, setEditTitle] = useState("")
@@ -108,8 +117,15 @@ export function TopicPage() {
 
   useEffect(() => {
     if (!data || !hash.startsWith("#p")) return
-    const el = document.getElementById(hash.slice(1))
-    if (el) el.scrollIntoView({ block: "start" })
+    const postID = Number(hash.slice(2))
+    const target = data.posts.find((p) => p.id === postID)
+    if (target?.parentId) {
+      setExpanded((prev) => (prev.includes(target.parentId!) ? prev : [...prev, target.parentId!]))
+    }
+    const timer = window.setTimeout(() => {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" })
+    }, 60)
+    return () => window.clearTimeout(timer)
   }, [data, hash])
 
   async function toggleTopicLike() {
@@ -173,11 +189,21 @@ export function TopicPage() {
     }
   }
 
-  async function moderateTopic(patch: { pinned?: boolean; locked?: boolean }) {
+  async function moderateTopic(patch: { pinScope?: Topic["pinScope"]; locked?: boolean }) {
     try {
       const updated = await api<Topic>(`/topics/${id}`, { method: "PUT", json: patch })
       setData((d) => (d ? { ...d, topic: { ...d.topic, ...updated } } : d))
-      toast.success(patch.pinned !== undefined ? (patch.pinned ? "主题已置顶" : "已取消置顶") : patch.locked ? "主题已锁定" : "主题已解锁")
+      toast.success(
+        patch.pinScope !== undefined
+          ? patch.pinScope === "none"
+            ? "已取消置顶"
+            : patch.pinScope === "global"
+              ? "主题已全站置顶"
+              : "主题已在当前版块置顶"
+          : patch.locked
+            ? "主题已锁定"
+            : "主题已解锁",
+      )
     } catch (e: any) {
       toast.error(e.message || "操作失败")
     }
@@ -283,16 +309,17 @@ export function TopicPage() {
     }
   }
 
-  async function submitReply(e: React.FormEvent) {
-    e.preventDefault()
-    if (!body.trim() || posting) return
+  async function performReply(token: string) {
     setPosting(true)
     setReplyError("")
     const wasGatedReply = !!data?.topic.gated && data?.topic.visibility === "reply"
     try {
-      const post = await api<Post>(`/topics/${id}/posts`, { json: { body } })
+      const post = await api<Post>(`/topics/${id}/posts`, {
+        json: { body, parentId: replyTarget?.id || 0, captchaToken: token },
+      })
       setData((d) => (d ? { ...d, posts: [...d.posts, post], topic: { ...d.topic, replyCount: d.topic.replyCount + 1 } } : d))
       setBody("")
+      setReplyTarget(null)
       setAdvancedReply(false)
       refreshSite()
       if (wasGatedReply) {
@@ -313,6 +340,64 @@ export function TopicPage() {
     }
   }
 
+  function submitReply(e: React.FormEvent) {
+    e.preventDefault()
+    if (!body.trim() || posting) return
+    setReplyError("")
+    if (captchaOn) {
+      pendingReplyRef.current = true
+      setCaptchaOpen(true)
+      return
+    }
+    void performReply("")
+  }
+
+  const pageSEO = useMemo(() => {
+    const topic = data?.topic
+    if (!topic) return null
+    const name = site?.name || "潮汐 Tide"
+    const canonicalPath = topicPath(topic.id)
+    const url = siteURL(site) + canonicalPath
+    const visibility = topic.visibility || "login"
+    const description = topic.gated
+      ? `该主题需${visibility === "reply" ? "回复" : "登录"}后查看完整内容。`
+      : topic.rawBody
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+          .replace(/[#>*_`~|-]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 160) || `阅读${name}中的主题讨论。`
+    const author = topic.user
+      ? { "@type": "Person", name: displayName(topic.user), url: siteURL(site) + `/u/${topic.user.id}` }
+      : { "@type": "Person", name: "匿名" }
+    return {
+      title: `${topic.title} · ${name}`,
+      description,
+      canonicalPath,
+      type: "article",
+      image: topic.cover,
+      keywords: topic.tags?.map((tag) => tag.name).join(","),
+      jsonLd: {
+        "@type": "DiscussionForumPosting",
+        headline: topic.title,
+        url,
+        mainEntityOfPage: url,
+        datePublished: topic.createdAt,
+        dateModified: topic.updatedAt,
+        author,
+        commentCount: topic.replyCount,
+        interactionStatistic: [
+          { "@type": "InteractionCounter", interactionType: "https://schema.org/CommentAction", userInteractionCount: topic.replyCount },
+          { "@type": "InteractionCounter", interactionType: "https://schema.org/LikeAction", userInteractionCount: topic.likeCount },
+          { "@type": "InteractionCounter", interactionType: "https://schema.org/ViewAction", userInteractionCount: topic.views },
+        ],
+        articleSection: topic.category?.name,
+      },
+    }
+  }, [data?.topic, site])
+  usePageSEO(pageSEO)
+
   if (loading) return <Spinner />
   if (error || !data)
     return (
@@ -328,12 +413,127 @@ export function TopicPage() {
     )
 
   const { topic, posts } = data
+  const postIDs = new Set(posts.map((p) => p.id))
+  const childrenOf = new Map<number, Post[]>()
+  const roots: Post[] = []
+  for (const p of posts) {
+    if (p.parentId && postIDs.has(p.parentId) && p.parentId !== p.id) {
+      const list = childrenOf.get(p.parentId) || []
+      list.push(p)
+      childrenOf.set(p.parentId, list)
+    } else {
+      roots.push(p)
+    }
+  }
   const readMin = Math.max(1, Math.round((topic.rawBody || "").length / 400))
   const canManage = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("content.manage"))
   const isAuthor = !!user && user.id === topic.user?.id
 
+  function startReply(p: Post) {
+    setReplyTarget({ id: p.id, name: displayName(p.user) })
+    document.getElementById("reply-box")?.scrollIntoView({ behavior: "smooth", block: "center" })
+    window.setTimeout(() => replyRef.current?.focus(), 240)
+  }
+
+  function renderPost(p: Post, isChild: boolean) {
+    return (
+      <div
+        key={p.id}
+        id={`p${p.id}`}
+        className={cn(
+          "relative grid scroll-mt-20 grid-cols-[36px_minmax(0,1fr)] gap-3",
+          isChild ? "py-3.5" : "py-5",
+        )}
+      >
+        <div className="relative z-10 flex h-fit justify-center">
+          <span className="bg-background px-1 font-mono text-[10px] tabular-nums leading-5 text-muted-foreground/60">
+            #{p.floor}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <Link to={`/u/${p.user?.id || ""}`} className="flex items-center gap-2">
+              <UserAvatar user={p.user} className={isChild ? "size-5" : "size-6"} />
+              <span className="font-medium text-foreground">{displayName(p.user)}</span>
+            </Link>
+            {isChild && p.replyTo && (
+              <span className="text-[12px] text-muted-foreground">
+                回复 <span className="text-foreground/70">{displayName(p.replyTo)}</span>
+              </span>
+            )}
+            <span className="text-muted-foreground">· {timeAgo(p.createdAt)}</span>
+          </div>
+          <Markdown html={p.bodyHtml} className={isChild ? "mt-2 text-[13.5px]" : "mt-3"} />
+          <div className="mt-2 flex items-center text-muted-foreground">
+            <button
+              onClick={() => togglePostLike(p.id)}
+              disabled={!user}
+              className={cn(
+                "inline-flex items-center gap-1.5 text-xs transition-colors hover:text-foreground disabled:cursor-default",
+                likedPosts.includes(p.id) && "text-coral",
+              )}
+            >
+              <Heart className={cn("size-3.5", likedPosts.includes(p.id) && "fill-current")} /> {p.likeCount}
+            </button>
+            <div className="ml-3 flex items-center gap-1">
+              {user && !topic.locked && (
+                <button
+                  onClick={() => startReply(p)}
+                  className="rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  回复
+                </button>
+              )}
+              {user && (user.id === p.user?.id || canManage) && (
+                <>
+                  <button
+                    onClick={() => setEditPost(p)}
+                    className="rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    onClick={() => removePost(p.id)}
+                    className="rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-secondary hover:text-destructive"
+                  >
+                    删除
+                  </button>
+                </>
+              )}
+              {user && user.id !== p.user?.id && (
+                <button
+                  onClick={() => {
+                    setReportMsg("")
+                    setReportTarget({ type: "post", id: p.id })
+                  }}
+                  className="rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  举报
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto w-full max-w-[720px]">
+      <CaptchaDialog
+        open={captchaOpen}
+        scene="post"
+        onOpenChange={(open) => {
+          setCaptchaOpen(open)
+          if (!open) pendingReplyRef.current = false
+        }}
+        onPass={(token) => {
+          if (pendingReplyRef.current) {
+            pendingReplyRef.current = false
+            void performReply(token)
+          }
+        }}
+      />
       <ReadingProgress />
       <div className="flex items-center justify-between gap-3">
         <button
@@ -359,7 +559,7 @@ export function TopicPage() {
           <span className="text-muted-foreground">· 约 {readMin} 分钟</span>
           {topic.pinned && (
             <Badge variant="secondary" className="gap-1 rounded-md px-1.5 py-0 text-[11px] font-normal">
-              <Pin className="size-3" /> 置顶
+              <Pin className="size-3" /> {topic.pinScope === "global" ? "全站置顶" : "版块置顶"}
             </Badge>
           )}
           {topic.locked && (
@@ -391,7 +591,7 @@ export function TopicPage() {
               <p className="mt-1 text-xs text-muted-foreground">参与讨论后，这里的内容会完整呈现。</p>
               {!user ? (
                 <Button asChild size="sm" className="mt-4 h-8 rounded-lg px-3 text-[13px]">
-                  <Link to={`/login?next=${encodeURIComponent(`/t/${topic.id}`)}`}>登录查看</Link>
+                  <Link to={`/login?next=${encodeURIComponent(topicPath(topic.id))}`}>登录查看</Link>
                 </Button>
               ) : (
                 <Button
@@ -457,9 +657,19 @@ export function TopicPage() {
                       <Pencil className="size-4" /> 编辑主题
                     </DropdownMenuItem>
                     {canManage && (
-                      <DropdownMenuItem onClick={() => moderateTopic({ pinned: !topic.pinned })}>
-                        <Pin className={cn("size-4", topic.pinned && "fill-current")} /> {topic.pinned ? "取消置顶" : "置顶主题"}
-                      </DropdownMenuItem>
+                      <>
+                        <DropdownMenuItem onClick={() => moderateTopic({ pinScope: "global" })}>
+                          <Pin className={cn("size-4", topic.pinScope === "global" && "fill-current")} /> 全站置顶
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => moderateTopic({ pinScope: "category" })}>
+                          <Pin className={cn("size-4", topic.pinScope === "category" && "fill-current")} /> 版块置顶
+                        </DropdownMenuItem>
+                        {topic.pinned && (
+                          <DropdownMenuItem onClick={() => moderateTopic({ pinScope: "none" })}>
+                            <Pin className="size-4" /> 取消置顶
+                          </DropdownMenuItem>
+                        )}
+                      </>
                     )}
                     {(isAuthor || canManage) && (
                       <DropdownMenuItem onClick={() => moderateTopic({ locked: !topic.locked })}>
@@ -502,70 +712,37 @@ export function TopicPage() {
         ) : (
           <div className="relative mt-2 border-t border-border">
             <div aria-hidden className="absolute inset-y-0 left-[17px] w-px bg-border" />
-            {posts.map((p) => (
-              <div
-                key={p.id}
-                id={`p${p.id}`}
-                className="relative grid scroll-mt-20 grid-cols-[36px_minmax(0,1fr)] gap-3 border-b border-border py-5 last:border-b-0"
-              >
-                <div className="relative z-10 flex h-fit justify-center">
-                  <span className="bg-background px-1 font-mono text-[10px] tabular-nums leading-5 text-muted-foreground/60">
-                    #{p.floor}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                    <Link to={`/u/${p.user?.id || ""}`} className="flex items-center gap-2">
-                      <UserAvatar user={p.user} className="size-6" />
-                      <span className="font-medium text-foreground">{displayName(p.user)}</span>
-                    </Link>
-                    <span className="text-muted-foreground">· {timeAgo(p.createdAt)}</span>
-                  </div>
-                  <Markdown html={p.bodyHtml} className="mt-3" />
-                  <div className="mt-2 flex items-center text-muted-foreground">
-                    <button
-                      onClick={() => togglePostLike(p.id)}
-                      disabled={!user}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 text-xs transition-colors hover:text-foreground disabled:cursor-default",
-                        likedPosts.includes(p.id) && "text-coral",
-                      )}
-                    >
-                      <Heart className={cn("size-3.5", likedPosts.includes(p.id) && "fill-current")} /> {p.likeCount}
-                    </button>
-                    <div className="ml-3 flex items-center gap-1">
-                      {user && (user.id === p.user?.id || canManage) && (
-                        <>
-                          <button
-                            onClick={() => setEditPost(p)}
-                            className="rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
-                          >
-                            编辑
-                          </button>
-                          <button
-                            onClick={() => removePost(p.id)}
-                            className="rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-secondary hover:text-destructive"
-                          >
-                            删除
-                          </button>
-                        </>
-                      )}
-                      {user && user.id !== p.user?.id && (
+            {roots.map((p) => {
+              const kids = childrenOf.get(p.id) || []
+              const showAll = expanded.includes(p.id)
+              const visibleKids = showAll ? kids : kids.slice(0, 3)
+              return (
+                <div key={p.id} className="border-b border-border last:border-b-0">
+                  {renderPost(p, false)}
+                  {kids.length > 0 && (
+                    <div className="relative ml-[36px] border-l border-border pl-3 sm:pl-4">
+                      {visibleKids.map((c) => renderPost(c, true))}
+                      {kids.length > 3 && !showAll && (
                         <button
-                          onClick={() => {
-                            setReportMsg("")
-                            setReportTarget({ type: "post", id: p.id })
-                          }}
-                          className="rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-secondary hover:text-foreground"
+                          onClick={() => setExpanded((prev) => [...prev, p.id])}
+                          className="py-3 text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
                         >
-                          举报
+                          查看全部 {kids.length} 条回复
+                        </button>
+                      )}
+                      {kids.length > 3 && showAll && (
+                        <button
+                          onClick={() => setExpanded((prev) => prev.filter((x) => x !== p.id))}
+                          className="py-3 text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          收起回复
                         </button>
                       )}
                     </div>
-                  </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>
@@ -576,7 +753,7 @@ export function TopicPage() {
             <p className="text-sm text-muted-foreground">登录后即可参与讨论</p>
             <div className="flex gap-2">
               <Button asChild size="sm" variant="outline" className="h-8 rounded-lg px-3 text-[13px]">
-                <Link to={`/login?next=${encodeURIComponent(`/t/${topic.id}`)}`}>登录</Link>
+                <Link to={`/login?next=${encodeURIComponent(topicPath(topic.id))}`}>登录</Link>
               </Button>
               <Button asChild size="sm" className="h-8 rounded-lg px-3 text-[13px]">
                 <Link to="/register">注册</Link>
@@ -589,6 +766,21 @@ export function TopicPage() {
           <form onSubmit={submitReply} className="flex gap-3">
             <UserAvatar user={user} className="size-8" />
             <div className="min-w-0 flex-1 space-y-2">
+              {replyTarget && (
+                <div className="flex items-center justify-between rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-[12.5px]">
+                  <span className="min-w-0 truncate text-muted-foreground">
+                    回复 <span className="font-medium text-foreground">{replyTarget.name}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTarget(null)}
+                    className="ml-2 grid size-4 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                    aria-label="取消回复该楼层"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              )}
               {advancedReply ? (
                 <MarkdownEditor
                   value={body}

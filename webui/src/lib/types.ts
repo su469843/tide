@@ -25,6 +25,7 @@ export interface User {
   status: string
   topicCount: number
   postCount: number
+  points?: number
   createdAt: string
   lastSeenAt: string
 }
@@ -59,6 +60,7 @@ export interface Topic {
   gated?: boolean
   gatedReason?: string
   pinned: boolean
+  pinScope: "none" | "category" | "global"
   locked: boolean
   views: number
   replyCount: number
@@ -79,6 +81,9 @@ export interface Post {
   rawBody: string
   bodyHtml: string
   floor: number
+  parentId?: number
+  replyToId?: number
+  replyTo?: User
   likeCount: number
   createdAt: string
   user?: User
@@ -93,6 +98,8 @@ export interface ThemeSettings {
   externalLink: boolean
   logo: string
   icon: string
+  headerCode?: string
+  footerCode?: string
 }
 
 export interface UploadLimits {
@@ -108,6 +115,69 @@ export interface UploadSettings {
   replyInherit: boolean
 }
 
+export interface ActiveTheme {
+  id: string
+  name: string
+  description: string
+  light: Record<string, string>
+  dark: Record<string, string>
+  config: { radius?: string }
+}
+
+export interface ThemeDefinition extends Omit<ActiveTheme, "config"> {
+  defaults: { radius?: string }
+}
+
+export interface ThemeCatalogResponse {
+  items: ThemeDefinition[]
+  activeId: string
+  configs: Record<string, { radius?: string }>
+}
+
+export interface PluginNavigation {
+  pluginId: string
+  label: string
+  path: string
+  icon?: string
+}
+
+export interface OfficialApp {
+  id: string
+  name: string
+  version: string
+  description: string
+  official: boolean
+  enabled: boolean
+  defaults: Record<string, unknown>
+  navigation?: PluginNavigation
+}
+
+export interface UpdateInfo {
+  currentVersion: string
+  latestVersion: string
+  releaseUrl: string
+  notes: string
+  publishedAt: string
+  updateAvailable: boolean
+}
+
+export interface SiteSEO {
+  title: string
+  description: string
+  keywords: string
+  image: string
+  twitter: string
+  noindex: boolean
+}
+
+export interface AutoCheckinResult {
+  checkedIn: boolean
+  duplicate?: boolean
+  streak: number
+  todayPoints: number
+  awarded?: { title: string; reward: number }[]
+}
+
 export interface SiteInfo {
   installed: boolean
   name: string
@@ -116,9 +186,13 @@ export interface SiteInfo {
   avatarMode?: "cartoon" | "custom" | "gravatar" | "qq"
   registrationOpen: boolean
   version: string
+  permalink?: string
   theme?: ThemeSettings
+  activeTheme?: ActiveTheme
+  pluginNav?: PluginNavigation[]
   uploads?: UploadSettings
-  security?: { enabled: boolean; login: boolean; register: boolean }
+  security?: { enabled: boolean; login: boolean; register: boolean; topic?: boolean; post?: boolean }
+  seo?: SiteSEO
   links?: FriendLink[]
   content?: { visibility: "public" | "login" | "reply" }
   stats: { users: number; topics: number; posts: number; categories: number }
@@ -143,7 +217,7 @@ export interface Paged<T> {
 export interface Notification {
   id: number
   actorId: number
-  type: "reply" | "topic_like" | "post_like" | "mention" | string
+  type: "reply" | "post_reply" | "topic_like" | "post_like" | "mention" | string
   topicId: number
   postId: number
   read: boolean

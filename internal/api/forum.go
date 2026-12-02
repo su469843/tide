@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -8,11 +9,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
+	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.7.0"
+const appVersion = "0.9.3"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
@@ -24,6 +26,8 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 			"registrationOpen": true,
 			"stats":            map[string]any{"users": 0, "topics": 0, "posts": 0, "categories": 0},
 			"theme":            defaultTheme(),
+			"activeTheme":      readActiveTheme(nil),
+			"pluginNav":        []any{},
 			"uploads":          defaultUploadSettings(),
 			"security":         map[string]any{"enabled": false, "login": false, "register": false},
 			"version":          appVersion,
@@ -54,11 +58,22 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
 		"theme":            readTheme(db),
+		"activeTheme":      readActiveTheme(db),
+		"pluginNav":        s.plugins.Navigation(),
 		"uploads":          readUploadSettings(db),
 		"security":         securityPublic(db),
-		"content":          map[string]any{"visibility": readContentVisibility(db)},
-		"links":            links,
-		"version":          appVersion,
+		"seo": map[string]any{
+			"title":       store.GetSetting(db, "site.seo_title", ""),
+			"description": store.GetSetting(db, "site.seo_description", ""),
+			"keywords":    store.GetSetting(db, "site.seo_keywords", ""),
+			"image":       store.GetSetting(db, "site.seo_image", ""),
+			"twitter":     store.GetSetting(db, "site.seo_twitter", ""),
+			"noindex":     store.GetSetting(db, "site.seo_noindex", "false") == "true",
+		},
+		"content":   map[string]any{"visibility": readContentVisibility(db)},
+		"permalink": readPermalink(db),
+		"links":     links,
+		"version":   appVersion,
 	}
 	s.cacheSetJSON(r.Context(), "site:info", data, 15*time.Second)
 	ok(w, data)
@@ -127,11 +142,15 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	tx.Count(&total)
 
 	var topics []store.Topic
-	order := "topics.pinned desc, topics.last_post_at desc"
+	pinOrder := "CASE WHEN topics.pin_scope = 'global' THEN 1 ELSE 0 END"
+	if category != "" {
+		pinOrder = "CASE WHEN topics.pin_scope = 'global' THEN 2 WHEN topics.pin_scope = 'category' THEN 1 ELSE 0 END"
+	}
+	order := pinOrder + " desc, topics.last_post_at desc"
 	if sortBy == "hot" {
-		order = "topics.pinned desc, (topics.reply_count * 3 + topics.views + topics.like_count * 2) desc, topics.last_post_at desc"
+		order = pinOrder + " desc, (topics.reply_count * 3 + topics.views + topics.like_count * 2) desc, topics.last_post_at desc"
 	} else if sortBy == "new" {
-		order = "topics.pinned desc, topics.created_at desc"
+		order = pinOrder + " desc, topics.created_at desc"
 	}
 	tx.Preload("Category").Preload("User").Preload("Tags").
 		Order(order).
@@ -181,7 +200,7 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	topic.Visibility = visibility
 	gated := (visibility == "login" && u == nil) || (visibility == "reply" && !owner && !admin && !replied)
-	opts := render.Options{LoggedIn: u != nil, CanViewReply: replied || owner || admin, Owner: owner, Admin: admin}
+	opts := render.Options{LoggedIn: u != nil, CanViewReply: replied || owner || admin, Owner: owner, Admin: admin, TopTOC: true}
 	host := s.siteHost(r.Host)
 	if gated {
 		topic.Gated = true
@@ -222,19 +241,56 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range posts {
 		pOpts := opts
+		pOpts.TopTOC = false
 		pOpts.Owner = u != nil && posts[i].UserID == u.ID
 		posts[i].BodyHTML = s.renderStoredHTML(posts[i].RawBody, host, pOpts)
 		posts[i].RawBody = render.StripHidden(posts[i].RawBody, pOpts)
+	}
+	if len(posts) > 0 {
+		postByID := make(map[uint]uint, len(posts))
+		userIDs := make([]uint, 0, len(posts))
+		seenUser := map[uint]bool{}
+		for _, p := range posts {
+			postByID[p.ID] = p.UserID
+		}
+		for _, p := range posts {
+			if p.ReplyToID == 0 {
+				continue
+			}
+			uid, ok := postByID[p.ReplyToID]
+			if !ok || seenUser[uid] {
+				continue
+			}
+			seenUser[uid] = true
+			userIDs = append(userIDs, uid)
+		}
+		if len(userIDs) > 0 {
+			var users []store.User
+			db.Where("id IN ?", userIDs).Find(&users)
+			userByID := make(map[uint]*store.User, len(users))
+			for i := range users {
+				userByID[users[i].ID] = &users[i]
+			}
+			for i := range posts {
+				if posts[i].ReplyToID == 0 {
+					continue
+				}
+				if uid, ok := postByID[posts[i].ReplyToID]; ok {
+					posts[i].ReplyTo = userByID[uid]
+				}
+			}
+		}
 	}
 	ok(w, map[string]any{"topic": topic, "posts": posts, "liked": liked, "bookmarked": bookmarked, "likedPosts": likedPosts})
 }
 
 type createTopicReq struct {
-	CategoryID uint     `json:"categoryId"`
-	Title      string   `json:"title"`
-	Body       string   `json:"body"`
-	Tags       []string `json:"tags"`
-	Visibility string   `json:"visibility"`
+	CategoryID   uint     `json:"categoryId"`
+	Title        string   `json:"title"`
+	Body         string   `json:"body"`
+	Tags         []string `json:"tags"`
+	Visibility   string   `json:"visibility"`
+	CaptchaToken string   `json:"captchaToken"`
 }
 
 func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
@@ -242,6 +298,9 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 	var req createTopicReq
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if !s.requireCaptchaToken(w, r, "topic", req.CaptchaToken) {
 		return
 	}
 	req.Title = trim(req.Title)
@@ -288,13 +347,18 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 	topic.Category = &cat
 	topic.User = u
 	db.Preload("Tags").First(&topic, topic.ID)
+	if _, err := s.plugins.Emit(r.Context(), s.pluginRuntime(""), plugin.HookTopicAfterCreate, plugin.TopicAfterCreatePayload{Topic: &topic}); err != nil {
+		log.Printf("topic extension hook: %v", err)
+	}
 	s.bumpFeed()
 	s.invalidateSite()
 	ok(w, topic)
 }
 
 type createPostReq struct {
-	Body string `json:"body"`
+	Body         string `json:"body"`
+	ParentID     uint   `json:"parentId"`
+	CaptchaToken string `json:"captchaToken"`
 }
 
 func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
@@ -307,6 +371,9 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 	var req createPostReq
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if !s.requireCaptchaToken(w, r, "post", req.CaptchaToken) {
 		return
 	}
 	req.Body = trim(req.Body)
@@ -327,6 +394,24 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "主题已被锁定")
 		return
 	}
+	var parent, replyTo *store.Post
+	if req.ParentID != 0 {
+		var p store.Post
+		if err := db.Where("id = ? AND topic_id = ? AND deleted = ?", req.ParentID, topic.ID, false).First(&p).Error; err != nil {
+			fail(w, http.StatusBadRequest, "回复的楼层不存在")
+			return
+		}
+		replyTo = &p
+		root := p
+		for root.ParentID != 0 {
+			var up store.Post
+			if err := db.Where("id = ? AND deleted = ?", root.ParentID, false).First(&up).Error; err != nil {
+				break
+			}
+			root = up
+		}
+		parent = &root
+	}
 	now := time.Now()
 	post := store.Post{
 		TopicID:   topic.ID,
@@ -336,6 +421,10 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		Floor:     topic.ReplyCount + 1,
 		CreatedAt: now,
 		UpdatedAt: now,
+	}
+	if parent != nil {
+		post.ParentID = parent.ID
+		post.ReplyToID = replyTo.ID
 	}
 	if err := db.Create(&post).Error; err != nil {
 		fail(w, http.StatusInternalServerError, "回复失败")
@@ -349,9 +438,18 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 	})
 	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", gorm.Expr("post_count + 1"))
 	s.notify(topic.UserID, u.ID, "reply", topic.ID, post.ID)
+	if replyTo != nil && replyTo.UserID != topic.UserID {
+		s.notify(replyTo.UserID, u.ID, "post_reply", topic.ID, post.ID)
+	}
 	s.bumpFeed()
 	s.invalidateSite()
 	post.User = u
+	if replyTo != nil {
+		var replyUser store.User
+		if err := db.First(&replyUser, replyTo.UserID).Error; err == nil {
+			post.ReplyTo = &replyUser
+		}
+	}
 	ok(w, post)
 }
 

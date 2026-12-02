@@ -27,7 +27,7 @@ func (s *Server) adminListTopics(w http.ResponseWriter, r *http.Request) {
 	case "deleted":
 		tx = tx.Where("deleted = ?", true)
 	case "pinned":
-		tx = tx.Where("pinned = ? AND deleted = ?", true, false)
+		tx = tx.Where("(pin_scope <> ? OR pinned = ?) AND deleted = ?", store.PinNone, true, false)
 	case "locked":
 		tx = tx.Where("locked = ? AND deleted = ?", true, false)
 	default:
@@ -50,6 +50,7 @@ func (s *Server) adminUpdateTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Pinned     *bool     `json:"pinned"`
+		PinScope   *string   `json:"pinScope"`
 		Locked     *bool     `json:"locked"`
 		CategoryID *uint     `json:"categoryId"`
 		Title      *string   `json:"title"`
@@ -67,8 +68,16 @@ func (s *Server) adminUpdateTopic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updates := map[string]any{}
-	if req.Pinned != nil {
-		updates["pinned"] = *req.Pinned
+	if req.Pinned != nil || req.PinScope != nil {
+		scope := store.PinNone
+		if req.Pinned != nil && *req.Pinned {
+			scope = store.PinGlobal
+		}
+		if req.PinScope != nil {
+			scope = store.NormalizePinScope(*req.PinScope)
+		}
+		updates["pin_scope"] = scope
+		updates["pinned"] = scope != store.PinNone
 	}
 	if req.Locked != nil {
 		updates["locked"] = *req.Locked
@@ -97,24 +106,27 @@ func (s *Server) adminUpdateTopic(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err := db.Transaction(func(tx *gorm.DB) error {
+			res := tx.Model(&store.Topic{}).Where("id = ?", topic.ID).Update("category_id", cat.ID)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return gorm.ErrRecordNotFound
+			}
 			if err := tx.Model(&store.Category{}).Where("id = ?", topic.CategoryID).
 				UpdateColumn("topic_count", gorm.Expr("CASE WHEN topic_count > 0 THEN topic_count - 1 ELSE 0 END")).Error; err != nil {
 				return err
 			}
-			if err := tx.Model(&store.Category{}).Where("id = ?", cat.ID).
-				UpdateColumn("topic_count", gorm.Expr("topic_count + 1")).Error; err != nil {
-				return err
-			}
-			return tx.Model(&topic).Update("category_id", cat.ID).Error
+			return tx.Model(&store.Category{}).Where("id = ?", cat.ID).
+				UpdateColumn("topic_count", gorm.Expr("topic_count + 1")).Error
 		})
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "移动版块失败")
 			return
 		}
-		updates["category_id"] = cat.ID
 	}
 	if len(updates) > 0 {
-		db.Model(&topic).Updates(updates)
+		db.Model(&store.Topic{}).Where("id = ?", topic.ID).Updates(updates)
 	}
 	if req.Tags != nil {
 		if err := s.syncTags(&topic, *req.Tags); err != nil {

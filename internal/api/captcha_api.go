@@ -22,6 +22,15 @@ const (
 
 var captchaModes = []string{"slider", "point", "text", "chars", "math"}
 
+func normalizeCaptchaScene(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "register", "topic", "post", "checkin":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "login"
+	}
+}
+
 type captchaToken struct {
 	Scene   string
 	Bind    string
@@ -32,12 +41,14 @@ type securitySettings struct {
 	Enabled      bool     `json:"enabled"`
 	Login        bool     `json:"login"`
 	Register     bool     `json:"register"`
+	Topic        bool     `json:"topic"`
+	Post         bool     `json:"post"`
 	Modes        []string `json:"modes"`
 	SliderRotate bool     `json:"sliderRotate"`
 }
 
 func defaultSecuritySettings() securitySettings {
-	return securitySettings{Login: true, Register: true, Modes: append([]string{}, captchaModes...), SliderRotate: true}
+	return securitySettings{Login: true, Register: true, Topic: true, Post: true, Modes: append([]string{}, captchaModes...), SliderRotate: true}
 }
 
 func normalizeCaptchaModes(in []string) []string {
@@ -67,6 +78,8 @@ func readSecuritySettings(db *gorm.DB) securitySettings {
 		Enabled:      store.GetSetting(db, "security.captcha_enabled", "false") == "true",
 		Login:        store.GetSetting(db, "security.captcha_login", "true") == "true",
 		Register:     store.GetSetting(db, "security.captcha_register", "true") == "true",
+		Topic:        store.GetSetting(db, "security.captcha_topic", "true") == "true",
+		Post:         store.GetSetting(db, "security.captcha_post", "true") == "true",
 		Modes:        modes,
 		SliderRotate: store.GetSetting(db, "security.captcha_slider_rotate", "true") == "true",
 	}
@@ -82,13 +95,17 @@ func (s *Server) sceneNeedsCaptcha(scene string) bool {
 		return cfg.Login
 	case "register":
 		return cfg.Register
+	case "topic":
+		return cfg.Topic
+	case "post":
+		return cfg.Post
 	}
 	return false
 }
 
 func securityPublic(db *gorm.DB) map[string]any {
 	cfg := readSecuritySettings(db)
-	return map[string]any{"enabled": cfg.Enabled, "login": cfg.Login, "register": cfg.Register}
+	return map[string]any{"enabled": cfg.Enabled, "login": cfg.Login, "register": cfg.Register, "topic": cfg.Topic, "post": cfg.Post}
 }
 
 func (s *Server) adminGetSecurity(w http.ResponseWriter, r *http.Request) {
@@ -106,8 +123,11 @@ func (s *Server) adminUpdateSecurity(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "security.captcha_enabled", boolStr(req.Enabled))
 	store.SetSetting(db, "security.captcha_login", boolStr(req.Login))
 	store.SetSetting(db, "security.captcha_register", boolStr(req.Register))
+	store.SetSetting(db, "security.captcha_topic", boolStr(req.Topic))
+	store.SetSetting(db, "security.captcha_post", boolStr(req.Post))
 	store.SetSetting(db, "security.captcha_modes", strings.Join(req.Modes, ","))
 	store.SetSetting(db, "security.captcha_slider_rotate", boolStr(req.SliderRotate))
+	s.invalidateSite()
 	s.audit(currentUser(r).ID, "security.update", "settings", 0, "更新行为验证策略")
 	ok(w, map[string]any{"saved": true})
 }
@@ -142,10 +162,7 @@ func (s *Server) captchaChallenge(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusServiceUnavailable, "站点尚未安装")
 		return
 	}
-	scene := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("scene")))
-	if scene != "login" && scene != "register" {
-		scene = "login"
-	}
+	scene := normalizeCaptchaScene(r.URL.Query().Get("scene"))
 	if !s.sceneNeedsCaptcha(scene) {
 		ok(w, map[string]any{"required": false})
 		return
@@ -255,10 +272,7 @@ func (s *Server) captchaVerify(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
-	scene := strings.ToLower(strings.TrimSpace(req.Scene))
-	if scene != "login" && scene != "register" {
-		scene = "login"
-	}
+	scene := normalizeCaptchaScene(req.Scene)
 	if !s.sceneNeedsCaptcha(scene) {
 		fail(w, http.StatusBadRequest, "当前场景无需验证")
 		return

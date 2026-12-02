@@ -14,6 +14,7 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
   const method = rest.method || (isJSON ? "POST" : "GET")
   const res = await fetch("/api" + path, {
     credentials: "same-origin",
+    cache: "no-store",
     method,
     ...rest,
     headers: {

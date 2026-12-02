@@ -1,77 +1,120 @@
-import { ArrowRight, Check, Layers, MonitorSmartphone, Palette, ShieldCheck, Sparkles } from "lucide-react"
+import { useEffect, useState } from "react"
+import { ArrowRight, Check, Palette, Settings2 } from "lucide-react"
+import { api } from "@/lib/api"
+import type { ThemeCatalogResponse } from "@/lib/types"
+import { useApp } from "@/context/AppContext"
+import { useToast } from "@/components/Toast"
 import { Button } from "@/components/ui/button"
-import { TideMark } from "@/components/TideMark"
+import { Label } from "@/components/ui/label"
+import { Spinner } from "@/components/Spinner"
+
+const RADII = [
+  { value: "0", label: "直角" },
+  { value: "0.375rem", label: "紧凑" },
+  { value: "0.75rem", label: "标准" },
+  { value: "1rem", label: "圆润" },
+  { value: "1.5rem", label: "柔和" },
+]
 
 export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
-  const features = [
-    { icon: Palette, title: "克制的阅读界面", desc: "黑白主色、清晰层级与留白，让内容成为主角。" },
-    { icon: MonitorSmartphone, title: "移动端优先", desc: "悬浮菜单、竖版缩略图与响应式排版针对手机优化。" },
-    { icon: Sparkles, title: "细节动效", desc: "暗色圆形扩散、悬浮菜单展开与缩略图悬停反馈。" },
-    { icon: ShieldCheck, title: "稳定与安全", desc: "管理能力按角色隔离，上传文件经过类型与路径校验。" },
-  ]
+  const { refreshSite } = useApp()
+  const toast = useToast()
+  const [data, setData] = useState<ThemeCatalogResponse | null>(null)
+  const [saving, setSaving] = useState("")
+
+  useEffect(() => {
+    api<ThemeCatalogResponse>("/admin/themes").then(setData).catch((e) => toast.error(e.message || "加载主题失败"))
+  }, [])
+
+  async function save(request: { activeId?: string; themeId?: string; config?: { radius?: string } }, key: string) {
+    setSaving(key)
+    try {
+      const next = await api<ThemeCatalogResponse>("/admin/themes", { method: "PUT", json: request })
+      setData(next)
+      await refreshSite()
+      toast.success("主题配置已保存")
+    } catch (e: any) {
+      toast.error(e.message || "保存主题失败")
+    } finally {
+      setSaving("")
+    }
+  }
+
+  if (!data) return <Spinner />
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <section className="overflow-hidden rounded-xl border border-border">
-        <div className="relative aspect-[16/7] overflow-hidden border-b border-border bg-secondary/50 p-4 sm:p-7">
-          <div className="mx-auto flex h-full max-w-[460px] flex-col overflow-hidden rounded-xl border border-border bg-background p-3 shadow-sm sm:p-4">
-            <div className="flex items-center gap-2 border-b border-border pb-2.5">
-              <TideMark className="size-4" />
-              <span className="text-[10px] font-semibold tracking-[0.08em]">潮汐 Tide</span>
-              <span className="ml-auto h-1.5 w-16 rounded-full bg-secondary" />
-              <span className="size-4 rounded-full bg-secondary" />
-            </div>
-            <div className="mt-3 space-y-2.5">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="flex items-start gap-2.5 rounded-lg border border-border/70 p-2.5">
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="h-1.5 w-4/5 rounded-full bg-foreground/75" />
-                    <div className="h-1.5 w-full rounded-full bg-secondary" />
-                    <div className="h-1.5 w-2/3 rounded-full bg-secondary" />
+    <div className="max-w-4xl space-y-5">
+      <div className="grid gap-4 md:grid-cols-2">
+        {data.items.map((theme) => {
+          const active = data.activeId === theme.id
+          const config = data.configs[theme.id] || theme.defaults
+          const radius = config.radius || theme.defaults.radius || "0.75rem"
+          return (
+            <section key={theme.id} className="overflow-hidden rounded-xl border border-border bg-card">
+              <div className="border-b border-border p-4" style={{ background: theme.light.secondary }}>
+                <div
+                  className="rounded-xl border p-3 shadow-sm"
+                  style={{ background: theme.light.background, borderColor: theme.light.border, borderRadius: radius }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="size-5 rounded-md" style={{ background: theme.light.primary }} />
+                    <span className="h-1.5 w-20 rounded-full" style={{ background: theme.light.foreground }} />
                   </div>
-                  <div className="h-10 w-14 shrink-0 rounded-md bg-secondary" />
+                  <div className="mt-4 space-y-2">
+                    <div className="h-2 w-4/5 rounded-full" style={{ background: theme.light.foreground, opacity: 0.75 }} />
+                    <div className="h-2 w-full rounded-full" style={{ background: theme.light.muted }} />
+                    <div className="h-2 w-2/3 rounded-full" style={{ background: theme.light.muted }} />
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[15px] font-semibold">Tide 默认主题</h2>
-              <span className="inline-flex items-center gap-1 rounded-full border border-foreground/20 bg-secondary px-2 py-0.5 text-[10px] font-medium">
-                <Check className="size-3" /> 当前启用
-              </span>
-              <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] text-muted-foreground">v1.0</span>
-            </div>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              当前前台界面作为独立默认主题维护，配置品牌、悬浮菜单、信息流配图与暗色动画。
-            </p>
-          </div>
-          <Button onClick={onOpen} className="h-9 rounded-lg px-4 text-[13px]">
-            主题设置 <ArrowRight className="size-3.5" />
-          </Button>
-        </div>
-      </section>
+              </div>
+              <div className="p-4">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[15px] font-semibold">{theme.name}</h2>
+                  {active && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
+                      <Check className="size-3" /> 当前启用
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-muted-foreground">{theme.description}</p>
+                <div className="mt-4 flex items-end gap-2">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label className="text-xs">圆角风格</Label>
+                    <select
+                      value={RADII.some((item) => item.value === radius) ? radius : "0.75rem"}
+                      disabled={saving !== ""}
+                      onChange={(e) => save({ themeId: theme.id, config: { radius: e.target.value } }, `${theme.id}-config`)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                    >
+                      {RADII.map((item) => (
+                        <option key={item.value} value={item.value}>{item.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button
+                    variant={active ? "outline" : "default"}
+                    disabled={active || saving !== ""}
+                    onClick={() => save({ activeId: theme.id }, `${theme.id}-active`)}
+                    className="h-9 rounded-lg px-3"
+                  >
+                    {saving === `${theme.id}-active` ? "启用中…" : active ? "已启用" : "启用"}
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )
+        })}
+      </div>
 
-      <section>
-        <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-muted-foreground">主题能力</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {features.map((f) => (
-            <div key={f.title} className="rounded-xl border border-border p-4">
-              <f.icon className="size-4 text-muted-foreground" />
-              <p className="mt-2 text-sm font-medium">{f.title}</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{f.desc}</p>
-            </div>
-          ))}
+      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-4">
+        <Palette className="size-5 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">全站共享外观</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">品牌、悬浮菜单、信息流配图和动效继续作为站点共享配置。</p>
         </div>
-      </section>
-
-      <section className="flex items-start gap-3 rounded-xl border border-dashed border-border p-4 text-[13px] text-muted-foreground">
-        <Layers className="mt-0.5 size-4 shrink-0" />
-        <p className="leading-relaxed">
-          多主题与插件能力已纳入开发计划。后续每个主题将以独立配置和预览卡片出现在这里，启用后不影响已有内容与数据。
-        </p>
+        <Button variant="outline" onClick={onOpen} className="h-9 rounded-lg px-3 text-[13px]">
+          <Settings2 className="size-3.5" /> 共享设置 <ArrowRight className="size-3.5" />
+        </Button>
       </section>
     </div>
   )

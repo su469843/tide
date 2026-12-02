@@ -1,96 +1,101 @@
-# 扩展与插件设计
+# 扩展与插件
 
-潮汐 Tide 的定位是单二进制社区。扩展遵循一个原则：通用能力进核心，场景能力走插件，视觉差异交给主题。
+潮汐 Tide 的定位是单二进制社区。扩展遵循一个原则：通用能力进核心，场景能力走编译期插件，视觉差异交给主题。
 
-## 今天的扩展点
+## 安全边界
 
-在插件系统落地前，可以通过以下方式扩展而不修改路由表：
+- 插件是 Go 包，必须随 Tide 源码一起编译进二进制。
+- 不支持运行时上传、下载、加载第三方代码，不接受远程 JavaScript 或动态库。
+- 插件停用后，其 `/api/plugins/{id}/*` 路由统一返回 JSON 404，核心论坛仍可完整使用。
+- 插件不得改写核心表结构；需要存储时使用独立表并以 `plugin_` 前缀命名，或写入 `settings`。
+- 插件失败不得中断核心写操作；强一致校验应显式返回错误。
 
-| 方式 | 做法 |
+## 当前实现
+
+核心注册表位于 `internal/plugin`：
+
+| 文件 | 作用 |
 | --- | --- |
-| 站点设置 | `settings` 表存键值，前端通过 `/api/site` 或管理接口读取 |
-| 版块语义 | 用 `slug`、`description`、`color` 表达不同板块用途 |
-| 内容渲染 | `internal/render` 统一处理 Markdown，新增语法在其中注册 goldmark 扩展 |
-| 新接口 | 在 `internal/api` 增加 handler，并在 `server.go` 的 `/api` 路由组注册 |
-| 静态文件 | 放入 `data/uploads`，通过 `/uploads/*` 访问 |
-| 通知/统计 | 监听数据库写入点，或在 handler 内追加副作用 |
+| `types.go` | `Plugin`、`Definition`、`Context`、`Navigation`、钩子函数类型 |
+| `registry.go` | 并发安全注册、官方插件目录、启停持久化、动态导航与路由挂载 |
+| `respond.go` | 插件统一 `{ok,data}` / `{ok,error}` 响应 |
+| `communitypulse/` | 官方示例「社区脉搏」 |
 
-新增接口时复用既有中间件：
+插件元数据包含 `id`、`name`、`version`、`description`、`official`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。
+
+## 编写插件
 
 ```go
-api.Group(func(r chi.Router) {
-    r.Use(s.requireUser)
-    r.Get("/bookmarks", s.listBookmarks)
-})
+package example
+
+import (
+    "net/http"
+
+    "github.com/hk0/tide/internal/plugin"
+)
+
+func New() plugin.Plugin {
+    return plugin.Plugin{
+        Definition: plugin.Definition{
+            ID:          "example",
+            Name:        "示例插件",
+            Version:     "0.1.0",
+            Description: "演示路由、配置与钩子。",
+            Official:    true,
+            Defaults:    plugin.Config{"limit": 3},
+            Navigation: &plugin.Navigation{
+                Label: "示例",
+                Path:  "/apps/example",
+            },
+        },
+        Routes: func(runtime *plugin.Context) http.Handler {
+            return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+                plugin.OK(w, map[string]any{"configured": runtime.Settings})
+            })
+        },
+    }
+}
 ```
 
-## 目标插件模型
+在 `internal/api/server.go` 启动阶段显式注册：
 
-插件以 Go 包形式编译进二进制，启动时注册到钩子总线。这样保持单文件部署，同时提供稳定的扩展面。
+```go
+if err := example.Register(s.plugins); err != nil {
+    log.Fatalf("register example plugin: %v", err)
+}
+```
 
-### 钩子
+插件路由相对挂载在 `/api/plugins/example/`。前端页面需在编译时加入静态路由，例如 `/apps/example`，并通过公开 `pluginNav` 显示导航。
 
-| 事件 | 时机 | 可修改 |
+## 钩子
+
+| 事件 | 时机 | 说明 |
 | --- | --- | --- |
-| `topic.before_create` | 校验通过、写库之前 | 标题、正文、阻止发布 |
-| `topic.after_create` | 主题写库之后 | 触发通知、索引 |
-| `post.before_create` | 回复写库之前 | 内容、阻止回复 |
-| `post.after_create` | 回复写库之后 | 通知、计数 |
-| `user.after_register` | 注册成功 | 欢迎消息、初始化资料 |
-| `render.markdown` | Markdown 转 HTML 之后 | 追加受控 HTML |
-| `site.stats` | 站点统计聚合 | 追加统计项 |
+| `topic.after_create` | 主题写库后 | 通知、索引、观察统计；失败只记录日志 |
 
-### 接口草案
+新增钩子时，在 `internal/plugin/types.go` 定义稳定常量和强类型 payload，并在核心写入点调用 `Registry.Emit`。Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
 
-```go
-package plugin
+## 配置与启停
 
-type Context struct {
-    DB     *gorm.DB
-    Config *config.Config
-    Log    *slog.Logger
-}
+- 启停键为 `plugin.{id}.enabled`，每次请求实时读取，修改后立即生效。
+- 公共配置键为 `plugin.{id}.config`；Registry 合并插件 `Defaults`，再交给可选 `NormalizeConfig` 校验。
+- `/api/site` 的 `pluginNav` 只包含已启用的官方插件导航。
+- 后台接口：
 
-type Hook interface {
-    Name() string
-    Events() []string
-    Handle(ctx *Context, event string, payload any) error
-}
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/admin/apps` | 官方应用列表、版本、默认配置与启停状态 |
+| PUT | `/api/admin/apps/{id}` | 启用或停用官方应用 |
 
-type Registry struct {
-    hooks map[string][]Hook
-}
+## 官方应用「社区脉搏」
 
-func (r *Registry) Register(h Hook)             { /* ... */ }
-func (r *Registry) Emit(ctx *Context, event string, payload any) error { /* ... */ }
-```
+- 页面：`/apps/community-pulse`
+- 接口：`GET /api/plugins/community-pulse/summary`
+- 能力：社区统计、近期主题、7 日活跃用户、主题创建钩子观察计数。
+- 配置：`recentLimit`，默认 3，范围 1–10。
 
-调用点示例：
+## 后续扩展
 
-```go
-if err := s.plugins.Emit(s.pluginCtx, "topic.after_create", &topic); err != nil {
-    log.Printf("plugin error: %v", err)
-}
-```
-
-### 约定
-
-- 钩子只做增量副作用，失败不得中断主流程；需要强一致的校验放在 `before_*` 并显式返回错误。
-- 插件不得直接改写核心表结构；需要存储时使用独立表并以 `plugin_` 前缀命名，或写入 `settings`。
-- 插件注册的路由统一挂载到 `/api/plugins/{name}/`，避免与核心路径冲突。
-- 插件配置来自 `settings` 表中 `plugin.{name}.*` 键，后台页面可选。
-
-## 前端扩展
-
-- 页面级扩展：新增路由组件，从 `lib/api` 调用插件接口。
-- 卡片/按钮扩展：通过插槽式组件组合，避免在核心组件里堆积条件分支。
-- 主题不承载功能，插件也不直接改主题令牌；需要视觉差异时提供独立命名空间类名。
-
-## 落地顺序
-
-1. 在 `internal/api` 引入 `Registry` 与 `Context`，核心写库点埋钩子。
-2. 抽出内置功能（通知、审核）作为第一个插件，验证钩子够用。
-3. 提供插件清单与启用开关，存 `settings`。
-4. 再考虑前端插件页面的注册机制。
-
-在此之前，新增功能应作为核心模块实现，保持数据一致性优先。
+- 通知、审核等核心能力逐步迁移为官方插件，验证钩子覆盖面。
+- 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
+- 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { api } from "@/lib/api"
-import type { SiteInfo, User } from "@/lib/types"
+import type { AutoCheckinResult, SiteInfo, User } from "@/lib/types"
+import { notifyAutoCheckin } from "@/components/AutoCheckinNotice"
+import { setPermalinkMode } from "@/lib/topic-link"
 
 interface AppState {
   site: SiteInfo | null
@@ -24,6 +26,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const revealing = useRef(false)
+  const appliedThemeTokens = useRef<string[]>([])
   const [dark, setDark] = useState<boolean>(() => {
     const saved = localStorage.getItem("tide-theme")
     if (saved) return saved === "dark"
@@ -34,6 +37,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyDark(dark)
     localStorage.setItem("tide-theme", dark ? "dark" : "light")
   }, [dark])
+
+  useEffect(() => {
+    const root = document.documentElement
+    appliedThemeTokens.current.forEach((name) => root.style.removeProperty(`--${name}`))
+    const tokens = dark ? site?.activeTheme?.dark : site?.activeTheme?.light
+    const names = Object.keys(tokens || {})
+    names.forEach((name) => root.style.setProperty(`--${name}`, tokens![name]))
+    appliedThemeTokens.current = names
+    const radius = site?.activeTheme?.config?.radius
+    if (radius) root.style.setProperty("--radius", radius)
+    else root.style.removeProperty("--radius")
+  }, [site?.activeTheme, dark])
 
   useEffect(() => {
     const href = site?.theme?.icon
@@ -50,8 +65,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshSite = useCallback(async () => {
     try {
       const data = await api<SiteInfo>("/site")
+      setPermalinkMode(data?.permalink)
       setSite(data)
-      if (data?.name) document.title = data.name
     } catch {
       /* ignore */
     }
@@ -59,7 +74,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const data = await api<User | null>("/auth/me")
+      const data = await api<(User & { autoCheckin?: AutoCheckinResult }) | null>("/auth/me")
+      if (data?.autoCheckin) notifyAutoCheckin(data.autoCheckin)
       setUser(data)
     } catch {
       setUser(null)

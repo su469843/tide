@@ -20,6 +20,7 @@
 - 分页参数：`page`（默认 1）、`size`（默认 20，上限 50）。
 - 时间字段为 RFC3339。
 - `POST`/`PUT` 请求体为 JSON，`Content-Type: application/json`。
+- JSON 接口默认 `Cache-Control: no-store`；站点配置与验证码挑战必须实时读取，不允许浏览器复用旧响应。
 
 ## 状态与安装
 
@@ -29,7 +30,7 @@
 | GET | `/api/install/status` | `{"installed":bool}` |
 | POST | `/api/install/test` | 测试数据库连接 |
 | POST | `/api/install/run` | 执行安装 |
-| GET | `/api/site` | 站点信息、统计、友情链接与默认可见性 |
+| GET | `/api/site` | 站点信息、统计、友情链接、安全策略、活动主题、插件导航与 SEO 默认值 |
 | GET | `/api/links` | 已启用的友情链接（`{items}`，最多 24 条） |
 
 `POST /api/install/run` 示例：
@@ -45,6 +46,18 @@
 
 MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`。
 
+`GET /api/site` 的关键字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `installed` | 是否已完成安装 |
+| `theme` | 品牌、悬浮菜单、信息流配图、暗色动画等共享主题配置 |
+| `activeTheme` | 当前主题 `{id,name,description,light,dark,config}`，前台据此应用 CSS 令牌 |
+| `pluginNav` | 已启用插件声明的公开导航 `{pluginId,label,path,icon}` |
+| `security` | `enabled` 与 `login/register/topic/post` 场景开关；`enabled=false` 时服务端完全跳过验证 |
+| `seo` | 默认标题、描述、关键词、分享图、Twitter 账号与全局 noindex |
+| `permalink` | 主题链接模式：`default`、`archives`、`thread`、`topic` |
+
 ## 公开接口
 
 | 方法 | 路径 | 说明 |
@@ -52,7 +65,9 @@ MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`�
 | GET | `/api/categories` | 版块列表（按 `position` 排序） |
 | GET | `/api/topics` | 主题列表 |
 | GET | `/api/topics/{id}` | 主题详情，含回复与当前用户点赞状态 |
-| GET | `/api/users/{username}` | 用户资料与其主题 |
+| GET | `/api/users/{id}` | 用户资料与其主题 |
+| GET | `/api/plugins/{id}/*` | 已启用插件的公开扩展路由；未启用统一返回 404 |
+| GET | `/api/checkin` | 签到状态、模式、积分余额、任务进度与最近记录 |
 
 `GET /api/topics` 查询参数：
 
@@ -65,6 +80,8 @@ MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`�
 | `page` / `size` | 分页 |
 
 主题字段新增 `visibility`（`public` / `login` / `reply`）。当服务端判定当前用户无权查看正文时，主题会返回 `gated: true` 与 `gatedReason`，`bodyHtml` 替换为提示卡片，`rawBody` 为空。
+
+主题置顶字段为 `pinScope`：`none`、`category`、`global`。旧 `pinned` 字段仍保留兼容；列表按 `global > category > ordinary` 排序，全站置顶只跨版块提升一次。
 
 正文支持媒体短代码：`[audio](url)`、`[video](url)`、`[embed](url)`（B 站、YouTube、Vimeo、网易云），以及权限块 `[login]…[/login]`、`[reply]…[/reply]`。
 
@@ -86,8 +103,8 @@ MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`�
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/auth/register` | 注册，body：`username`、`nickname`（选填）、`email`、`password` |
-| POST | `/api/auth/login` | 登录，body：`identity`（用户名或邮箱）、`password` |
+| POST | `/api/auth/register` | 注册，body：`username`、`nickname`（选填）、`email`、`password`，启用行为验证时带 `captchaToken` |
+| POST | `/api/auth/login` | 登录，body：`identity`（用户名或邮箱）、`password`，启用行为验证时带 `captchaToken` |
 | POST | `/api/auth/logout` | 退出登录 |
 | GET | `/api/auth/me` | 当前用户，未登录返回 `data: null` |
 | PUT | `/api/auth/profile` | 更新资料，body：`nickname`、`bio`、`avatar` |
@@ -105,8 +122,8 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/topics` | 发帖，body：`categoryId`、`title`、`body`、`tags`、`visibility` |
-| POST | `/api/topics/{id}/posts` | 回复，body：`body` |
+| POST | `/api/topics` | 发帖，body：`categoryId`、`title`、`body`、`tags`、`visibility`，启用行为验证时带 `captchaToken` |
+| POST | `/api/topics/{id}/posts` | 回复，body：`body`，可选 `parentId` 回复指定楼层，启用行为验证时带 `captchaToken` |
 | POST | `/api/topics/{id}/like` | 主题点赞切换，返回 `liked`、`likeCount` |
 | POST | `/api/posts/{id}/like` | 回复点赞切换 |
 
@@ -136,10 +153,35 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | PUT | `/api/admin/cache` | 保存 `driver`、`addr`、`password`、`db`、`ttl` |
 | POST | `/api/admin/cache/test` | 测试 Redis 连通与读写 |
 | POST | `/api/admin/cache/flush` | 清空 `tide:` 前缀缓存 |
+| GET | `/api/admin/security` | 读取行为验证开关、场景、验证方式与滑块旋转配置 |
+| PUT | `/api/admin/security` | 保存行为验证策略，立即清理站点配置缓存 |
+| GET | `/api/admin/themes` | 官方主题目录、当前主题与各主题配置 |
+| PUT | `/api/admin/themes` | 启用主题或保存 `activeId`、`configs` |
+| GET | `/api/admin/apps` | 官方应用列表、版本、启停状态与默认配置 |
+| PUT | `/api/admin/apps/{id}` | 启停官方应用 |
+| GET | `/api/admin/update` | 检查 Gitea 正式版本更新 |
+| POST | `/api/checkin` | 手动签到，body 可带 `captchaToken`；自动模式返回已结算状态 |
+| GET | `/api/admin/interactions` | 互动统计、签到配置、任务与最近签到 |
+| PUT | `/api/admin/interactions/settings` | 保存签到奖励与开关 |
+| POST | `/api/admin/interactions/tasks` | 新建互动任务 |
+| PUT | `/api/admin/interactions/tasks/{id}` | 更新互动任务 |
+| DELETE | `/api/admin/interactions/tasks/{id}` | 删除互动任务 |
+| GET | `/api/admin/redirects` | URL 跳转规则列表 |
+| POST | `/api/admin/redirects` | 新建跳转，body：`from`、`to`、`code`、`enabled` |
+| PUT | `/api/admin/redirects/{id}` | 更新跳转规则 |
+| DELETE | `/api/admin/redirects/{id}` | 删除跳转规则 |
 
 用户字段：`nickname` 为对外显示的昵称，留空时回退用户名。
 
 版块字段：`name`、`slug`（小写字母/数字/连字符）、`description`、`color`、`icon`、`position`。`icon` 支持图片地址或不超过 8 个字符的符号。
+
+## 主题与插件
+
+- 主题是编译进二进制的 Go 注册表，内置 `tide`、`warm`；公共主题只下发当前主题，不暴露其他主题令牌。
+- `PUT /api/admin/themes` body：`{ "activeId": "warm", "configs": { "warm": { "radius": "0.75rem" } } }`。未知主题回退 `tide`，非法圆角值会被拒绝。
+- 插件只支持编译期注册的官方 Go 扩展，不接受远程 JavaScript 或运行时安装。
+- 插件接口统一为 `/api/plugins/{id}/*`，响应仍包裹 `{ok,data}` 或 `{ok,error}`；停用插件后路由直接返回 404。
+- 示例「社区脉搏」提供 `GET /api/plugins/community-pulse/summary`，并在启停后动态加入 `pluginNav`。
 
 ## 静态资源
 

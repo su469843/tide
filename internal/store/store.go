@@ -54,8 +54,15 @@ func Migrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(
 		&UserGroup{}, &User{}, &Session{}, &Category{}, &Topic{}, &Post{}, &Reaction{}, &Setting{},
 		&Tag{}, &Bookmark{}, &Notification{}, &Report{}, &AuditLog{},
-		&EmojiPack{}, &EmojiItem{}, &FriendLink{},
+		&EmojiPack{}, &EmojiItem{}, &FriendLink{}, &CheckIn{}, &InteractionTask{}, &TaskClaim{}, &Redirect{},
 	); err != nil {
+		return err
+	}
+	if err := db.Model(&Topic{}).Where("pinned = ? AND (pin_scope IS NULL OR pin_scope = ? OR pin_scope = ?)", true, "", PinNone).
+		Update("pin_scope", PinGlobal).Error; err != nil {
+		return err
+	}
+	if err := db.Model(&Topic{}).Where("pin_scope IS NULL OR pin_scope = ?", "").Update("pin_scope", PinNone).Error; err != nil {
 		return err
 	}
 	return SeedGroups(db)

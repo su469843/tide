@@ -6,6 +6,7 @@ import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
 import type { Topic } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { topicPath } from "@/lib/topic-link"
 
 export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
   const { site } = useApp()
@@ -19,9 +20,10 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
   const cover = site?.theme?.feedImages === "none" ? "" : topic.cover
   return (
     <Link
-      to={`/t/${topic.id}`}
+      to={topicPath(topic.id)}
       className={cn(
         "feed-item group relative block overflow-hidden px-1 py-5 sm:px-2",
+        cover && "feed-immersive min-h-[132px] rounded-xl px-4 py-5 sm:min-h-[148px] sm:px-5",
         typeof index === "number" && "sm:grid sm:grid-cols-[30px_minmax(0,1fr)] sm:gap-4",
       )}
     >
@@ -33,7 +35,20 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
           {String(index).padStart(2, "0")}
         </span>
       )}
-      <div className={cn("min-w-0", cover && "pr-[104px] sm:pr-[132px]")}>
+      {cover && (
+        <>
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            aria-hidden
+            className="feed-immersive-bg pointer-events-none absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+          />
+          <span aria-hidden className="feed-immersive-mask pointer-events-none absolute inset-0" />
+        </>
+      )}
+      <div className="relative z-10 min-w-0">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <CategoryBadge category={topic.category} linked={false} />
           <span className="inline-flex items-center gap-1.5">
@@ -42,7 +57,12 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
           </span>
           <span>·</span>
           <span>{timeAgo(topic.lastPostAt || topic.createdAt)}</span>
-          {topic.pinned && <Pin className="size-3.5" />}
+          {topic.pinned && (
+            <span className="inline-flex items-center gap-1 text-foreground" title={topic.pinScope === "global" ? "全站置顶" : "版块置顶"}>
+              <Pin className="size-3.5" />
+              <span className="text-[11px]">{topic.pinScope === "global" ? "全站置顶" : "版块置顶"}</span>
+            </span>
+          )}
           {topic.locked && <Lock className="size-3.5" />}
         </div>
         <h3 className="feed-title mt-1.5 text-[17px] font-semibold leading-[1.5] tracking-[0.01em]">{topic.title}</h3>
@@ -68,17 +88,6 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
           </span>
         </div>
       </div>
-      {cover && (
-        <span className="pointer-events-none absolute inset-y-3 right-1 w-[84px] overflow-hidden rounded-lg border border-border/80 bg-secondary shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:inset-y-4 sm:right-2 sm:w-[112px]">
-          <img
-            src={cover}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-          />
-        </span>
-      )}
     </Link>
   )
 }

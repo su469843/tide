@@ -26,6 +26,7 @@ type Options struct {
 	CanViewReply bool
 	Owner        bool
 	Admin        bool
+	TopTOC       bool
 }
 
 var (
@@ -37,6 +38,10 @@ var (
 	mediaRe     = regexp.MustCompile(`(?i)\[(audio|video|embed)\]\(([^)\s]+)\)`)
 	mediaToken  = regexp.MustCompile(`TIDEMEDIA_BLOCK_(\d+)_TIDE`)
 	gateToken   = regexp.MustCompile(`TIDEGATE_BLOCK_(\d+)_TIDE`)
+	tocRe       = regexp.MustCompile(`(?i)\[toc\]`)
+	tocToken    = "TIDETOC_BLOCK_TIDE"
+	headingRe   = regexp.MustCompile(`(?is)<h([23])\s+id="([^"]+)"[^>]*>(.*?)</h[23]>`)
+	tagRe       = regexp.MustCompile(`(?s)<[^>]*>`)
 )
 
 func New() *Renderer {
@@ -58,6 +63,7 @@ func (r *Renderer) HTML(src string) string {
 func (r *Renderer) Render(src string, opts Options) string {
 	gates := make([]string, 0, 2)
 	cleaned := replaceGates(src, opts, &gates)
+	cleaned = tocRe.ReplaceAllString(cleaned, tocToken)
 	media := make([]string, 0, 4)
 	cleaned = mediaRe.ReplaceAllStringFunc(cleaned, func(m string) string {
 		sub := mediaRe.FindStringSubmatch(m)
@@ -89,6 +95,14 @@ func (r *Renderer) Render(src string, opts Options) string {
 		}
 		return media[idx]
 	})
+	toc := buildTOC(out)
+	if opts.TopTOC && toc != "" {
+		out = strings.ReplaceAll(out, "<p>"+tocToken+"</p>", "")
+		out = strings.ReplaceAll(out, tocToken, "")
+		out = toc + out
+	} else {
+		out = strings.ReplaceAll(out, tocToken, toc)
+	}
 	out = gateToken.ReplaceAllStringFunc(out, func(m string) string {
 		sub := gateToken.FindStringSubmatch(m)
 		if len(sub) != 2 {
@@ -102,6 +116,26 @@ func (r *Renderer) Render(src string, opts Options) string {
 		return gates[idx]
 	})
 	return out
+}
+
+func buildTOC(htmlBody string) string {
+	matches := headingRe.FindAllStringSubmatch(htmlBody, -1)
+	if len(matches) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(`<details class="tide-toc" open><summary>目录</summary><ul>`)
+	for _, m := range matches {
+		text := html.UnescapeString(tagRe.ReplaceAllString(m[3], ""))
+		text = strings.TrimSpace(text)
+		if text == "" {
+			continue
+		}
+		level := m[1]
+		b.WriteString(`<li class="tide-toc-` + level + `"><a href="#` + html.EscapeString(m[2]) + `">` + html.EscapeString(text) + `</a></li>`)
+	}
+	b.WriteString(`</ul></details>`)
+	return b.String()
 }
 
 func replaceGates(src string, o Options, gates *[]string) string {
@@ -181,13 +215,21 @@ func mediaHTML(kind, raw string) string {
 		if embed := embedURL(raw); embed != "" {
 			return embedHTML(embed)
 		}
-		return `<span class="tide-media tide-media-video"><video controls preload="metadata" playsinline src="` + src + `"></video></span>`
-	case "embed":
-		embed := embedURL(raw)
-		if embed == "" {
+		if mediaFileKind(raw) == "audio" {
 			return ""
 		}
-		return embedHTML(embed)
+		return `<span class="tide-media tide-media-video"><video controls preload="metadata" playsinline src="` + src + `"></video></span>`
+	case "embed":
+		if embed := embedURL(raw); embed != "" {
+			return embedHTML(embed)
+		}
+		switch mediaFileKind(raw) {
+		case "video":
+			return `<span class="tide-media tide-media-video"><video controls preload="metadata" playsinline src="` + src + `"></video></span>`
+		case "audio":
+			return `<span class="tide-media tide-media-audio"><audio controls preload="metadata" src="` + src + `"></audio><a class="tide-media-download" href="` + src + `" target="_blank" rel="noopener noreferrer nofollow">下载音频</a></span>`
+		}
+		return ""
 	}
 	return ""
 }
@@ -208,6 +250,27 @@ func safeMediaURL(raw string) bool {
 		return false
 	}
 	return u.Host != ""
+}
+
+func mediaFileKind(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	switch strings.ToLower(pathExt(u.Path)) {
+	case ".mp4", ".webm", ".ogv", ".mov", ".m4v":
+		return "video"
+	case ".mp3", ".m4a", ".wav", ".ogg", ".flac", ".aac":
+		return "audio"
+	}
+	return ""
+}
+
+func pathExt(p string) string {
+	if i := strings.LastIndex(p, "."); i >= 0 {
+		return p[i:]
+	}
+	return ""
 }
 
 func isAudioEmbed(raw string) bool {

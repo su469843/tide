@@ -4,6 +4,7 @@ import { api } from "@/lib/api"
 import type { ThemeSettings } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/Spinner"
 import { TideMark } from "@/components/TideMark"
 import { useToast } from "@/components/Toast"
@@ -25,6 +26,8 @@ const DEFAULT_THEME: ThemeSettings = {
   externalLink: true,
   logo: "",
   icon: "",
+  headerCode: "",
+  footerCode: "",
 }
 
 export function ThemeSection({ onBack }: { onBack?: () => void }) {
@@ -247,7 +250,7 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
         <div>
           <h2 className="text-sm font-medium">信息流配图</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            主题正文中的第一张图片会作为缩略图，贴在列表条目右侧并铺满行高，不改变原有条目高度。
+            主题正文中的第一张图片会作为沉浸式封面铺在条目背景，正文区域保持完整宽度。
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -260,8 +263,8 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
             },
             {
               key: "right" as const,
-              title: "右侧配图",
-              desc: "有图主题在右侧展示缩略图。",
+              title: "沉浸封面",
+              desc: "有图主题用封面做背景，不挤压正文。",
               icon: Image,
             },
           ].map((opt) => {
@@ -332,6 +335,35 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
             <span className="mt-0.5 block text-xs text-muted-foreground">关闭后立即切换主题；系统偏好减少动态效果时也会自动降级。</span>
           </span>
         </label>
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-medium">自定义代码</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            头部代码在页面加载早期注入，适合统计与验证；页脚代码在页面末尾注入，适合客服组件。代码由管理员维护，请只粘贴可信内容。
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium">头部代码</label>
+          <Textarea
+            value={theme.headerCode || ""}
+            onChange={(e) => setTheme({ ...theme, headerCode: e.target.value })}
+            placeholder={'<meta name="example" content="value" />'}
+            className="min-h-24 font-mono text-xs"
+            spellCheck={false}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium">页脚代码</label>
+          <Textarea
+            value={theme.footerCode || ""}
+            onChange={(e) => setTheme({ ...theme, footerCode: e.target.value })}
+            placeholder={'<script src="https://example.com/widget.js"></script>'}
+            className="min-h-32 font-mono text-xs"
+            spellCheck={false}
+          />
+        </div>
       </section>
 
       <Button type="submit" disabled={saving} className="h-9 rounded-lg px-4 text-[13px]">

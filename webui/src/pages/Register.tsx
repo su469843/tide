@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { api } from "@/lib/api"
 import type { User } from "@/lib/types"
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Empty } from "@/components/Empty"
 import { TideMark } from "@/components/TideMark"
-import { Captcha } from "@/components/Captcha"
+import { CaptchaDialog } from "@/components/CaptchaDialog"
 
 export function RegisterPage() {
   const { site, setUser, refreshSite } = useApp()
@@ -21,7 +21,8 @@ export function RegisterPage() {
   const [qq, setQq] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaOpen, setCaptchaOpen] = useState(false)
+  const pendingRef = useRef(false)
   const captchaOn = !!(site?.security?.enabled && site.security.register)
 
   if (site && !site.registrationOpen) {
@@ -38,16 +39,10 @@ export function RegisterPage() {
     )
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setError("")
-    if (captchaOn && !captchaToken) {
-      setError("请先完成安全验证")
-      return
-    }
+  async function perform(token: string) {
     setLoading(true)
     try {
-      const user = await api<User>("/auth/register", { json: { username, nickname, email, password, qq, captchaToken: captchaToken || "" } })
+      const user = await api<User>("/auth/register", { json: { username, nickname, email, password, qq, captchaToken: token } })
       setUser(user)
       await refreshSite()
       navigate("/", { replace: true })
@@ -56,6 +51,17 @@ export function RegisterPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setError("")
+    if (captchaOn) {
+      pendingRef.current = true
+      setCaptchaOpen(true)
+      return
+    }
+    void perform("")
   }
 
   return (
@@ -117,13 +123,27 @@ export function RegisterPage() {
               required
             />
           </div>
-          {captchaOn && <Captcha scene="register" onToken={setCaptchaToken} />}
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "创建中…" : "创建账号"}
           </Button>
         </form>
       </Card>
+
+      <CaptchaDialog
+        open={captchaOpen}
+        scene="register"
+        onOpenChange={(open) => {
+          setCaptchaOpen(open)
+          if (!open) pendingRef.current = false
+        }}
+        onPass={(token) => {
+          if (pendingRef.current) {
+            pendingRef.current = false
+            void perform(token)
+          }
+        }}
+      />
 
       <p className="mt-4 text-center text-sm text-muted-foreground">
         已有账号？

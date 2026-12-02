@@ -43,7 +43,7 @@ func New(cfg Config) (*Cache, error) {
 	}
 	ttl := time.Duration(cfg.TTL) * time.Second
 	if ttl <= 0 {
-		ttl = 10 * time.Second
+		ttl = 300 * time.Second
 	}
 	c := &Cache{driver: driver, mem: map[string]entry{}, prefix: prefix, defaultTTL: ttl}
 	if driver == "redis" {

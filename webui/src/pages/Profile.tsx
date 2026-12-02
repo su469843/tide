@@ -1,21 +1,24 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, CalendarDays, Settings, Shield } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Post, Topic, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
+import { usePageSEO, siteURL } from "@/components/RouteMetadata"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { UserAvatar } from "@/components/UserAvatar"
+import { CheckinCard } from "@/components/CheckinCard"
 import { TopicCard } from "@/components/TopicCard"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
+import { topicHashPath } from "@/lib/topic-link"
 
 export function ProfilePage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
-  const { user: me } = useApp()
+  const { user: me, site } = useApp()
   const [user, setUser] = useState<User | null>(null)
   const [topics, setTopics] = useState<Topic[]>([])
   const [replies, setReplies] = useState<Post[]>([])
@@ -39,6 +42,28 @@ export function ProfilePage() {
       alive = false
     }
   }, [id])
+
+  const pageSEO = useMemo(() => {
+    if (!user) return null
+    const name = site?.name || "潮汐 Tide"
+    const display = displayName(user)
+    const description = user.bio || `${display}在${name}的主页与讨论。`
+    const canonicalPath = `/u/${user.id}`
+    return {
+      title: `${display} · ${name}`,
+      description,
+      canonicalPath,
+      type: "profile",
+      jsonLd: {
+        "@type": "ProfilePage",
+        name: `${display} · ${name}`,
+        description,
+        url: siteURL(site) + canonicalPath,
+        mainEntity: { "@type": "Person", name: display, url: siteURL(site) + canonicalPath },
+      },
+    }
+  }, [user, site])
+  usePageSEO(pageSEO)
 
   if (loading) return <Spinner />
   if (error || !user)
@@ -102,6 +127,12 @@ export function ProfilePage() {
         </Button>
       )}
 
+      {isMe && (
+        <div id="checkin" className="scroll-mt-20">
+          <CheckinCard />
+        </div>
+      )}
+
       <div className="mt-6 flex divide-x divide-border border-y border-border py-4 text-center">
         <div className="flex-1">
           <p className="text-[17px] font-semibold leading-tight">{numberShort(user.topicCount)}</p>
@@ -154,7 +185,7 @@ export function ProfilePage() {
       ) : (
         <div className="mt-2 divide-y divide-border border-t border-border">
           {replies.map((p) => (
-            <Link key={p.id} to={`/t/${p.topicId}#p${p.id}`} className="block py-4 transition-colors hover:bg-secondary/30">
+            <Link key={p.id} to={topicHashPath(p.topicId, p.id)} className="block py-4 transition-colors hover:bg-secondary/30">
               <p className="line-clamp-2 text-[14px] leading-relaxed text-foreground">{p.rawBody}</p>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <span className="line-clamp-1 font-medium">回复于「{p.topic?.title || `主题 #${p.topicId}`}」</span>

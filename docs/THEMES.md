@@ -2,11 +2,11 @@
 
 界面采用极简的黑白阅读流：纯白／纯黑底、发丝线分隔、单列 720px 版心、顶部 60px 固定导航、移动端底部 dock。视觉语言参考了开源主题 [naigoucn/bang](https://github.com/naigoucn/bang)，并在 shadcn/ui 组件体系上实现。
 
-所有颜色、圆角、字体通过 CSS 变量集中管理，组件只使用语义化工具类。
+所有颜色、圆角、字体通过 CSS 变量集中管理，组件只使用语义化工具类。当前主题由编译期 Go Registry 提供，内置 `tide` 与 `warm`，后台可在线预览、启用并调整圆角。
 
 ## 令牌位置
 
-`webui/src/index.css`：
+主题令牌定义在 `internal/theme/builtins.go`，由 `/api/site` 下发并经 `AppContext` 写入根元素；`webui/src/index.css` 提供无主题时的默认令牌与安全回退：
 
 ```css
 :root {
@@ -79,30 +79,46 @@
 - `AppContext` 把用户选择写入 `localStorage["tide-theme"]`，无记录时跟随系统 `prefers-color-scheme`。
 - 新增组件优先使用语义类，其次才用 `dark:` 变体。
 
+## 内置主题清单
+
+| ID | 名称 | 风格 | 默认圆角 |
+| --- | --- | --- | --- |
+| `tide` | 潮汐 | 黑白阅读流，克制高对比 | `0.75rem` |
+| `warm` | 暖阳 | 暖白纸张与棕橙强调 | `1rem` |
+
+每个主题定义 `light` 与 `dark` 两套完整的语义令牌：`background`、`foreground`、`card`、`primary`、`primary-foreground`、`secondary`、`muted`、`muted-foreground`、`border`、`ring`、`coral`。缺省值由 Registry 归一化，未知主题回退 `tide`。
+
 ## 新增一套主题
 
-1. 在 `index.css` 内新增覆盖块：
+1. 在 `internal/theme/builtins.go` 的注册表中追加 `theme.Definition`：
 
-```css
-[data-theme="warm"] {
-  --background: #fffdf8;
-  --foreground: #241a12;
-  --primary: #8a4b2a;
-  --primary-foreground: #ffffff;
-  --border: #eadfd2;
-  --radius: 1rem;
-}
-
-[data-theme="warm"].dark {
-  --background: #17110d;
-  --foreground: #f6eee6;
-  --primary: #e5b48a;
-  --primary-foreground: #1a120c;
-  --border: #3a2c23;
+```go
+{
+    ID:          "forest",
+    Name:        "森林",
+    Description: "低饱和绿色强调，适合长时间阅读。",
+    Light: theme.Tokens{
+        "background": "#fbfdf9",
+        "foreground": "#142016",
+        "primary": "#2f6b45",
+        "primary-foreground": "#ffffff",
+        "border": "#dce8df",
+        "coral": "#d9534f",
+    },
+    Dark: theme.Tokens{
+        "background": "#0d1510",
+        "foreground": "#eef6ef",
+        "primary": "#8fca9f",
+        "primary-foreground": "#102016",
+        "border": "#25342a",
+        "coral": "#ff6b7a",
+    },
+    Defaults: map[string]any{"radius": "0.75rem"},
 }
 ```
 
-2. 在 `AppContext` 中把 `data-theme` 写到 `document.documentElement`。
-3. 需要在后台切换时，把主题名存进 `settings` 表，前端启动时读取。
+2. 在 `internal/theme/registry_test.go` 补充令牌完整性与未知主题回退测试。
+3. 构建后主题自动出现在 `/api/admin/themes`；管理员启用后，`/api/site` 的 `activeTheme` 会下发新令牌。
+4. 圆角配置由 `site.theme_configs` 保存，非法 CSS 值会被拒绝。
 
-主题只覆盖视觉令牌，不包含业务逻辑。功能差异应进入核心或插件。
+主题只覆盖视觉令牌，不包含业务逻辑。功能差异应进入核心或插件。外部 `data/themes` 主题包仍是后续规划，当前不接受运行时主题代码。

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { AppProvider, useApp } from "@/context/AppContext"
 import { ToastProvider } from "@/components/Toast"
+import { RouteMetadataProvider } from "@/components/RouteMetadata"
 import { Layout } from "@/components/Layout"
 import { HomePage } from "@/pages/Home"
 import { CategoryPage } from "@/pages/Category"
@@ -21,6 +22,7 @@ const AboutPage = lazy(() => import("@/pages/About").then((m) => ({ default: m.A
 const GoPage = lazy(() => import("@/pages/Go").then((m) => ({ default: m.GoPage })))
 const InstallPage = lazy(() => import("@/pages/Install").then((m) => ({ default: m.InstallPage })))
 const NotFoundPage = lazy(() => import("@/pages/NotFound").then((m) => ({ default: m.NotFoundPage })))
+const CommunityPulsePage = lazy(() => import("@/pages/CommunityPulse").then((m) => ({ default: m.CommunityPulsePage })))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -68,6 +70,9 @@ function Shell() {
           <Route index element={<HomePage />} />
           <Route path="c/:slug" element={<CategoryPage />} />
           <Route path="t/:id" element={<TopicPage />} />
+          <Route path="archives/:id" element={<TopicPage />} />
+          <Route path="thread-:id" element={<TopicPage />} />
+          <Route path="topic/:id" element={<TopicPage />} />
           <Route path="new" element={<ComposePage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
@@ -78,6 +83,7 @@ function Shell() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="admin" element={<AdminPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="apps/community-pulse" element={<CommunityPulsePage />} />
           <Route path="go" element={<GoPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
@@ -91,8 +97,10 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AppProvider>
-          <ScrollToTop />
-          <Shell />
+          <RouteMetadataProvider>
+            <ScrollToTop />
+            <Shell />
+          </RouteMetadataProvider>
         </AppProvider>
       </ToastProvider>
     </BrowserRouter>

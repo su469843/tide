@@ -160,11 +160,12 @@ func (s *Server) buildSEO(r *http.Request) seoMeta {
 				})
 			}
 		}
-	case strings.HasPrefix(path, "/t/"):
-		id, _ := strconv.ParseUint(strings.Trim(strings.TrimPrefix(path, "/t/"), "/"), 10, 64)
+	case isTopicPath(path):
+		id, _ := parseTopicPath(path)
 		if db != nil && id > 0 {
 			var topic store.Topic
 			if err := db.Preload("Category").Preload("User").Preload("Tags").First(&topic, uint(id)).Error; err == nil && !topic.Deleted {
+				meta.Canonical = topicURL(base, readPermalink(db), topic.ID)
 				meta.Title = topic.Title + " · " + name
 				visibility := normalizeVisibility(topic.Visibility)
 				if visibility == "public" {
@@ -311,7 +312,7 @@ func (s *Server) injectSEO(index string, meta seoMeta) string {
 		b.WriteString(`<meta name="msvalidate.01" content="` + html.EscapeString(meta.BingVerify) + `">` + "\n")
 	}
 	if meta.JSONLD != "" {
-		b.WriteString(`<script type="application/ld+json">` + meta.JSONLD + `</script>` + "\n")
+		b.WriteString(`<script type="application/ld+json" data-tide-seo-server>` + meta.JSONLD + `</script>` + "\n")
 	}
 	return strings.Replace(index, "</head>", b.String()+"</head>", 1)
 }
@@ -379,8 +380,9 @@ func (s *Server) sitemapXML(w http.ResponseWriter, r *http.Request) {
 		}
 		var topics []store.Topic
 		db.Where("deleted = ?", false).Order("last_post_at desc").Limit(5000).Find(&topics)
+		mode := readPermalink(db)
 		for _, t := range topics {
-			entries = append(entries, entry{Loc: fmt.Sprintf("%s/t/%d", base, t.ID), LastMod: t.UpdatedAt.Format("2006-01-02")})
+			entries = append(entries, entry{Loc: topicURL(base, mode, t.ID), LastMod: t.UpdatedAt.Format("2006-01-02")})
 		}
 		var users []store.User
 		db.Where("status = ?", "active").Order("id asc").Limit(2000).Find(&users)
@@ -428,10 +430,11 @@ func (s *Server) llmsTxt(w http.ResponseWriter, r *http.Request) {
 		var topics []store.Topic
 		db.Where("deleted = ?", false).Order("last_post_at desc").Limit(20).Find(&topics)
 		if len(topics) > 0 {
+			mode := readPermalink(db)
 			b.WriteString("## 近期主题\n\n")
 			for _, t := range topics {
 				desc := topicSummary(t, 90)
-				fmt.Fprintf(&b, "- [%s](%s/t/%d)：%s\n", t.Title, base, t.ID, desc)
+				fmt.Fprintf(&b, "- [%s](%s)：%s\n", t.Title, topicURL(base, mode, t.ID), desc)
 			}
 			b.WriteString("\n")
 		}
@@ -470,11 +473,13 @@ func (s *Server) rssFeed(w http.ResponseWriter, r *http.Request) {
 	if db != nil {
 		var topics []store.Topic
 		db.Where("deleted = ?", false).Order("last_post_at desc").Limit(30).Find(&topics)
+		mode := readPermalink(db)
 		for _, t := range topics {
+			link := topicURL(base, mode, t.ID)
 			doc.Items = append(doc.Items, item{
 				Title:       t.Title,
-				Link:        fmt.Sprintf("%s/t/%d", base, t.ID),
-				GUID:        fmt.Sprintf("%s/t/%d", base, t.ID),
+				Link:        link,
+				GUID:        link,
 				PubDate:     t.CreatedAt.Format(time.RFC1123Z),
 				Description: topicSummary(t, 300),
 			})

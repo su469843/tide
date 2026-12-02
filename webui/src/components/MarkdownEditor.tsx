@@ -5,6 +5,9 @@ import {
   Eye,
   Film,
   Heading2,
+  ListTree,
+  LockKeyhole,
+  MessageSquareText,
   ImagePlus,
   Italic,
   Link2,
@@ -18,6 +21,8 @@ import {
 } from "lucide-react"
 import { api } from "@/lib/api"
 import { EmojiPicker } from "@/components/EmojiPicker"
+import { MediaDialog } from "@/components/MediaDialog"
+import { Markdown } from "@/components/Markdown"
 import { useToast } from "@/components/Toast"
 import { useApp } from "@/context/AppContext"
 import { cn } from "@/lib/utils"
@@ -73,6 +78,8 @@ export function MarkdownEditor({
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
+  const [mediaOpen, setMediaOpen] = useState(false)
+  const [mediaTab, setMediaTab] = useState<"image" | "video" | "audio" | "file" | "embed">("image")
 
   function change(next: string) {
     if (value === undefined) setInternal(next)
@@ -255,7 +262,10 @@ export function MarkdownEditor({
           title="上传图片"
           aria-label="上传图片"
           disabled={uploading || mode === "preview"}
-          onClick={() => fileRef.current?.click()}
+          onClick={() => {
+            setMediaTab("image")
+            setMediaOpen(true)
+          }}
           className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
         >
           {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <ImagePlus className="size-3.5" />}
@@ -265,23 +275,57 @@ export function MarkdownEditor({
           title={`上传附件（≤${maxMB}MB）`}
           aria-label="上传附件"
           disabled={uploading || mode === "preview"}
-          onClick={() => attachRef.current?.click()}
+          onClick={() => {
+            setMediaTab("file")
+            setMediaOpen(true)
+          }}
           className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
         >
           <Paperclip className="size-3.5" />
         </button>
         <button
           type="button"
-          title="插入音视频或外链"
-          aria-label="插入音视频或外链"
+          title="插入音视频、外链或第三方视频"
+          aria-label="插入音视频、外链或第三方视频"
           disabled={mode === "preview"}
           onClick={() => {
-            const url = window.prompt("粘贴音频、视频或 B 站 / YouTube 链接")
-            if (url && url.trim()) insertText(`[embed](${url.trim()})`)
+            setMediaTab("video")
+            setMediaOpen(true)
           }}
           className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
         >
           <Film className="size-3.5" />
+        </button>
+        <span className="mx-1 h-4 w-px bg-border" />
+        <button
+          type="button"
+          title="登录后可见（选中内容）"
+          aria-label="登录后可见"
+          disabled={mode === "preview"}
+          onClick={() => wrap("[login]", "[/login]", "登录后可见的内容")}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+        >
+          <LockKeyhole className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          title="回复后可见（选中内容）"
+          aria-label="回复后可见"
+          disabled={mode === "preview"}
+          onClick={() => wrap("[reply]", "[/reply]", "回复后可见的内容")}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+        >
+          <MessageSquareText className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          title="插入目录（根据标题生成）"
+          aria-label="插入目录"
+          disabled={mode === "preview"}
+          onClick={() => insertText("[toc]\n\n")}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+        >
+          <ListTree className="size-3.5" />
         </button>
         <EmojiPicker onPick={insertText} />
         <span className="ml-auto hidden pr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground sm:block">
@@ -315,13 +359,14 @@ export function MarkdownEditor({
               <Loader2 className="size-4 animate-spin" /> 正在生成预览…
             </div>
           ) : preview ? (
-            <div className="markdown-body" dangerouslySetInnerHTML={{ __html: preview }} />
+            <Markdown html={preview} />
           ) : (
             <p className="py-6 text-sm text-muted-foreground">还没有可预览的内容。</p>
           )}
         </div>
       )}
 
+      <MediaDialog open={mediaOpen} onOpenChange={setMediaOpen} onInsert={insertText} initialTab={mediaTab} />
       <div className="flex items-center justify-between border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
         <span>{error || `支持 Markdown，图片与附件单文件 ≤${maxMB}MB`}</span>
         <span className="tabular-nums">

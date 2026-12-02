@@ -1,0 +1,55 @@
+package render
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestEmbedDirectMedia(t *testing.T) {
+	r := New()
+	video := r.HTML("[embed](https://cdn.example.com/clip.mp4)")
+	if !strings.Contains(video, `<video`) || !strings.Contains(video, "clip.mp4") {
+		t.Fatalf("direct video not rendered: %s", video)
+	}
+	audio := r.HTML("[embed](/uploads/202611/voice.mp3)")
+	if !strings.Contains(audio, `<audio`) || !strings.Contains(audio, "voice.mp3") {
+		t.Fatalf("direct audio not rendered: %s", audio)
+	}
+	page := r.HTML("[embed](https://example.com/article)")
+	if strings.Contains(page, "iframe") || strings.Contains(page, "article") {
+		t.Fatalf("unknown embed should be dropped: %s", page)
+	}
+}
+
+func TestEmbedYouTube(t *testing.T) {
+	r := New()
+	out := r.HTML("[embed](https://www.youtube.com/watch?v=abc123)")
+	if !strings.Contains(out, "youtube.com/embed/abc123") {
+		t.Fatalf("youtube embed missing: %s", out)
+	}
+}
+
+func TestTopTOC(t *testing.T) {
+	r := New()
+	out := r.Render("Intro\n\n[toc]\n\n## First\n\nBody\n\n### Child", Options{TopTOC: true})
+	toc := strings.Index(out, `<details class="tide-toc"`)
+	intro := strings.Index(out, "Intro")
+	first := strings.Index(out, `<h2 id="first">`)
+	if toc != 0 || intro < toc || first < toc {
+		t.Fatalf("TOC should precede the article: %s", out)
+	}
+	if strings.Contains(out, tocToken) || strings.Count(out, `<details class="tide-toc"`) != 1 {
+		t.Fatalf("TOC marker should be consumed exactly once: %s", out)
+	}
+	if !strings.Contains(out, `href="#first"`) || !strings.Contains(out, `href="#child"`) {
+		t.Fatalf("TOC anchors missing: %s", out)
+	}
+}
+
+func TestTOCStaysInlineByDefault(t *testing.T) {
+	r := New()
+	out := r.HTML("Intro\n\n[toc]\n\n## First")
+	if strings.Index(out, "Intro") > strings.Index(out, `<details class="tide-toc"`) {
+		t.Fatalf("default rendering should preserve marker position: %s", out)
+	}
+}

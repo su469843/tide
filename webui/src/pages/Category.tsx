@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, PenLine } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Category, Paged, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
+import { usePageSEO, siteURL } from "@/components/RouteMetadata"
 import { Button } from "@/components/ui/button"
 import { TopicCard } from "@/components/TopicCard"
 import { Spinner } from "@/components/Spinner"
@@ -16,7 +17,7 @@ const SIZE = 15
 export function CategoryPage() {
   const { slug = "" } = useParams()
   const navigate = useNavigate()
-  const { user } = useApp()
+  const { user, site } = useApp()
   const [params, setParams] = useSearchParams()
   const sort = params.get("sort") || "latest"
   const page = Math.max(1, Number(params.get("page") || 1))
@@ -59,6 +60,27 @@ export function CategoryPage() {
     setParams(p)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
+
+  const pageSEO = useMemo(() => {
+    if (!cat) return null
+    const name = site?.name || "潮汐 Tide"
+    const description = cat.description || `${cat.name}版块下的讨论与分享。`
+    const url = siteURL(site) + `/c/${cat.slug}`
+    return {
+      title: `${cat.name} · ${name}`,
+      description,
+      canonicalPath: `/c/${cat.slug}`,
+      type: "website",
+      jsonLd: {
+        "@type": "CollectionPage",
+        name: `${cat.name} · ${name}`,
+        description,
+        url,
+        isPartOf: { "@type": "WebSite", name, url: siteURL(site) + "/" },
+      },
+    }
+  }, [cat, site])
+  usePageSEO(pageSEO)
 
   if (notFound && !loading) {
     return (

@@ -9,6 +9,7 @@ import { UserAvatar } from "@/components/UserAvatar"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
 import { displayName, timeAgo } from "@/lib/format"
+import { topicHashPath } from "@/lib/topic-link"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/Toast"
 
@@ -16,6 +17,7 @@ const SIZE = 30
 
 const LABEL: Record<string, string> = {
   reply: "回复了你的主题",
+  post_reply: "回复了你的评论",
   topic_like: "赞了你的主题",
   post_like: "赞了你的回复",
   mention: "在内容中提到了你",
@@ -107,11 +109,11 @@ export function NotificationsPage() {
         ) : (
           <div className="divide-y divide-border">
             {items.map((n) => {
-              const Icon = n.type.includes("like") ? Heart : n.type === "reply" ? MessageSquare : Bell
+              const Icon = n.type.includes("like") ? Heart : n.type.includes("reply") ? MessageSquare : Bell
               return (
                 <Link
                   key={n.id}
-                  to={`/t/${n.topicId}${n.postId ? `#p${n.postId}` : ""}`}
+                  to={topicHashPath(n.topicId, n.postId)}
                   onClick={() => {
                     if (n.read) return
                     setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)))

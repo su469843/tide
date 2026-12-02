@@ -103,7 +103,7 @@ func (s *Server) requirePermission(perm string) func(http.Handler) http.Handler 
 	}
 }
 
-func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID uint) error {
+func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID uint) (*store.Session, error) {
 	ua := r.UserAgent()
 	if len(ua) > 255 {
 		ua = ua[:255]
@@ -116,7 +116,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID ui
 		UserAgent: ua,
 	}
 	if err := s.DB().Create(&sess).Error; err != nil {
-		return err
+		return nil, err
 	}
 	secure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 	http.SetCookie(w, &http.Cookie{
@@ -128,7 +128,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID ui
 		Secure:   secure,
 		MaxAge:   int(sessionTTL.Seconds()),
 	})
-	return nil
+	return &sess, nil
 }
 
 type registerReq struct {
@@ -236,7 +236,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		user.Nickname = "用户" + strconv.Itoa(int(user.ID))
 		db.Model(&user).Update("nickname", user.Nickname)
 	}
-	if err := s.createSession(w, r, user.ID); err != nil {
+	if _, err := s.createSession(w, r, user.ID); err != nil {
 		fail(w, http.StatusInternalServerError, "登录状态创建失败")
 		return
 	}
@@ -284,12 +284,27 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	db.Model(&user).Update("last_seen_at", time.Now())
-	if err := s.createSession(w, r, user.ID); err != nil {
+	sess, err := s.createSession(w, r, user.ID)
+	if err != nil {
 		fail(w, http.StatusInternalServerError, "登录失败")
 		return
 	}
 	user.Hydrate()
-	ok(w, user)
+	out := loginResult{User: user}
+	if cfg := readInteractionSettings(db); cfg.Enabled && cfg.Mode == "auto" {
+		if res, err := s.settleSessionCheckin(sess, user.ID, cfg); err == nil && res != nil {
+			out.AutoCheckin = res
+			if balance, ok := res["balance"].(int); ok {
+				out.Points = balance
+			}
+		}
+	}
+	ok(w, out)
+}
+
+type loginResult struct {
+	store.User
+	AutoCheckin map[string]any `json:"autoCheckin,omitempty"`
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -310,7 +325,25 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	ok(w, currentUser(r))
+	u := currentUser(r)
+	if u == nil {
+		ok(w, nil)
+		return
+	}
+	out := loginResult{User: *u}
+	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
+		var sess store.Session
+		if s.DB().First(&sess, "token = ?", c.Value).Error == nil {
+			cfg := readInteractionSettings(s.DB())
+			if res, err := s.settleSessionCheckin(&sess, u.ID, cfg); err == nil && res != nil {
+				out.AutoCheckin = res
+				if balance, ok := res["balance"].(int); ok {
+					out.Points = balance
+				}
+			}
+		}
+	}
+	ok(w, out)
 }
 
 type profileReq struct {
