@@ -145,27 +145,29 @@ export function AppsSection() {
   if (loading && !overview) return <Spinner />
 
   return (
-    <div className="max-w-4xl space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="w-full min-w-0 max-w-4xl space-y-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <Stat label="待审开发者" value={overview?.pendingDevelopers || 0} icon={Users} />
         <Stat label="待审应用" value={overview?.pendingApps || 0} icon={Boxes} />
         <Stat label="待审版本" value={overview?.pendingVersions || 0} icon={RefreshCw} />
         <Stat label="累计下载" value={overview?.downloads || 0} icon={Download} />
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="h-auto flex-wrap justify-start rounded-xl bg-secondary/60 p-1">
-          {canReview && (
-            <TabsTrigger value="review" className="gap-1.5">
-              <Shield className="size-3.5" /> 发布审核
-              {reviewCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{reviewCount}</span>}
-            </TabsTrigger>
-          )}
-          {canReview && <TabsTrigger value="apps" className="gap-1.5"><Store className="size-3.5" /> 应用库</TabsTrigger>}
-          {canReview && <TabsTrigger value="developers" className="gap-1.5"><BadgeCheck className="size-3.5" /> 开发者认证</TabsTrigger>}
-          {canManage && <TabsTrigger value="extensions" className="gap-1.5"><PackageCheck className="size-3.5" /> 内置扩展</TabsTrigger>}
-          {canManage && <TabsTrigger value="settings" className="gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
-        </TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0">
+        <div className="max-w-full overflow-x-auto pb-1">
+          <TabsList className="h-auto w-max min-w-full flex-nowrap justify-start rounded-xl bg-secondary/60 p-1">
+            {canReview && (
+              <TabsTrigger value="review" className="shrink-0 gap-1.5">
+                <Shield className="size-3.5" /> 发布审核
+                {reviewCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{reviewCount}</span>}
+              </TabsTrigger>
+            )}
+            {canReview && <TabsTrigger value="apps" className="shrink-0 gap-1.5"><Store className="size-3.5" /> 应用库</TabsTrigger>}
+            {canReview && <TabsTrigger value="developers" className="shrink-0 gap-1.5"><BadgeCheck className="size-3.5" /> 开发者认证</TabsTrigger>}
+            {canManage && <TabsTrigger value="extensions" className="shrink-0 gap-1.5"><PackageCheck className="size-3.5" /> 内置扩展</TabsTrigger>}
+            {canManage && <TabsTrigger value="settings" className="shrink-0 gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
+          </TabsList>
+        </div>
 
         {canReview && (
           <TabsContent value="review">
@@ -215,32 +217,33 @@ export function AppsSection() {
             ) : (
               <div className="space-y-2">
                 {apps.map((app) => (
-                  <div key={app.id} className="rounded-xl border border-border bg-card p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
+                  <div key={app.id} className="rounded-xl border border-border bg-card p-3 sm:p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-[11px] text-muted-foreground">{app.kind === "theme" ? "主题" : "插件"}</span>
-                          <p className="text-sm font-medium">{app.name}</p>
+                          <p className="min-w-0 break-words text-sm font-medium">{app.name}</p>
                           <span className={`text-[11px] ${APP_STATUS[app.status]?.tone || ""}`}>{APP_STATUS[app.status]?.label || app.status}</span>
                           {app.featured && <Badge variant="coral">推荐</Badge>}
                         </div>
-                        <p className="mt-1 text-[11px] text-muted-foreground">
+                        <p className="mt-1 break-words text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
                           /{app.slug} · {app.owner?.nickname || app.owner?.username || "未知作者"} · {numberShort(app.downloads)} 下载
                         </p>
-                        <p className="mt-1.5 text-xs text-muted-foreground">{app.summary}</p>
+                        <p className="mt-1.5 break-words text-xs text-muted-foreground">{app.summary}</p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className={`grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap ${app.status === "published" ? "grid-cols-2" : "grid-cols-1"}`}>
                         <Button
                           type="button"
                           size="sm"
                           variant={app.featured ? "secondary" : "outline"}
                           disabled={saving === `featured-${app.id}`}
                           onClick={() => toggleFeatured(app)}
+                          className="w-full sm:w-auto"
                         >
                           <Star className={app.featured ? "fill-current" : ""} /> {app.featured ? "取消推荐" : "推荐"}
                         </Button>
                         {app.status === "published" && (
-                          <Button asChild size="sm" variant="ghost">
+                          <Button asChild size="sm" variant="ghost" className="w-full sm:w-auto">
                             <Link to={`/apps/${app.slug}`} target="_blank">查看 <ArrowUpRight /></Link>
                           </Button>
                         )}
@@ -271,20 +274,20 @@ export function AppsSection() {
           <TabsContent value="extensions">
             <div className="space-y-3">
               {(extensions || []).map((app) => (
-                <section key={app.id} className="rounded-xl border border-border bg-card p-4">
-                  <div className="flex items-start gap-3">
+                <section key={app.id} className="rounded-xl border border-border bg-card p-3 sm:p-4">
+                  <div className="flex flex-wrap items-start gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
                       <PackageCheck className="size-[18px] text-muted-foreground" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-semibold">{app.name}</h2>
+                        <h2 className="min-w-0 break-words text-sm font-semibold">{app.name}</h2>
                         <Badge variant="secondary" className="text-[10px]">官方</Badge>
                         {app.system && <Badge variant="outline" className="text-[10px]">系统</Badge>}
                         <span className="font-mono text-[11px] text-muted-foreground">v{app.version}</span>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{app.description}</p>
-                      <p className="mt-1.5 font-mono text-[11px] text-muted-foreground/70">{app.id}</p>
+                      <p className="mt-1.5 break-words text-xs leading-relaxed text-muted-foreground">{app.description}</p>
+                      <p className="mt-1.5 break-all font-mono text-[11px] text-muted-foreground/70">{app.id}</p>
                     </div>
                     <Button
                       variant={app.enabled ? "outline" : "default"}
@@ -292,6 +295,7 @@ export function AppsSection() {
                       disabled={saving !== "" || app.system}
                       onClick={() => toggleExtension(app)}
                       title={app.system ? "系统插件不可停用" : undefined}
+                      className="w-full sm:w-auto"
                     >
                       {saving === app.id ? "保存中…" : app.system ? "始终启用" : app.enabled ? "停用" : "启用"}
                     </Button>
@@ -314,7 +318,7 @@ export function AppsSection() {
 
         {canManage && settings && (
           <TabsContent value="settings">
-            <form onSubmit={saveSettings} className="max-w-xl space-y-4 rounded-xl border border-border bg-card p-5">
+            <form onSubmit={saveSettings} className="w-full min-w-0 max-w-xl space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
               <div className="space-y-2">
                 <Label>实例模式</Label>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -348,7 +352,7 @@ export function AppsSection() {
                 />
               </div>
               <div className="flex justify-end">
-                <Button type="submit" disabled={saving === "settings"}>
+                <Button type="submit" disabled={saving === "settings"} className="w-full sm:w-auto">
                   <Save /> 保存设置
                 </Button>
               </div>
@@ -405,11 +409,11 @@ function ReviewActions({ onReview, disabled = false }: { onReview: (action: "app
   return (
     <div className="mt-3 space-y-2 border-t border-border pt-3">
       <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="审核说明（拒绝时必填）" className="min-h-16 text-xs" maxLength={500} />
-      <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={disabled || busy !== "" || !note.trim()} onClick={() => run("reject")}>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+        <Button type="button" size="sm" variant="outline" className="w-full sm:w-auto" disabled={disabled || busy !== "" || !note.trim()} onClick={() => run("reject")}>
           {busy === "reject" ? "处理中…" : <><X /> 拒绝</>}
         </Button>
-        <Button type="button" size="sm" disabled={disabled || busy !== ""} onClick={() => run("approve")}>
+        <Button type="button" size="sm" className="w-full sm:w-auto" disabled={disabled || busy !== ""} onClick={() => run("approve")}>
           {busy === "approve" ? "处理中…" : <><Check /> 通过</>}
         </Button>
       </div>
@@ -430,18 +434,18 @@ function DeveloperReview({ developer, onDone }: { developer: AppCenterDeveloper;
     }
   }
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium">{developer.displayName} <span className="font-normal text-muted-foreground">/ {developer.realName}</span></p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{developer.displayName} <span className="font-normal text-muted-foreground">/ {developer.realName}</span></p>
+          <p className="mt-1 break-words text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
             {developer.user?.nickname || developer.user?.username} · {developer.contact} · {timeAgo(developer.createdAt)}
           </p>
         </div>
         <Badge variant="outline">待审核</Badge>
       </div>
       {developer.portfolio && <a href={developer.portfolio} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">作品集 <ArrowUpRight className="size-3" /></a>}
-      {developer.experience && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{developer.experience}</p>}
+      {developer.experience && <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{developer.experience}</p>}
       <ReviewActions onReview={review} />
     </div>
   )
@@ -468,34 +472,34 @@ function DeveloperRow({ developer, onDone }: { developer: AppCenterDeveloper; on
     }
   }
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{developer.displayName} <span className="font-normal text-muted-foreground">/ {developer.realName}</span></p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{developer.displayName} <span className="font-normal text-muted-foreground">/ {developer.realName}</span></p>
+          <p className="mt-1 break-words text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
             {developer.user?.nickname || developer.user?.username} · {developer.contact} · {timeAgo(developer.createdAt)}
           </p>
-          {developer.reviewNote && <p className="mt-1 text-[11px] text-muted-foreground">说明：{developer.reviewNote}</p>}
+          {developer.reviewNote && <p className="mt-1 break-words text-[11px] text-muted-foreground">说明：{developer.reviewNote}</p>}
         </div>
-        <div className="flex items-center gap-2">
-          <span className={`text-[11px] ${DEV_STATUS[developer.status]?.tone || ""}`}>{DEV_STATUS[developer.status]?.label || developer.status}</span>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <span className={`w-full text-[11px] sm:w-auto ${DEV_STATUS[developer.status]?.tone || ""}`}>{DEV_STATUS[developer.status]?.label || developer.status}</span>
           {developer.status === "pending" && (
             <>
-              <Button size="sm" variant="outline" onClick={() => setNoteOpen((value) => !value)}>拒绝</Button>
-              <Button size="sm" disabled={busy !== ""} onClick={() => act("approve")}><Check /> 通过</Button>
+              <Button size="sm" variant="outline" className="flex-1 sm:flex-none" onClick={() => setNoteOpen((value) => !value)}>拒绝</Button>
+              <Button size="sm" className="flex-1 sm:flex-none" disabled={busy !== ""} onClick={() => act("approve")}><Check /> 通过</Button>
             </>
           )}
           {developer.status === "approved" && (
-            <Button size="sm" variant="outline" onClick={() => setNoteOpen((value) => !value)}>撤销认证</Button>
+            <Button size="sm" variant="outline" className="w-full sm:w-auto" onClick={() => setNoteOpen((value) => !value)}>撤销认证</Button>
           )}
         </div>
       </div>
       {noteOpen && (
         <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row">
           <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="填写审核说明" className="min-h-10 flex-1 text-xs" maxLength={500} />
-          <div className="flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setNoteOpen(false)}>取消</Button>
-            <Button size="sm" variant="destructive" disabled={!note.trim() || busy !== ""} onClick={() => act(developer.status === "pending" ? "reject" : "revoke")}>确认</Button>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setNoteOpen(false)}>取消</Button>
+            <Button size="sm" variant="destructive" className="w-full sm:w-auto" disabled={!note.trim() || busy !== ""} onClick={() => act(developer.status === "pending" ? "reject" : "revoke")}>确认</Button>
           </div>
         </div>
       )}
@@ -517,17 +521,17 @@ function AppReview({ app, onDone }: { app: AppCenterAppRecord; onDone: () => voi
     }
   }
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{app.name} <span className="font-normal text-muted-foreground">/{app.slug}</span></p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{app.name} <span className="font-normal text-muted-foreground">/{app.slug}</span></p>
+          <p className="mt-1 break-words text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
             {app.kind === "theme" ? "主题" : "插件"} · {app.owner?.nickname || app.owner?.username} · {timeAgo(app.createdAt)}
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{app.summary}</p>
+          <p className="mt-2 break-words text-xs leading-relaxed text-muted-foreground">{app.summary}</p>
           {pending && (
             <div className="mt-2 rounded-lg bg-secondary/50 p-2.5 text-[11px] text-muted-foreground">
-              <p>版本 v{pending.version} · 兼容 {pending.minTideVersion || "*"} – {pending.maxTideVersion || "最新"}</p>
+              <p className="break-words [overflow-wrap:anywhere]">版本 v{pending.version} · 兼容 {pending.minTideVersion || "*"} – {pending.maxTideVersion || "最新"}</p>
               <p className="mt-1 break-all font-mono">SHA-256 {pending.sha256}</p>
               <a href={pending.downloadUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 hover:text-foreground">下载包 <ExternalLink className="size-3" /></a>
             </div>
@@ -553,12 +557,12 @@ function VersionReview({ app, version, onDone }: { app: AppCenterAppRecord; vers
     }
   }
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{app.name} <span className="font-normal text-muted-foreground">v{version.version}</span></p>
-          <p className="mt-1 text-[11px] text-muted-foreground">{app.owner?.nickname || app.owner?.username} · {timeAgo(version.createdAt)}</p>
-          {version.changelog && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{version.changelog}</p>}
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{app.name} <span className="font-normal text-muted-foreground">v{version.version}</span></p>
+          <p className="mt-1 break-words text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{app.owner?.nickname || app.owner?.username} · {timeAgo(version.createdAt)}</p>
+          {version.changelog && <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{version.changelog}</p>}
           <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">SHA-256 {version.sha256}</p>
           <a href={version.downloadUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">下载包 <ExternalLink className="size-3" /></a>
         </div>

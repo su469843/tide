@@ -74,7 +74,7 @@ type CatalogResponse struct {
 }
 
 func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config, kind, query string, page, size int) (*CatalogResponse, error) {
-	hub := hubURL(settings)
+	hub := s.resolveHub(runtime, settings)
 	values := url.Values{}
 	if kind != "" {
 		values.Set("kind", kind)
@@ -84,7 +84,7 @@ func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config,
 	}
 	values.Set("page", fmt.Sprint(page))
 	values.Set("size", fmt.Sprint(size))
-	cacheKey := "catalog:" + values.Encode()
+	cacheKey := "catalog:" + hub + ":" + values.Encode()
 	var cached CatalogResponse
 	if s.cacheGet(cacheKey, cacheMinutes(settings), &cached) {
 		return &cached, nil
@@ -105,8 +105,8 @@ func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config,
 }
 
 func (s *service) remoteApp(runtime *plugin.Context, settings plugin.Config, slug string) (*AppDetail, error) {
-	hub := hubURL(settings)
-	cacheKey := "app:" + slug
+	hub := s.resolveHub(runtime, settings)
+	cacheKey := "app:" + hub + ":" + slug
 	var cached AppDetail
 	if s.cacheGet(cacheKey, cacheMinutes(settings), &cached) {
 		return &cached, nil

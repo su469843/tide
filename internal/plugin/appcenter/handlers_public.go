@@ -108,7 +108,8 @@ func (s *service) download(w http.ResponseWriter, req *http.Request, runtime *pl
 		return
 	}
 	if !isHub(settings) {
-		target := hubURL(settings) + "/api/plugins/app-center/apps/" + slug + "/download"
+		hub := s.resolveHub(runtime, settings)
+		target := hub + "/api/plugins/app-center/apps/" + slug + "/download"
 		if version := strings.TrimSpace(req.URL.Query().Get("version")); version != "" {
 			target += "?version=" + version
 		}

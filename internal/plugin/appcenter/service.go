@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
@@ -35,6 +36,10 @@ type service struct {
 	migratedDB *gorm.DB
 	cacheMu    sync.Mutex
 	cache      map[string]remoteCacheEntry
+
+	discoveryMu   sync.Mutex
+	discoveredHub string
+	discoveryNext time.Time
 }
 
 // New constructs the official app-center system plugin.
