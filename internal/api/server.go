@@ -133,8 +133,8 @@ func (s *Server) Router() http.Handler {
 			pub.Get("/auth/me", s.me)
 			pub.Get("/captcha/challenge", s.captchaChallenge)
 			pub.Post("/captcha/verify", s.captchaVerify)
-			pub.Post("/auth/register", s.register)
-			pub.Post("/auth/login", s.login)
+			pub.With(s.rateLimit("register", time.Minute, 10)).Post("/auth/register", s.register)
+			pub.With(s.rateLimit("login", time.Minute, 10)).Post("/auth/login", s.login)
 			pub.Post("/auth/logout", s.logout)
 
 			pub.Group(func(auth chi.Router) {
@@ -142,10 +142,10 @@ func (s *Server) Router() http.Handler {
 				auth.Post("/preview", s.previewMarkdown)
 				auth.Post("/uploads", s.uploadImage)
 				auth.Post("/checkin", s.createCheckin)
-				auth.Post("/topics", s.createTopic)
+				auth.With(s.rateLimit("topic", time.Minute, 20)).Post("/topics", s.createTopic)
 				auth.Put("/topics/{id}", s.updateTopic)
 				auth.Delete("/topics/{id}", s.deleteTopic)
-				auth.Post("/topics/{id}/posts", s.createPost)
+				auth.With(s.rateLimit("post", time.Minute, 30)).Post("/topics/{id}/posts", s.createPost)
 				auth.Put("/posts/{id}", s.updatePost)
 				auth.Delete("/posts/{id}", s.deletePost)
 				auth.Post("/topics/{id}/like", s.likeTopic)
