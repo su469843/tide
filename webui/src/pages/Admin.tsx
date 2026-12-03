@@ -32,7 +32,7 @@ import {
   Puzzle,
 } from "lucide-react"
 import { api } from "@/lib/api"
-import type { AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
+import type { AppCenterMeta, AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -214,7 +214,10 @@ export function AdminPage() {
     (user.role === "admin" ||
       !!user.permissions?.includes("*") ||
       (Array.isArray(perm) ? perm.some((item) => user.permissions?.includes(item)) : !!user.permissions?.includes(perm)))
-  const visibleSections = sections.filter((s) => hasPerm(s.perm))
+  const [appMode, setAppMode] = useState<AppCenterMeta["mode"] | null>(null)
+  const visibleSections = sections.filter(
+    (s) => hasPerm(s.perm) && (s.key !== "apps" || appMode === "hub"),
+  )
   const themeSettingsAllowed = rawTab === "theme-settings" && hasPerm("theme.manage")
   const section: Section = themeSettingsAllowed
     ? "theme-settings"
@@ -333,6 +336,18 @@ export function AdminPage() {
     return () => {
       alive = false
     }
+  }, [user])
+
+  useEffect(() => {
+    if (!hasPerm(["apps.manage", "apps.review"])) return
+    let alive = true
+    api<AppCenterMeta>("/plugins/app-center/meta")
+      .then((d) => alive && setAppMode(d.mode))
+      .catch(() => alive && setAppMode("client"))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
   function go(next: Section) {
@@ -476,7 +491,7 @@ export function AdminPage() {
           <div className="sticky top-[80px]">
             <nav className="space-y-4">
               {sectionGroups.map((g) => {
-                const keys = g.keys.filter((key) => hasPerm(sections.find((x) => x.key === key)!.perm))
+                const keys = g.keys.filter((key) => visibleSections.some((item) => item.key === key))
                 if (keys.length === 0) return null
                 return (
                 <div key={g.label}>
@@ -573,7 +588,7 @@ export function AdminPage() {
           </div>
           <nav className="flex-1 space-y-4 overflow-y-auto p-2">
             {sectionGroups.map((g) => {
-              const keys = g.keys.filter((key) => hasPerm(sections.find((x) => x.key === key)!.perm))
+              const keys = g.keys.filter((key) => visibleSections.some((item) => item.key === key))
               if (keys.length === 0) return null
               return (
               <div key={g.label}>

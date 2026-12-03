@@ -106,6 +106,10 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	r.Route("/admin", func(admin chi.Router) {
 		admin.Use(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				if !isHub(s.settings(runtime)) {
+					plugin.Fail(w, http.StatusForbidden, "当前实例为只读应用目录")
+					return
+				}
 				if !hasAny(runtime.User, store.PermApps, store.PermAppsReview) {
 					plugin.Fail(w, http.StatusForbidden, "缺少所需权限")
 					return

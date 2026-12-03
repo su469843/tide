@@ -228,6 +228,12 @@ func TestClientModeIsReadOnlyAndRequiresHub(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("client catalog status = %d %s", rec.Code, rec.Body.String())
 	}
+	admin := testUser(t, db, "clientadmin", "admin")
+	adminRT := testRuntime(t, db, admin, ModeClient, "https://hub.invalid")
+	rec = request(t, svc, adminRT, http.MethodGet, "/admin/overview", nil)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("client admin status = %d %s", rec.Code, rec.Body.String())
+	}
 }
 
 func TestNormalizeConfig(t *testing.T) {
