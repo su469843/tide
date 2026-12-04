@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Hash } from "lucide-react"
 import { useApp } from "@/context/AppContext"
-import { api } from "@/lib/api"
+import { api, isAbortError } from "@/lib/api"
 import type { Category, Paged, Topic } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { TopicCard } from "@/components/TopicCard"
@@ -12,6 +12,33 @@ import { Pagination } from "@/components/Pagination"
 import { cn } from "@/lib/utils"
 
 const SIZE = 15
+
+function topicPath(q: string, tag: string, category: string, sort: string, page: number) {
+  const qs = new URLSearchParams({ sort, page: String(page), size: String(SIZE) })
+  if (q) qs.set("q", q)
+  if (tag) qs.set("tag", tag)
+  if (category) qs.set("category", category)
+  return `/topics?${qs.toString()}`
+}
+
+const prefetch =
+  typeof window !== "undefined" && window.location.pathname === "/"
+    ? (() => {
+        const p = new URLSearchParams(window.location.search)
+        const path = topicPath(
+          p.get("q") || "",
+          p.get("tag") || "",
+          p.get("category") || "",
+          p.get("sort") || "latest",
+          Math.max(1, Number(p.get("page") || 1)),
+        )
+        const topics = api<Paged<Topic>>(path)
+        const categories = api<{ items: Category[] }>("/categories").then((d) => d.items || [])
+        topics.catch(() => {})
+        categories.catch(() => {})
+        return { path, topics, categories, topicsUsed: false, categoriesUsed: false }
+      })()
+    : null
 
 export function HomePage() {
   const { site, user } = useApp()
@@ -28,23 +55,47 @@ export function HomePage() {
   useEffect(() => {
     let alive = true
     setLoading(true)
-    const qs = new URLSearchParams({ sort, page: String(page), size: String(SIZE) })
-    if (q) qs.set("q", q)
-    if (tag) qs.set("tag", tag)
-    if (category) qs.set("category", category)
-    api<Paged<Topic>>(`/topics?${qs.toString()}`)
-      .then((d) => alive && setData(d))
-      .catch(() => alive && setData({ items: [], total: 0 }))
+    const path = topicPath(q, tag, category, sort, page)
+    const usePrefetch = !!prefetch && path === prefetch.path && !prefetch.topicsUsed
+    const controller = new AbortController()
+    const request = usePrefetch ? prefetch!.topics : api<Paged<Topic>>(path, { signal: controller.signal })
+    request
+      .then((d) => {
+        if (!alive) return
+        if (usePrefetch && prefetch) prefetch.topicsUsed = true
+        setData(d)
+      })
+      .catch((error) => {
+        if (!alive || isAbortError(error)) return
+        setData({ items: [], total: 0 })
+      })
       .finally(() => alive && setLoading(false))
     return () => {
       alive = false
+      controller.abort()
     }
   }, [q, tag, category, sort, page])
 
   useEffect(() => {
-    api<{ items: Category[] }>("/categories")
-      .then((d) => setCategories(d.items || []))
-      .catch(() => setCategories([]))
+    let alive = true
+    const usePrefetch = !!prefetch && !prefetch.categoriesUsed
+    const controller = new AbortController()
+    const request = usePrefetch
+      ? prefetch!.categories
+      : api<{ items: Category[] }>("/categories", { signal: controller.signal }).then((d) => d.items || [])
+    request
+      .then((items) => {
+        if (!alive) return
+        if (usePrefetch && prefetch) prefetch.categoriesUsed = true
+        setCategories(items)
+      })
+      .catch((error) => {
+        if (alive && !isAbortError(error)) setCategories([])
+      })
+    return () => {
+      alive = false
+      controller.abort()
+    }
   }, [])
 
   function setSort(next: string) {

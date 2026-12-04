@@ -317,6 +317,7 @@ func (s *Server) myBookmarks(w http.ResponseWriter, r *http.Request) {
 	for _, m := range marks {
 		var t store.Topic
 		if err := db.Preload("Category").Preload("User").Preload("Tags").First(&t, m.TopicID).Error; err == nil && !t.Deleted {
+			trimTopicForList(&t, true)
 			items = append(items, t)
 		}
 	}
@@ -337,6 +338,9 @@ func (s *Server) listUserTopics(w http.ResponseWriter, r *http.Request) {
 	var topics []store.Topic
 	tx.Preload("Category").Preload("User").Preload("Tags").
 		Order("last_post_at desc").Offset((page - 1) * size).Limit(size).Find(&topics)
+	for i := range topics {
+		trimTopicForList(&topics[i], true)
+	}
 	ok(w, map[string]any{"items": topics, "total": total, "page": page, "size": size})
 }
 

@@ -14,9 +14,10 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.8"
+const appVersion = "0.9.9"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=15")
 	db := s.DB()
 	if db == nil {
 		ok(w, map[string]any{
@@ -80,6 +81,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listCategories(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=30")
 	db := s.DB()
 	if db == nil {
 		ok(w, map[string]any{"items": []store.Category{}})
@@ -152,15 +154,31 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	} else if sortBy == "new" {
 		order = pinOrder + " desc, topics.created_at desc"
 	}
-	tx.Preload("Category").Preload("User").Preload("Tags").
+	tx.Joins("User").Joins("Category").
+		Select("topics.id, topics.category_id, topics.user_id, topics.title, topics.raw_body, topics.pinned, topics.pin_scope, topics.locked, topics.visibility, topics.views, topics.reply_count, topics.like_count, topics.last_post_at, topics.last_post_user_id, topics.created_at, topics.updated_at").
+		Preload("Tags").
 		Order(order).
 		Offset((page - 1) * size).Limit(size).
 		Find(&topics)
+	u := currentUser(r)
+	trimBody := u == nil || !u.HasPermission(store.PermContent)
 	for i := range topics {
-		topics[i].Cover = firstImageURL(topics[i].RawBody)
+		trimTopicForList(&topics[i], trimBody)
 	}
 
 	ok(w, map[string]any{"items": topics, "total": total, "page": page, "size": size})
+}
+
+const topicListBodyLimit = 320
+
+func trimTopicForList(t *store.Topic, trimBody bool) {
+	if t.Cover == "" {
+		t.Cover = firstImageURL(t.RawBody)
+	}
+	if trimBody {
+		t.RawBody = truncateRunes(t.RawBody, topicListBodyLimit)
+	}
+	t.BodyHTML = ""
 }
 
 func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom"
 import {
   Search,
@@ -52,16 +52,31 @@ export function Layout() {
   const isAdmin = pathname.startsWith("/admin")
   const [searchOpen, setSearchOpen] = useState(false)
   const [unread, setUnread] = useState(0)
+  const unreadFetchedFor = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!user) {
+    if (!user || isAuthPage) {
       setUnread(0)
+      unreadFetchedFor.current = null
       return
     }
-    api<{ unread: number }>("/notifications/unread")
-      .then((d) => setUnread(d.unread || 0))
-      .catch(() => {})
-  }, [user, pathname])
+    const onNotifications = pathname === "/notifications"
+    if (unreadFetchedFor.current === user.id && !onNotifications) return
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      api<{ unread: number }>("/notifications/unread", { signal: controller.signal })
+        .then((d) => {
+          unreadFetchedFor.current = user.id
+          setUnread(d.unread || 0)
+        })
+        .catch(() => {})
+    }, 300)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [user, pathname, isAuthPage])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {

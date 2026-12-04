@@ -8,15 +8,20 @@ export class ApiError extends Error {
 
 type Options = RequestInit & { json?: unknown }
 
+export function isAbortError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { name?: string }).name === "AbortError"
+}
+
 export async function api<T = any>(path: string, opts: Options = {}): Promise<T> {
-  const { json, headers, ...rest } = opts
+  const { json, headers, signal, ...rest } = opts
   const isJSON = json !== undefined
   const method = rest.method || (isJSON ? "POST" : "GET")
   const res = await fetch("/api" + path, {
     credentials: "same-origin",
     cache: "no-store",
-    method,
     ...rest,
+    method,
+    signal,
     headers: {
       ...(isJSON ? { "Content-Type": "application/json" } : {}),
       ...(headers || {}),

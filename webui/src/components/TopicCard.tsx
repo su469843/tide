@@ -1,15 +1,21 @@
+import { memo, type CSSProperties } from "react"
 import { Link } from "react-router-dom"
 import { Eye, Heart, Lock, MessageSquare, Pin } from "lucide-react"
 import { CategoryBadge } from "@/components/CategoryBadge"
-import { useApp } from "@/context/AppContext"
+import { useFeedImages } from "@/context/AppContext"
 import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
 import type { Topic } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { topicPath } from "@/lib/topic-link"
 
-export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
-  const { site } = useApp()
+const feedItemStyle: CSSProperties = {
+  contentVisibility: "auto",
+  containIntrinsicSize: "auto 140px",
+}
+
+export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
+  const feedImages = useFeedImages()
   const excerpt = (topic.rawBody || "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -17,10 +23,11 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
     .replace(/[#>*`_\-\[\]\(\)]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-  const cover = site?.theme?.feedImages === "none" ? "" : topic.cover
+  const cover = feedImages === "none" ? "" : topic.cover
   return (
     <Link
       to={topicPath(topic.id)}
+      style={feedItemStyle}
       className={cn(
         "feed-item group relative block overflow-hidden py-5",
         cover
@@ -95,4 +102,4 @@ export function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
       </div>
     </Link>
   )
-}
+})

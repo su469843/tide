@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -28,9 +29,66 @@ var (
 	qqRe       = regexp.MustCompile(`^[1-9][0-9]{4,11}$`)
 )
 
+type userContext struct {
+	s     *Server
+	token string
+	once  sync.Once
+	user  *store.User
+	sess  *store.Session
+}
+
+func (c *userContext) resolve() {
+	c.once.Do(func() {
+		db := c.s.DB()
+		if db == nil || c.token == "" {
+			return
+		}
+		var sess store.Session
+		if err := db.First(&sess, "token = ?", c.token).Error; err != nil {
+			return
+		}
+		if !sess.ExpiresAt.After(time.Now()) {
+			return
+		}
+		var u store.User
+		if err := db.Joins("Group").First(&u, sess.UserID).Error; err != nil {
+			return
+		}
+		if u.Status != "active" {
+			return
+		}
+		u.Hydrate()
+		c.user = &u
+		c.sess = &sess
+	})
+}
+
+func (c *userContext) currentUser() *store.User {
+	c.resolve()
+	return c.user
+}
+
+func (c *userContext) currentSession() *store.Session {
+	c.resolve()
+	return c.sess
+}
+
 func currentUser(r *http.Request) *store.User {
-	u, _ := r.Context().Value(ctxUserKey).(*store.User)
-	return u
+	switch v := r.Context().Value(ctxUserKey).(type) {
+	case *store.User:
+		return v
+	case *userContext:
+		return v.currentUser()
+	default:
+		return nil
+	}
+}
+
+func currentSession(r *http.Request) *store.Session {
+	if c, ok := r.Context().Value(ctxUserKey).(*userContext); ok {
+		return c.currentSession()
+	}
+	return nil
 }
 
 func randomToken() string {
@@ -41,20 +99,13 @@ func randomToken() string {
 
 func (s *Server) loadUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		db := s.DB()
-		if db == nil {
+		if s.DB() == nil {
 			next.ServeHTTP(w, r)
 			return
 		}
 		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
-			var sess store.Session
-			if db.First(&sess, "token = ?", c.Value).Error == nil && sess.ExpiresAt.After(time.Now()) {
-				var u store.User
-				if db.Preload("Group").First(&u, sess.UserID).Error == nil && u.Status == "active" {
-					u.Hydrate()
-					r = r.WithContext(context.WithValue(r.Context(), ctxUserKey, &u))
-				}
-			}
+			uc := &userContext{s: s, token: c.Value}
+			r = r.WithContext(context.WithValue(r.Context(), ctxUserKey, uc))
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -331,15 +382,12 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := loginResult{User: *u}
-	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
-		var sess store.Session
-		if s.DB().First(&sess, "token = ?", c.Value).Error == nil {
-			cfg := readInteractionSettings(s.DB())
-			if res, err := s.settleSessionCheckin(&sess, u.ID, cfg); err == nil && res != nil {
-				out.AutoCheckin = res
-				if balance, ok := res["balance"].(int); ok {
-					out.Points = balance
-				}
+	if sess := currentSession(r); sess != nil {
+		cfg := readInteractionSettings(s.DB())
+		if res, err := s.settleSessionCheckin(sess, u.ID, cfg); err == nil && res != nil {
+			out.AutoCheckin = res
+			if balance, ok := res["balance"].(int); ok {
+				out.Points = balance
 			}
 		}
 	}

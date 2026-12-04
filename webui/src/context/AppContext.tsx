@@ -17,6 +17,10 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null)
 
+type FeedImages = "none" | "right"
+
+const FeedImagesContext = createContext<FeedImages>("right")
+
 function applyDark(dark: boolean) {
   document.documentElement.classList.toggle("dark", dark)
 }
@@ -146,14 +150,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshUser,
       setUser,
     }),
-    [site, user, loading, dark, toggleDark, refreshSite, refreshUser],
+    [site, user, loading, dark, toggleDark, refreshSite, refreshUser, setUser],
   )
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
+  const feedImages = site?.theme?.feedImages ?? "right"
+
+  return (
+    <AppContext.Provider value={value}>
+      <FeedImagesContext.Provider value={feedImages}>{children}</FeedImagesContext.Provider>
+    </AppContext.Provider>
+  )
 }
 
 export function useApp() {
   const ctx = useContext(AppContext)
   if (!ctx) throw new Error("useApp must be used within AppProvider")
   return ctx
+}
+
+export function useFeedImages() {
+  return useContext(FeedImagesContext)
 }
