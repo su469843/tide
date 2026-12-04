@@ -14,7 +14,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.5"
+const appVersion = "0.9.6"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
@@ -313,7 +313,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "正文需为 1-20000 字")
 		return
 	}
-	if !s.moderateContent(w, r, req.Title, req.Body) {
+	if !s.moderateContent(w, r, "topic", req.Title, req.Body) {
 		return
 	}
 	db := s.DB()
@@ -381,7 +381,7 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "回复内容需为 1-20000 字")
 		return
 	}
-	if !s.moderateContent(w, r, req.Body) {
+	if !s.moderateContent(w, r, "post", req.Body) {
 		return
 	}
 	db := s.DB()

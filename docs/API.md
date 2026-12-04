@@ -173,6 +173,19 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 版块字段：`name`、`slug`（小写字母/数字/连字符）、`description`、`color`、`icon`、`position`。`icon` 支持图片地址或不超过 8 个字符的符号。
 
+## 内容审核
+
+核心始终执行本地敏感词审核，配置键为 `moderation.keywords`，后台入口 `/api/admin/moderation`（需 `content` 权限）。第三方审核由官方系统插件 `content-review` 提供，默认关闭：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/plugins/content-review/admin/settings` | 读取插件设置 |
+| PUT | `/api/plugins/content-review/admin/settings` | 保存 `enabled`、`endpoint`、`failOpen`、`textEnabled`、`imageEnabled`、`scene` |
+| POST | `/api/plugins/content-review/admin/test` | 测试文本，body：`{"text":"..."}` |
+| POST | `/api/plugins/content-review/admin/test-image` | 测试图片，multipart `file`，最大 10MB |
+
+插件接口均需 `content` 权限。`endpoint` 必须是 HTTPS 且不能包含凭据；文本与图片审核失败是否放行由 `failOpen` 决定。
+
 ## 应用中心
 
 应用中心是官方系统插件 `app-center`，接口前缀 `/api/plugins/app-center`。完整字段、状态机与权限说明见 `docs/APPS.md`。

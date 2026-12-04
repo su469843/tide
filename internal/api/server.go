@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"path"
@@ -18,6 +19,7 @@ import (
 	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/plugin/appcenter"
 	"github.com/hk0/tide/internal/plugin/communitypulse"
+	"github.com/hk0/tide/internal/plugin/contentreview"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 	"github.com/hk0/tide/webui"
@@ -72,7 +74,25 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 			return nil
 		},
 	)
+	s.plugins.SetConfigLoader(func(id string) plugin.Config {
+		db := s.DB()
+		if db == nil {
+			return nil
+		}
+		raw := store.GetSetting(db, "plugin."+id+".config", "")
+		if strings.TrimSpace(raw) == "" {
+			return nil
+		}
+		var cfg plugin.Config
+		if json.Unmarshal([]byte(raw), &cfg) != nil {
+			return nil
+		}
+		return cfg
+	})
 	if err := communitypulse.Register(s.plugins); err != nil {
+		panic(err)
+	}
+	if err := contentreview.Register(s.plugins); err != nil {
 		panic(err)
 	}
 	if err := appcenter.Register(s.plugins); err != nil {

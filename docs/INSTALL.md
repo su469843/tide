@@ -259,13 +259,34 @@ tar -C /opt/tide/data -czf /opt/tide-backups/files-2026-12-04.tar.gz config.json
 
 MySQL 使用 `mysqldump`，PostgreSQL 使用 `pg_dump`。请将备份复制到另一台受控存储，并定期执行恢复演练。
 
-## 10. 升级与回滚
+## 10. 检查、升级与回滚
 
-升级前先备份数据库、配置和上传文件。新二进制先写为 `tide.new`，校验后再原子替换：
+后台「系统更新」读取 Gitea 正式版本，只提示是否有更新，不会自动替换运行中的程序。也可以直接请求管理接口：
 
 ```bash
-# 校验新版本并替换
-chmod 755 /opt/tide/tide.new
+# 将管理员会话 Cookie 写入 COOKIE 变量后检查更新
+curl -fsS -H "Cookie: $COOKIE" https://bbs.example.com/api/admin/update
+```
+
+返回字段包括 `currentVersion`、`latestVersion`、`updateAvailable`、`releaseUrl`、`notes` 与 `publishedAt`。确认 `updateAvailable=true` 后，从发布页下载对应平台的二进制和 `checksums.txt`。
+
+升级按以下顺序执行：
+
+```bash
+# 1. 记录当前版本，便于回滚
+/opt/tide/tide -version || true
+
+# 2. 备份数据库、配置和上传文件
+mkdir -p /opt/tide-backups
+sqlite3 /opt/tide/data/tide.db ".backup '/opt/tide-backups/tide-before-upgrade.db'"
+tar -C /opt/tide/data -czf /opt/tide-backups/files-before-upgrade.tar.gz config.json uploads
+
+# 3. 校验下载文件，并先写入临时路径
+sha256sum /tmp/tide-linux-amd64
+chmod 755 /tmp/tide-linux-amd64
+mv /tmp/tide-linux-amd64 /opt/tide/tide.new
+
+# 4. 原子替换并重启
 mv /opt/tide/tide.new /opt/tide/tide
 
 # PM2 部署使用此命令
@@ -273,9 +294,26 @@ pm2 restart tide
 
 # systemd 部署使用此命令
 systemctl restart tide
+
+# 5. 验证健康接口与首页
+curl -fsS http://127.0.0.1:3910/api/health
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3910/
 ```
 
-数据库结构由启动迁移自动补齐。回滚时停止服务，恢复该版本对应的二进制和数据库备份，再启动并验证健康接口。配置和上传文件按发布说明恢复；新增表可以在旧版本不需要时保留。
+数据库结构由启动迁移自动补齐。升级后登录后台检查站点设置、插件启停、上传与审核配置；保留旧二进制与升级前备份，至少观察一个完整业务周期。
+
+回滚时停止服务，恢复该版本对应的二进制和数据库备份，再启动并验证健康接口。配置和上传文件按发布说明恢复；新增表可以在旧版本不需要时保留。
+
+```bash
+# PM2 回滚后重启
+pm2 restart tide
+
+# systemd 回滚后重启
+systemctl restart tide
+
+# 验证回滚结果
+curl -fsS http://127.0.0.1:3910/api/health
+```
 
 ```bash
 # PM2 回滚后重启

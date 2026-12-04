@@ -43,6 +43,33 @@ func testPlugin(id string, official bool) plugin.Plugin {
 	}
 }
 
+func TestRegistryEmitUsesPluginOwnedConfig(t *testing.T) {
+	registry, state := registryWithState()
+	echo := testPlugin("echo", true)
+	echo.Hooks = map[string]plugin.HookFunc{
+		plugin.HookContentBeforePublish: func(_ context.Context, runtime *plugin.Context, _ any) (any, error) {
+			return runtime.Settings["scope"], nil
+		},
+	}
+	if err := registry.Register(echo); err != nil {
+		t.Fatalf("Register() error = %v", err)
+	}
+	state["echo"] = true
+	registry.SetConfigLoader(func(id string) plugin.Config {
+		if id != "echo" {
+			t.Fatalf("load config id = %q, want echo", id)
+		}
+		return plugin.Config{"scope": "plugin:" + id}
+	})
+	results, err := registry.Emit(context.Background(), &plugin.Context{Settings: plugin.Config{"scope": "host"}}, plugin.HookContentBeforePublish, struct{}{})
+	if err != nil {
+		t.Fatalf("Emit() error = %v", err)
+	}
+	if len(results) != 1 || results[0].Value != "plugin:echo" {
+		t.Fatalf("Emit() results = %+v, want plugin-owned config", results)
+	}
+}
+
 func TestRegistryCatalogNavigationAndPersistence(t *testing.T) {
 	registry, state := registryWithState()
 	for _, id := range []string{"beta", "alpha", "third-party"} {

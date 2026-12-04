@@ -73,7 +73,7 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 		if req.Body != nil {
 			body = trim(*req.Body)
 		}
-		if !s.moderateContent(w, r, title, body) {
+		if !s.moderateContent(w, r, "topic", title, body) {
 			return
 		}
 	}
@@ -219,7 +219,7 @@ func (s *Server) updatePost(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "无权编辑该回复")
 		return
 	}
-	if !s.moderateContent(w, r, body) {
+	if !s.moderateContent(w, r, "post", body) {
 		return
 	}
 	db.Model(&post).Updates(map[string]any{

@@ -29,6 +29,7 @@ type Registry struct {
 	plugins     map[string]Plugin
 	loadEnabled LoadEnabledFunc
 	saveEnabled SaveEnabledFunc
+	loadConfig  LoadConfigFunc
 }
 
 // NewRegistry creates an empty registry with optional enablement callbacks.
@@ -38,6 +39,16 @@ func NewRegistry(load LoadEnabledFunc, save SaveEnabledFunc) *Registry {
 		loadEnabled: load,
 		saveEnabled: save,
 	}
+}
+
+// SetConfigLoader installs the per-plugin configuration reader used by hooks.
+func (r *Registry) SetConfigLoader(load LoadConfigFunc) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.loadConfig = load
+	r.mu.Unlock()
 }
 
 // SetPersistence replaces both enablement callbacks. Nil callbacks disable
@@ -238,12 +249,7 @@ func (r *Registry) Emit(ctx context.Context, runtime *Context, name string, payl
 		if hook == nil || !r.Enabled(p.Definition.ID) {
 			continue
 		}
-		rt, err := pluginContext(p, runtime)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("plugin %s hook %s config: %w", p.Definition.ID, name, err))
-			continue
-		}
-		value, err := callHook(ctx, hook, rt, payload)
+		value, err := callHook(ctx, hook, r.hookContext(runtime, p.Definition.ID), payload)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("plugin %s hook %s: %w", p.Definition.ID, name, err))
 			continue
@@ -251,6 +257,20 @@ func (r *Registry) Emit(ctx context.Context, runtime *Context, name string, payl
 		results = append(results, HookResult{PluginID: p.Definition.ID, Value: value})
 	}
 	return results, errors.Join(errs...)
+}
+
+func (r *Registry) hookContext(runtime *Context, id string) *Context {
+	rt := &Context{}
+	if runtime != nil {
+		*rt = *runtime
+	}
+	r.mu.RLock()
+	load := r.loadConfig
+	r.mu.RUnlock()
+	if load != nil {
+		rt.Settings = load(id)
+	}
+	return rt
 }
 
 func (r *Registry) registered() []Plugin {

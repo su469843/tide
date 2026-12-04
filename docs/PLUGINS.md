@@ -20,6 +20,7 @@
 | `registry.go` | 并发安全注册、官方插件目录、启停持久化、动态导航与路由挂载 |
 | `respond.go` | 插件统一 `{ok,data}` / `{ok,error}` 响应 |
 | `communitypulse/` | 官方示例「社区脉搏」 |
+| `contentreview/` | 官方系统插件「第三方内容审核」 |
 
 插件元数据包含 `id`、`name`、`version`、`description`、`official`、`system`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。`system=true` 的插件始终启用，且不会写入启停状态。
 
@@ -74,13 +75,17 @@ if err := example.Register(s.plugins); err != nil {
 | 事件 | 时机 | 说明 |
 | --- | --- | --- |
 | `topic.after_create` | 主题写库后 | 通知、索引、观察统计；失败只记录日志 |
+| `content.before_publish` | 主题、回复写库前 | 远程文本审核；返回 `ContentDecision`，失败按插件 `failOpen` 放行或拒绝 |
+| `image.before_publish` | 上传图片入库前 | 远程图片审核；返回 `ImageDecision`，失败按插件 `failOpen` 放行或拒绝 |
 
 新增钩子时，在 `internal/plugin/types.go` 定义稳定常量和强类型 payload，并在核心写入点调用 `Registry.Emit`。Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
+
+钩子的 `runtime.Settings` 由 Registry 按插件 ID 从 `plugin.{id}.config` 加载后再合并 `Defaults`，不会复用调用方或其他插件的配置。插件自行调用 `Registry.Emit` 时同样成立。
 
 ## 配置与启停
 
 - 启停键为 `plugin.{id}.enabled`，每次请求实时读取，修改后立即生效。
-- 公共配置键为 `plugin.{id}.config`；Registry 合并插件 `Defaults`，再交给可选 `NormalizeConfig` 校验。
+- 公共配置键为 `plugin.{id}.config`；Registry 合并插件 `Defaults`，再交给可选 `NormalizeConfig` 校验。钩子执行前会单独加载所属插件的配置。
 - `/api/site` 的 `pluginNav` 只包含已启用的官方插件导航；系统插件始终出现在导航中。
 - 内置扩展的启停与应用分发设置位于「应用中心」后台：`/api/plugins/app-center/admin/extensions` 与 `/settings`。
 
@@ -91,6 +96,15 @@ if err := example.Register(s.plugins); err != nil {
 - 能力：社区主题/插件目录、开发者认证、发布审核、推荐位、内置扩展启停、下载分发与 SHA-256 校验。
 - 安全边界：只做目录与下载跳转，不远程加载或执行扩展代码。
 
+## 官方系统插件「第三方内容审核」
+
+- 插件 ID：`content-review`，默认关闭，启用后挂载 `/api/plugins/content-review`。
+- 能力：主题与回复写库前做远程文本审核，图片上传入库前做远程图片审核；核心本地敏感词始终保留，云端不可用时可按 `failOpen` 放行或拒绝。
+- 设置：`GET/PUT /admin/settings`，字段 `enabled`、`endpoint`、`failOpen`、`textEnabled`、`imageEnabled`、`scene`；`endpoint` 必须是无凭据 HTTPS 地址。
+- 测试：`POST /admin/test`（JSON `text`）与 `POST /admin/test-image`（multipart `file`，最大 10MB）。
+- 权限：读取和修改设置、执行测试均需 `content` 权限；操作写入审计日志。
+- 边界：插件只调用 HTTPS 网关，不加载远程代码；停用或关闭 `enabled` 后核心只做本地关键词审核。
+
 ## 官方应用「社区脉搏」
 
 - 页面：`/apps/community-pulse`
@@ -100,7 +114,7 @@ if err := example.Register(s.plugins); err != nil {
 
 ## 后续扩展
 
-- 通知、审核等核心能力逐步迁移为官方插件，验证钩子覆盖面。
+- 通知等核心能力逐步迁移为官方插件，继续验证钩子覆盖面。
 - 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
 - 应用中心只分发静态包，社区应用安装仍由管理员手动完成。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

@@ -84,7 +84,7 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "文件不能超过 "+strconv.Itoa(maxMB)+"MB")
 		return
 	}
-	if meta.Image && !s.moderateImage(w, r, body) {
+	if meta.Image && !s.moderateImage(w, r, body, header.Filename) {
 		return
 	}
 	dir := filepath.Join("data", "uploads", time.Now().Format("200601"))

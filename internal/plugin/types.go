@@ -16,6 +16,10 @@ const (
 	APIBasePath = "/api/plugins"
 	// HookTopicAfterCreate runs after a topic has been persisted.
 	HookTopicAfterCreate = "topic.after_create"
+	// HookContentBeforePublish runs before user text is persisted.
+	HookContentBeforePublish = "content.before_publish"
+	// HookImageBeforePublish runs before an uploaded image is persisted.
+	HookImageBeforePublish = "image.before_publish"
 )
 
 // Config contains JSON-compatible plugin configuration.
@@ -83,6 +87,9 @@ type LoadEnabledFunc func(pluginID string) bool
 // SaveEnabledFunc writes enablement to host persistence.
 type SaveEnabledFunc func(pluginID string, enabled bool) error
 
+// LoadConfigFunc reads a plugin-owned configuration from host persistence.
+type LoadConfigFunc func(pluginID string) Config
+
 // HookResult identifies the plugin that produced a hook result.
 type HookResult struct {
 	PluginID string `json:"pluginId"`
@@ -92,4 +99,31 @@ type HookResult struct {
 // TopicAfterCreatePayload is the payload contract for HookTopicAfterCreate.
 type TopicAfterCreatePayload struct {
 	Topic *store.Topic
+}
+
+// ContentBeforePublishPayload is the payload contract for
+// HookContentBeforePublish. Kind identifies the source, such as topic or post.
+type ContentBeforePublishPayload struct {
+	Text string
+	Kind string
+}
+
+// ContentDecision is a plugin's synchronous text review result.
+type ContentDecision struct {
+	Blocked  bool
+	Provider string
+	Reason   string
+}
+
+// ImageBeforePublishPayload carries decoded image bytes to review plugins.
+type ImageBeforePublishPayload struct {
+	Data []byte
+	Name string
+}
+
+// ImageDecision is a plugin's synchronous image review result.
+type ImageDecision struct {
+	Blocked  bool
+	Provider string
+	Reason   string
 }
