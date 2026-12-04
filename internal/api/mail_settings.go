@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html"
@@ -11,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/mailer"
+	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/store"
 )
 
@@ -138,13 +140,39 @@ func (s *Server) mailerConfig() (mailer.Config, bool) {
 	}, true
 }
 
+// renderMail lets enabled mail plugins replace the subject and HTML. Rendering
+// runs before the asynchronous send so the request context and current user are
+// available to the plugin.
+func (s *Server) renderMail(ctx context.Context, user *store.User, kind, subject, htmlBody string, vars map[string]string) (string, string) {
+	results, err := s.plugins.Emit(ctx, s.pluginRuntime("", user), plugin.HookMailRender, plugin.MailRenderPayload{
+		Kind: kind, Subject: subject, HTML: htmlBody, Vars: vars,
+	})
+	if err != nil {
+		return subject, htmlBody
+	}
+	for _, result := range results {
+		decision, ok := result.Value.(plugin.MailDecision)
+		if !ok {
+			continue
+		}
+		if strings.TrimSpace(decision.Subject) != "" {
+			subject = decision.Subject
+		}
+		if decision.HTML != "" {
+			htmlBody = decision.HTML
+		}
+	}
+	return subject, htmlBody
+}
+
 // sendMailAsync never blocks the request path; failures are silent so a broken
 // mail server cannot stop registrations or moderation actions.
-func (s *Server) sendMailAsync(to []string, subject, htmlBody string) {
+func (s *Server) sendMailAsync(r *http.Request, kind string, to []string, subject, htmlBody string, vars map[string]string) {
 	cfg, ok := s.mailerConfig()
 	if !ok || len(to) == 0 {
 		return
 	}
+	subject, htmlBody = s.renderMail(r.Context(), currentUser(r), kind, subject, htmlBody, vars)
 	go func() {
 		_ = mailer.Send(cfg, to, subject, htmlBody)
 	}()
@@ -162,7 +190,12 @@ func (s *Server) sendWelcomeMail(r *http.Request, user store.User) {
 		html.EscapeString(name), html.EscapeString(user.Nickname), html.EscapeString(user.Username),
 		html.EscapeString(base), html.EscapeString(base),
 	)
-	s.sendMailAsync([]string{user.Email}, "欢迎加入 "+name, body)
+	s.sendMailAsync(r, "welcome", []string{user.Email}, "欢迎加入 "+name, body, map[string]string{
+		"siteName": name,
+		"nickname": user.Nickname,
+		"username": user.Username,
+		"url":      base,
+	})
 }
 
 func (s *Server) testMail(w http.ResponseWriter, r *http.Request) {
@@ -188,7 +221,11 @@ func (s *Server) testMail(w http.ResponseWriter, r *http.Request) {
 	}
 	name := store.GetSetting(s.DB(), "site.name", s.cfg.SiteName)
 	body := fmt.Sprintf(`<div style="font-family:sans-serif;line-height:1.7"><p>这是一封来自 <strong>%s</strong> 的测试邮件，说明 SMTP 配置可用。</p></div>`, html.EscapeString(name))
-	if err := mailer.Send(cfg, []string{to}, "SMTP 测试邮件", body); err != nil {
+	subject, body := s.renderMail(r.Context(), currentUser(r), "test", "SMTP 测试邮件", body, map[string]string{
+		"siteName": name,
+		"url":      s.siteBaseURL(r),
+	})
+	if err := mailer.Send(cfg, []string{to}, subject, body); err != nil {
 		fail(w, http.StatusBadGateway, "发送失败："+err.Error())
 		return
 	}

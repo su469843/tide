@@ -100,13 +100,13 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	r.Get("/hub/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.hubAppDetail(w, req, runtime) })
 
 	r.Get("/me", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.me(w, req, runtime) }))
-	r.Post("/developers/apply", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.applyDeveloper(w, req, runtime) }))
 	r.Get("/me/apps", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.myApps(w, req, runtime) }))
-	r.Post("/apps", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.createApp(w, req, runtime) }))
-	r.Put("/apps/{id}", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.updateApp(w, req, runtime) }))
-	r.Post("/apps/{id}/versions", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.createVersion(w, req, runtime) }))
-	r.Post("/apps/{id}/submit", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.submitApp(w, req, runtime) }))
-	r.Post("/apps/{id}/archive", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.archiveApp(w, req, runtime) }))
+	r.With(s.memberWriteOnly(runtime)).Post("/developers/apply", func(w http.ResponseWriter, req *http.Request) { s.applyDeveloper(w, req, runtime) })
+	r.With(s.memberWriteOnly(runtime)).Post("/apps", func(w http.ResponseWriter, req *http.Request) { s.createApp(w, req, runtime) })
+	r.With(s.memberWriteOnly(runtime)).Put("/apps/{id}", func(w http.ResponseWriter, req *http.Request) { s.updateApp(w, req, runtime) })
+	r.With(s.memberWriteOnly(runtime)).Post("/apps/{id}/versions", func(w http.ResponseWriter, req *http.Request) { s.createVersion(w, req, runtime) })
+	r.With(s.memberWriteOnly(runtime)).Post("/apps/{id}/submit", func(w http.ResponseWriter, req *http.Request) { s.submitApp(w, req, runtime) })
+	r.With(s.memberWriteOnly(runtime)).Post("/apps/{id}/archive", func(w http.ResponseWriter, req *http.Request) { s.archiveApp(w, req, runtime) })
 
 	r.Route("/admin", func(admin chi.Router) {
 		admin.Use(func(next http.Handler) http.Handler {
@@ -236,6 +236,22 @@ func (s *service) memberOnly(runtime *plugin.Context, next http.HandlerFunc) htt
 			return
 		}
 		plugin.Fail(w, http.StatusUnauthorized, "请先登录")
+	}
+}
+
+func (s *service) memberWriteOnly(runtime *plugin.Context) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if !isHub(s.settings(runtime)) {
+				plugin.Fail(w, http.StatusForbidden, "当前实例为只读应用目录")
+				return
+			}
+			if currentUser(runtime) == nil {
+				plugin.Fail(w, http.StatusUnauthorized, "请先登录")
+				return
+			}
+			next.ServeHTTP(w, req)
+		})
 	}
 }
 

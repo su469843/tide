@@ -24,6 +24,9 @@ go build -o tide .
 
 ```bash
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o tide-linux-amd64 .
+
+# 官方 Hub 构建（包含图片压缩、邮件模板与 WHOIS 插件）
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags official -o tide-linux-amd64 .
 ```
 
 ## 目录布局

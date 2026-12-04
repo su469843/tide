@@ -76,7 +76,9 @@ if err := example.Register(s.plugins); err != nil {
 | --- | --- | --- |
 | `topic.after_create` | 主题写库后 | 通知、索引、观察统计；失败只记录日志 |
 | `content.before_publish` | 主题、回复写库前 | 远程文本审核；返回 `ContentDecision`，失败按插件 `failOpen` 放行或拒绝 |
-| `image.before_publish` | 上传图片入库前 | 远程图片审核；返回 `ImageDecision`，失败按插件 `failOpen` 放行或拒绝 |
+| `image.before_publish` | 上传图片入库前 | 远程图片审核或压缩；返回 `ImageDecision`，可拦截，也可通过 `Data`/`Extension` 替换图片字节 |
+| `mail.render` | 发送 HTML 邮件前 | 返回 `MailDecision` 替换主题或正文；变量由宿主按类型白名单提供 |
+| `content.link_actions` | 正文渲染后、外链改写前 | 返回 `ContentLinkActionsDecision` 改写正文 HTML，适用于链接旁动作按钮 |
 
 新增钩子时，在 `internal/plugin/types.go` 定义稳定常量和强类型 payload，并在核心写入点调用 `Registry.Emit`。Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
 
@@ -105,6 +107,26 @@ if err := example.Register(s.plugins); err != nil {
 - 权限：读取和修改设置、执行测试均需 `content` 权限；操作写入审计日志。
 - 边界：插件只调用 HTTPS 网关，不加载远程代码；停用或关闭 `enabled` 后核心只做本地关键词审核。
 
+## 官方专属插件（official 构建）
+
+以下插件位于 `internal/plugin/official/`，只通过 `-tags official` 编译进官方 Hub，社区版默认构建不包含：
+
+| 插件 ID | 名称 | 钩子 | 说明 |
+| --- | --- | --- | --- |
+| `image-optimizer` | 图片压缩 | `image.before_publish` | JPEG/PNG 按最大边长与质量压缩，处理 EXIF 方向，限制 2400 万像素与 2 个并发槽 |
+| `mail-template` | 邮件发信模板 | `mail.render` | 欢迎、验证、通知、测试邮件模板；变量白名单、HTML 自动转义、设置与预览接口 |
+| `domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文中的可注册域名追加 WHOIS 按钮，跳转 `https://hu.is/whois/{domain}` |
+
+官方构建命令：
+
+```bash
+go build -tags official -trimpath -o tide .
+```
+
+三个插件默认关闭，需在应用中心启用。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。
+
+官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明；应用中心只分发静态包，安装仍由管理员校验后编译进二进制。
+
 ## 官方应用「社区脉搏」
 
 - 页面：`/apps/community-pulse`
@@ -116,5 +138,5 @@ if err := example.Register(s.plugins); err != nil {
 
 - 通知等核心能力逐步迁移为官方插件，继续验证钩子覆盖面。
 - 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
-- 应用中心只分发静态包，社区应用安装仍由管理员手动完成。
+- 应用中心只分发静态包，社区应用安装仍由管理员手动完成；官方专属插件继续通过 `official` 构建标签隔离。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

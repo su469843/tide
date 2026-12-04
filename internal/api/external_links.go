@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"html"
 	"net/url"
 	"regexp"
 	"strings"
 
+	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 )
@@ -77,8 +79,24 @@ func (s *Server) renderStoredHTML(raw, host string, opts render.Options) string 
 
 func (s *Server) renderTopicHTML(bodyHTML, host string) string {
 	bodyHTML = s.applyEmoji(bodyHTML)
+	bodyHTML = s.applyLinkActions(bodyHTML, host)
 	if s.externalLinksEnabled() {
 		bodyHTML = s.externalizeLinks(bodyHTML, host)
+	}
+	return bodyHTML
+}
+
+func (s *Server) applyLinkActions(bodyHTML, host string) string {
+	results, err := s.plugins.Emit(context.Background(), s.pluginRuntime("", nil), plugin.HookContentLinkActions, plugin.ContentLinkActionsPayload{HTML: bodyHTML, Host: host})
+	if err != nil {
+		return bodyHTML
+	}
+	for _, result := range results {
+		decision, ok := result.Value.(plugin.ContentLinkActionsDecision)
+		if !ok || decision.HTML == "" {
+			continue
+		}
+		bodyHTML = decision.HTML
 	}
 	return bodyHTML
 }

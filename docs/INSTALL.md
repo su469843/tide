@@ -34,6 +34,9 @@ npm run build
 # 构建内嵌前端资源的 Go 二进制
 cd ..
 go build -trimpath -o tide .
+
+# 官方 Hub 构建（包含 official 标签插件）
+go build -tags official -trimpath -o tide .
 ```
 
 启动前检查：

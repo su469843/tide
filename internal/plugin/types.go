@@ -18,8 +18,13 @@ const (
 	HookTopicAfterCreate = "topic.after_create"
 	// HookContentBeforePublish runs before user text is persisted.
 	HookContentBeforePublish = "content.before_publish"
-	// HookImageBeforePublish runs before an uploaded image is persisted.
+	// HookImageBeforePublish runs before an uploaded image is persisted. It can
+	// reject the image or return replacement bytes for processing plugins.
 	HookImageBeforePublish = "image.before_publish"
+	// HookMailRender runs before an outbound HTML mail is sent.
+	HookMailRender = "mail.render"
+	// HookContentLinkActions runs after body rendering and before link rewriting.
+	HookContentLinkActions = "content.link_actions"
 )
 
 // Config contains JSON-compatible plugin configuration.
@@ -121,9 +126,39 @@ type ImageBeforePublishPayload struct {
 	Name string
 }
 
-// ImageDecision is a plugin's synchronous image review result.
+// ImageDecision is a plugin's synchronous image review or processing result.
+// Data and Extension are optional; when Data is set the host persists the
+// returned bytes and uses Extension when it is a supported image type.
 type ImageDecision struct {
-	Blocked  bool
-	Provider string
-	Reason   string
+	Blocked   bool
+	Provider  string
+	Reason    string
+	Data      []byte
+	Extension string
+}
+
+// MailRenderPayload carries the default subject and HTML before delivery.
+// Vars contain the whitelisted values available to template plugins.
+type MailRenderPayload struct {
+	Kind    string
+	Subject string
+	HTML    string
+	Vars    map[string]string
+}
+
+// MailDecision replaces the subject or HTML for one message.
+type MailDecision struct {
+	Subject string
+	HTML    string
+}
+
+// ContentLinkActionsPayload carries sanitized body HTML and the current host.
+type ContentLinkActionsPayload struct {
+	HTML string
+	Host string
+}
+
+// ContentLinkActionsDecision returns rewritten body HTML.
+type ContentLinkActionsDecision struct {
+	HTML string
 }

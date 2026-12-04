@@ -228,11 +228,49 @@ func TestClientModeIsReadOnlyAndRequiresHub(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("client catalog status = %d %s", rec.Code, rec.Body.String())
 	}
+	if rec = request(t, svc, runtime, http.MethodGet, "/me", nil); rec.Code != http.StatusOK {
+		t.Fatalf("client me status = %d %s", rec.Code, rec.Body.String())
+	}
+	app := App{OwnerID: member.ID, Slug: "readonly-app", Kind: KindPlugin, Name: "只读应用", Status: AppDraft}
+	if err := db.Create(&app).Error; err != nil {
+		t.Fatal(err)
+	}
+	writes := []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodPut, fmt.Sprintf("/apps/%d", app.ID), appRequest{Name: "改名", Slug: "renamed"}},
+		{http.MethodPost, fmt.Sprintf("/apps/%d/versions", app.ID), versionRequest{Version: "1.0.1"}},
+		{http.MethodPost, fmt.Sprintf("/apps/%d/submit", app.ID), map[string]any{}},
+		{http.MethodPost, fmt.Sprintf("/apps/%d/archive", app.ID), map[string]any{}},
+	}
+	for _, write := range writes {
+		rec = request(t, svc, runtime, write.method, write.path, write.body)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("client %s %s status = %d %s", write.method, write.path, rec.Code, rec.Body.String())
+		}
+	}
 	admin := testUser(t, db, "clientadmin", "admin")
 	adminRT := testRuntime(t, db, admin, ModeClient, "https://hub.invalid")
-	rec = request(t, svc, adminRT, http.MethodGet, "/admin/overview", nil)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("client admin status = %d %s", rec.Code, rec.Body.String())
+	adminPaths := []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodGet, "/admin/overview", nil},
+		{http.MethodGet, "/admin/extensions", nil},
+		{http.MethodPut, fmt.Sprintf("/admin/extensions/%s", app.Slug), map[string]any{"enabled": true}},
+		{http.MethodGet, "/admin/settings", nil},
+		{http.MethodPut, "/admin/settings", map[string]any{"mode": "hub"}},
+		{http.MethodGet, "/admin/apps", nil},
+		{http.MethodPut, fmt.Sprintf("/admin/apps/%d/review", app.ID), reviewRequest{Action: "approve"}},
+	}
+	for _, write := range adminPaths {
+		rec = request(t, svc, adminRT, write.method, write.path, write.body)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("client %s %s status = %d %s", write.method, write.path, rec.Code, rec.Body.String())
+		}
 	}
 }
 

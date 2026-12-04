@@ -135,10 +135,10 @@ func (s *Server) moderateContent(w http.ResponseWriter, r *http.Request, kind st
 	return true
 }
 
-func (s *Server) moderateImage(w http.ResponseWriter, r *http.Request, data []byte, name string) bool {
+func (s *Server) moderateImage(w http.ResponseWriter, r *http.Request, data []byte, name, ext string, maxBytes int64) ([]byte, string, bool) {
 	db := s.DB()
 	if db == nil || len(data) == 0 {
-		return true
+		return data, ext, true
 	}
 	results, err := s.plugins.Emit(r.Context(), s.pluginRuntime("", currentUser(r)), plugin.HookImageBeforePublish, plugin.ImageBeforePublishPayload{Data: data, Name: name})
 	if err != nil {
@@ -146,15 +146,52 @@ func (s *Server) moderateImage(w http.ResponseWriter, r *http.Request, data []by
 	}
 	for _, result := range results {
 		decision, ok := result.Value.(plugin.ImageDecision)
-		if !ok || !decision.Blocked {
+		if !ok {
 			continue
 		}
-		msg := "图片未通过审核"
-		if decision.Reason != "" {
-			msg += "：" + decision.Reason
+		if decision.Blocked {
+			msg := "图片未通过审核"
+			if decision.Reason != "" {
+				msg += "：" + decision.Reason
+			}
+			fail(w, http.StatusBadRequest, msg)
+			return nil, ext, false
 		}
-		fail(w, http.StatusBadRequest, msg)
-		return false
+		if len(decision.Data) == 0 {
+			continue
+		}
+		if int64(len(decision.Data)) > maxBytes {
+			fail(w, http.StatusBadRequest, "图片处理结果超过大小限制")
+			return nil, ext, false
+		}
+		data = decision.Data
+		if decision.Extension != "" {
+			next := strings.ToLower(strings.TrimPrefix(decision.Extension, "."))
+			if next == "jpeg" {
+				next = "jpg"
+			}
+			meta, known := uploadTypeMeta(next)
+			if !known || !meta.Image {
+				fail(w, http.StatusBadRequest, "图片处理结果格式不受支持")
+				return nil, ext, false
+			}
+			ext = next
+		}
 	}
-	return true
+	if len(data) > 0 {
+		meta, known := uploadTypeMeta(ext)
+		if !known || !meta.Image {
+			fail(w, http.StatusBadRequest, "图片处理结果格式不受支持")
+			return nil, ext, false
+		}
+		head := data
+		if len(head) > 512 {
+			head = head[:512]
+		}
+		if detected := strings.Split(http.DetectContentType(head), ";")[0]; detected != meta.Mime {
+			fail(w, http.StatusBadRequest, "图片处理结果内容无效")
+			return nil, ext, false
+		}
+	}
+	return data, ext, true
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/hk0/tide/internal/plugin/appcenter"
 	"github.com/hk0/tide/internal/plugin/communitypulse"
 	"github.com/hk0/tide/internal/plugin/contentreview"
+	"github.com/hk0/tide/internal/plugin/official"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 	"github.com/hk0/tide/webui"
@@ -96,6 +97,9 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 		panic(err)
 	}
 	if err := appcenter.Register(s.plugins); err != nil {
+		panic(err)
+	}
+	if err := official.Register(s.plugins); err != nil {
 		panic(err)
 	}
 	s.refreshEmoji()
