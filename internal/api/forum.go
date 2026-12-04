@@ -14,7 +14,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.7"
+const appVersion = "0.9.8"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()

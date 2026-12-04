@@ -96,6 +96,8 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	r.Get("/catalog", func(w http.ResponseWriter, req *http.Request) { s.catalog(w, req, runtime) })
 	r.Get("/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.appDetail(w, req, runtime) })
 	r.Get("/apps/{slug}/download", func(w http.ResponseWriter, req *http.Request) { s.download(w, req, runtime) })
+	r.Post("/apps/{slug}/install", s.manageOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.installApp(w, req, runtime, true) }))
+	r.Post("/apps/{slug}/uninstall", s.manageOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.installApp(w, req, runtime, false) }))
 	r.Get("/hub/catalog", func(w http.ResponseWriter, req *http.Request) { s.hubCatalog(w, req, runtime) })
 	r.Get("/hub/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.hubAppDetail(w, req, runtime) })
 

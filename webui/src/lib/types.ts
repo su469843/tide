@@ -280,12 +280,18 @@ export interface AppCenterViewer {
   canPublish: boolean
 }
 
+export interface AppCenterRuntime {
+  compiled: boolean
+  wasm: boolean
+}
+
 export interface AppCenterMeta {
   mode: "client" | "hub"
   hubUrl: string
   hub: boolean
   viewer?: AppCenterViewer | null
   categories: string[]
+  runtime?: AppCenterRuntime
 }
 
 export interface AppCenterCatalogItem {
@@ -306,6 +312,10 @@ export interface AppCenterCatalogItem {
   downloads: number
   featured: boolean
   publishedAt?: string
+  compiled?: boolean
+  installed?: boolean
+  installable?: boolean
+  runtime?: string
 }
 
 export interface AppCenterVersion {
@@ -342,6 +352,10 @@ export interface AppCenterAppDetail {
   featured: boolean
   publishedAt?: string
   versions: AppCenterVersion[]
+  compiled?: boolean
+  installed?: boolean
+  installable?: boolean
+  runtime?: string
 }
 
 export interface AppCenterDeveloper {

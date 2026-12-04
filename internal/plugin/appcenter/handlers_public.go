@@ -30,6 +30,7 @@ func (s *service) meta(w http.ResponseWriter, runtime *plugin.Context) {
 		"hub":        isHub(settings),
 		"viewer":     nil,
 		"categories": []string{KindPlugin, KindTheme},
+		"runtime":    s.capabilities(runtime),
 	}
 	user := currentUser(runtime)
 	if user != nil {
@@ -74,6 +75,7 @@ func (s *service) catalog(w http.ResponseWriter, req *http.Request, runtime *plu
 		plugin.Fail(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
+	s.enrichCatalog(runtime, result)
 	plugin.OK(w, result)
 }
 
@@ -97,6 +99,7 @@ func (s *service) appDetail(w http.ResponseWriter, req *http.Request, runtime *p
 		plugin.Fail(w, http.StatusNotFound, "应用不存在")
 		return
 	}
+	s.enrichDetail(runtime, detail)
 	plugin.OK(w, map[string]any{"app": detail, "mode": modeOf(settings), "hubUrl": hubURL(settings)})
 }
 

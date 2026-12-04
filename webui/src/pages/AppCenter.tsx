@@ -208,6 +208,7 @@ function AppCard({ item, featured = false }: { item: AppCenterCatalogItem; featu
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-medium group-hover:underline">{item.name}</p>
+            {item.installed && <Badge variant="secondary">已安装</Badge>}
             {featured && <Badge variant="coral">推荐</Badge>}
           </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -227,17 +228,39 @@ function AppCard({ item, featured = false }: { item: AppCenterCatalogItem; featu
 
 export function AppDetailPage() {
   const { slug = "" } = useParams()
+  const meta = useMeta()
+  const toast = useToast()
   const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string } | null>(null)
   const [error, setError] = useState("")
+  const [installing, setInstalling] = useState(false)
   usePageSEO(data ? { title: data.app.name, description: data.app.summary } : { title: "应用详情" })
+
+  function load() {
+    setError("")
+    return api<{ app: AppCenterAppDetail; mode: string; hubUrl: string }>(`${BASE}/apps/${encodeURIComponent(slug)}`)
+      .then(setData)
+      .catch((reason) => setError(reason.message || "应用不存在"))
+  }
 
   useEffect(() => {
     setData(null)
-    setError("")
-    api<{ app: AppCenterAppDetail; mode: string; hubUrl: string }>(`${BASE}/apps/${encodeURIComponent(slug)}`)
-      .then(setData)
-      .catch((reason) => setError(reason.message || "应用不存在"))
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug])
+
+  async function toggleInstall(app: AppCenterAppDetail) {
+    setInstalling(true)
+    try {
+      const action = app.installed ? "uninstall" : "install"
+      await api(`${BASE}/apps/${encodeURIComponent(app.slug)}/${action}`, { method: "POST" })
+      toast.success(app.installed ? "插件已停用" : "插件已安装并启用")
+      await load()
+    } catch (reason: any) {
+      toast.error(reason?.message || "操作失败")
+    } finally {
+      setInstalling(false)
+    }
+  }
 
   if (error) {
     return (
@@ -273,7 +296,13 @@ export function AppDetailPage() {
           </div>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button asChild>
+          {app.installable && meta?.viewer?.canManage && (
+            <Button onClick={() => toggleInstall(app)} disabled={installing} variant={app.installed ? "outline" : "default"}>
+              {installing ? <Loader2 className="animate-spin" /> : app.installed ? <CheckCircle2 /> : <PackagePlus />}
+              {app.installed ? "已安装 · 停用" : "一键安装"}
+            </Button>
+          )}
+          <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
             <a href={`/api${BASE}/apps/${app.slug}/download`}>
               <Download /> 下载最新版
             </a>
@@ -331,7 +360,9 @@ export function AppDetailPage() {
         </section>
 
         <p className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          Tide 仅提供下载与校验信息，不会自动安装或执行远程代码。下载后请按对应扩展文档手动部署，并核对 SHA-256。
+          {app.installable
+            ? "该插件已包含在当前 Tide 版本中，管理员点击「一键安装」即可在本站启用，立即生效，无需手动部署或重新编译。"
+            : "该插件需要 WASM 运行能力，当前版本的在线一键运行尚未就绪；可先下载安装包并核对 SHA-256。"}
         </p>
       </div>
     </div>

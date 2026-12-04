@@ -123,9 +123,9 @@ if err := example.Register(s.plugins); err != nil {
 go build -tags official -trimpath -o tide .
 ```
 
-三个插件默认关闭，需在应用中心启用。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。
+三个插件默认关闭。管理员在应用中心详情页点击「一键安装」即启用（`POST /api/plugins/app-center/apps/{slug}/install`），立即生效，无需手动部署或重编译；「停用」为对应 `uninstall`。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。
 
-官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明；应用中心只分发静态包，安装仍由管理员校验后编译进二进制。
+官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明，用于审阅与二进制的 `-tags official` 构建。一键安装只翻转已编译插件的启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
 
 ## 官方应用「社区脉搏」
 
@@ -138,5 +138,8 @@ go build -tags official -trimpath -o tide .
 
 - 通知等核心能力逐步迁移为官方插件，继续验证钩子覆盖面。
 - 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
-- 应用中心只分发静态包，社区应用安装仍由管理员手动完成；官方专属插件继续通过 `official` 构建标签隔离。
+- 插件按形态分层扩展，避免随数量增长反复重编核心二进制：
+  - 声明式插件（主题、邮件模板、WHOIS 链接规则等）用清单 + 模板/规则描述，运行时安装，覆盖增长主力。
+  - 代码插件走 WASM 沙盒运行时（版本化宿主 API、资源限制），未就绪前应用中心显示「运行能力未就绪」。
+  - 依赖重库的官方插件（如图片压缩）保留 `official` 构建或转 WASM 模块，数量受控。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

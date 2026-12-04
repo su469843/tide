@@ -17,9 +17,10 @@
 - 详情页展示版本、兼容范围、SHA-256、更新说明和 HTTPS 包地址，可跳转下载；下载计数发生在 Hub。
 - 目录与详情优先实时读取，失败时回退缓存；无缓存返回 503。
 - 认证、发布、审核、推荐、分发设置与内置扩展启停目前都在 `/admin` 路由下，client 模式统一返回 403，后台也不显示「应用中心」入口。
-- 系统插件 `app-center` 与 `content-review` 始终启用；`community-pulse` 等非系统内置扩展需要可用的启停入口，这是自建版后续需要补齐的能力。
-- 自建实例不会自动安装应用、执行远程代码或替换二进制；应用包需要管理员自行校验并编译进二进制。
-- 官方图片压缩、邮件模板与 WHOIS 插件只随 `-tags official` 构建进入官方 Hub，默认社区构建不包含；目录中的官方包用于源码审阅与管理员编译。
+- 系统插件 `app-center` 与 `content-review` 始终启用。
+- 对于已随当前二进制编译的官方插件（如 `-tags official` 构建中的图片压缩、邮件模板、WHOIS），管理员在详情页点击「一键安装」即启用，立即生效，无需手动部署或重编译；再点「停用」即可关闭。
+- 一键安装只翻转已编译插件的启用标记，不下载或执行远程代码；未编译进当前版本的插件在详情页显示「运行能力未就绪」，仅提供下载与 SHA-256 校验。
+- 安装状态来自本地插件注册表的实际启用状态，目录与详情页一致展示「已安装」。
 
 ### Hub 地址发现
 
@@ -33,7 +34,8 @@
 ## 安全边界
 
 - 应用包只允许 HTTPS 下载地址，并强制 64 位 SHA-256 摘要。
-- Tide 只提供目录、校验信息与下载跳转，不远程加载插件、执行远程 JavaScript 或自动替换二进制。
+- Tide 不在运行时加载远程代码、执行远程 JavaScript 或替换二进制；「一键安装」仅启用已编译进当前二进制的官方插件。
+- 安装/停用要求 `apps.manage`，并在 Hub 与自建实例均可用；系统插件不可停用。
 - 应用说明使用 Markdown 安全渲染，链接仅接受 HTTPS。
 - 下载计数在 Hub 跳转前原子加一。
 
@@ -58,12 +60,22 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力与分类 |
+| GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力、分类与运行时能力（`runtime.compiled`/`runtime.wasm`） |
 | GET | `/api/plugins/app-center/catalog` | 目录，支持 `kind`、`q`、`page`、`size` |
 | GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
 | GET | `/api/plugins/app-center/apps/{slug}/download` | 跳转到应用包并计数，可带 `version` |
 | GET | `/api/plugins/app-center/hub/catalog` | 仅 Hub 模式可用的目录接口 |
 | GET | `/api/plugins/app-center/hub/apps/{slug}` | 仅 Hub 模式可用的详情接口 |
+
+## 一键安装接口
+
+需登录且具备 `apps.manage`，Hub 与自建实例均可用：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/plugins/app-center/apps/{slug}/install` | 启用已编译的官方插件；未编译返回 409 |
+| POST | `/api/plugins/app-center/apps/{slug}/uninstall` | 停用已编译的官方插件；系统插件返回 409 |
+| GET | 目录/详情 | 每个应用带 `compiled`、`installed`、`installable`、`runtime` 字段 |
 
 ## 成员接口
 

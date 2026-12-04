@@ -35,6 +35,10 @@ type CatalogItem struct {
 	Downloads      int64      `json:"downloads"`
 	Featured       bool       `json:"featured"`
 	PublishedAt    *time.Time `json:"publishedAt,omitempty"`
+	Compiled       bool       `json:"compiled"`
+	Installed      bool       `json:"installed"`
+	Installable    bool       `json:"installable"`
+	Runtime        string     `json:"runtime"`
 }
 
 type CatalogVersion struct {
@@ -62,6 +66,10 @@ type AppDetail struct {
 	Featured        bool             `json:"featured"`
 	PublishedAt     *time.Time       `json:"publishedAt,omitempty"`
 	Versions        []CatalogVersion `json:"versions"`
+	Compiled        bool             `json:"compiled"`
+	Installed       bool             `json:"installed"`
+	Installable     bool             `json:"installable"`
+	Runtime         string           `json:"runtime"`
 }
 
 type CatalogResponse struct {
