@@ -42,6 +42,8 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o tide-linux-amd64 .
 
 ## 首次安装
 
+带桌面与手机真实截图的完整步骤见 [可视化安装教程](INSTALL.md)。
+
 1. 启动服务（见下节）。
 2. 浏览器访问站点，自动跳转 `/install`。
 3. 选择数据库、填写站点信息与管理员账号。
