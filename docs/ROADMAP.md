@@ -1,11 +1,12 @@
 # Tide 开发计划（Roadmap）
 
-更新：2026-12-03。按优先级排列，勾选项已完成。
+更新：2026-12-04。按优先级排列，勾选项已完成。
 
 ## P0 性能与体验（本迭代）
 
 - [x] 前端代码分包：Vite `manualChunks` 拆分 react/react-router/markdown 等大依赖，消除 523 kB 单包警告。
-- [ ] 图片体验：上传图片自动压缩并生成 WebP 缩略图；封面/图片懒加载。
+- [x] 图片懒加载：正文图片、信息流封面与头像统一 `loading="lazy"` 和 `decoding="async"`。
+- [ ] 图片压缩：上传图片自动压缩并生成 WebP 缩略图。
 - [ ] 移动端 PWA：manifest + Service Worker 离线壳（可安装、快速二次打开）。
 
 ## P1 安全与稳定性

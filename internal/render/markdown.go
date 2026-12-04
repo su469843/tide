@@ -41,6 +41,7 @@ var (
 	tocRe       = regexp.MustCompile(`(?i)\[toc\]`)
 	tocToken    = "TIDETOC_BLOCK_TIDE"
 	headingRe   = regexp.MustCompile(`(?is)<h([23])\s+id="([^"]+)"[^>]*>(.*?)</h[23]>`)
+	imageTagRe  = regexp.MustCompile(`(?i)<img\b`)
 	tagRe       = regexp.MustCompile(`(?s)<[^>]*>`)
 )
 
@@ -83,6 +84,7 @@ func (r *Renderer) Render(src string, opts Options) string {
 		return ""
 	}
 	out := r.pm.Sanitize(buf.String())
+	out = imageTagRe.ReplaceAllString(out, `<img loading="lazy" decoding="async"`)
 	out = mediaToken.ReplaceAllStringFunc(out, func(m string) string {
 		sub := mediaToken.FindStringSubmatch(m)
 		if len(sub) != 2 {

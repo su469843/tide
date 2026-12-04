@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -37,9 +38,19 @@ type installReq struct {
 	} `json:"admin"`
 }
 
+var (
+	errAlreadyInstalled = errors.New("站点已安装")
+	errInvalidInstall   = errors.New("安装参数错误")
+)
+
+func (s *Server) installed() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.cfg.Installed && s.db != nil
+}
+
 func (s *Server) installStatus(w http.ResponseWriter, r *http.Request) {
-	installed := s.cfg.Installed && s.DB() != nil
-	ok(w, map[string]any{"installed": installed})
+	ok(w, map[string]any{"installed": s.installed()})
 }
 
 func normalizeDB(req *dbReq) error {
@@ -71,12 +82,38 @@ func normalizeDB(req *dbReq) error {
 	return nil
 }
 
+func normalizeInstall(req *installReq) error {
+	invalid := func(err error) error { return fmt.Errorf("%w: %v", errInvalidInstall, err) }
+	if err := normalizeDB(&req.dbReq); err != nil {
+		return invalid(err)
+	}
+	req.Site.Name = trim(req.Site.Name)
+	if req.Site.Name == "" {
+		req.Site.Name = "潮汐社区"
+	}
+	req.Admin.Username = trim(req.Admin.Username)
+	req.Admin.Email = strings.ToLower(trim(req.Admin.Email))
+	if req.Admin.Username == "" {
+		req.Admin.Username = "admin"
+	}
+	if !usernameRe.MatchString(req.Admin.Username) {
+		return invalid(errors.New("管理员用户名格式不正确"))
+	}
+	if !emailRe.MatchString(req.Admin.Email) {
+		return invalid(errors.New("管理员邮箱格式不正确"))
+	}
+	if len(req.Admin.Password) < 8 {
+		return invalid(errors.New("管理员密码至少 8 位"))
+	}
+	return nil
+}
+
 func (req *dbReq) dsn() string {
 	return store.BuildDSN(req.Driver, req.Host, req.Port, req.Database, req.Username, req.Password, req.Path)
 }
 
 func (s *Server) installTest(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Installed {
+	if s.installed() {
 		fail(w, http.StatusConflict, "站点已安装")
 		return
 	}
@@ -91,12 +128,12 @@ func (s *Server) installTest(w http.ResponseWriter, r *http.Request) {
 	}
 	db, err := store.Open(config.DBConfig{Driver: req.Driver, DSN: req.dsn()})
 	if err != nil {
-		fail(w, http.StatusBadRequest, "连接失败: "+err.Error())
+		fail(w, http.StatusBadRequest, "连接失败，请检查数据库地址、端口、库名和凭据")
 		return
 	}
 	var one int
 	if err := db.Raw("SELECT 1").Scan(&one).Error; err != nil {
-		fail(w, http.StatusBadRequest, "连接失败: "+err.Error())
+		fail(w, http.StatusBadRequest, "数据库已连接，但查询测试失败，请检查账号权限")
 		return
 	}
 	if sqlDB, err := db.DB(); err == nil {
@@ -106,8 +143,8 @@ func (s *Server) installTest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) installRun(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Installed && s.DB() != nil {
-		fail(w, http.StatusConflict, "站点已安装")
+	if s.installed() {
+		fail(w, http.StatusConflict, errAlreadyInstalled.Error())
 		return
 	}
 	var req installReq
@@ -115,36 +152,27 @@ func (s *Server) installRun(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
-	req.Site.Name = trim(req.Site.Name)
-	if req.Site.Name == "" {
-		req.Site.Name = "潮汐社区"
-	}
-	req.Admin.Username = trim(req.Admin.Username)
-	req.Admin.Email = strings.ToLower(trim(req.Admin.Email))
-	if req.Admin.Username == "" {
-		req.Admin.Username = "admin"
-	}
-	if !usernameRe.MatchString(req.Admin.Username) {
-		fail(w, http.StatusBadRequest, "管理员用户名格式不正确")
-		return
-	}
-	if !emailRe.MatchString(req.Admin.Email) {
-		fail(w, http.StatusBadRequest, "管理员邮箱格式不正确")
-		return
-	}
-	if len(req.Admin.Password) < 8 {
-		fail(w, http.StatusBadRequest, "管理员密码至少 8 位")
-		return
-	}
 	if err := s.performInstall(&req); err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
+		switch {
+		case errors.Is(err, errAlreadyInstalled):
+			fail(w, http.StatusConflict, errAlreadyInstalled.Error())
+		case errors.Is(err, errInvalidInstall):
+			fail(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), errInvalidInstall.Error()+": "))
+		default:
+			fail(w, http.StatusInternalServerError, "安装失败，请检查数据库、目录权限和磁盘空间后重试")
+		}
 		return
 	}
 	ok(w, map[string]any{"installed": true, "site": s.cfg.SiteName})
 }
 
 func (s *Server) performInstall(req *installReq) error {
-	if err := normalizeDB(&req.dbReq); err != nil {
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	if s.installed() {
+		return errAlreadyInstalled
+	}
+	if err := normalizeInstall(req); err != nil {
 		return err
 	}
 	dsn := req.dbReq.dsn()
@@ -188,17 +216,23 @@ func (s *Server) performInstall(req *installReq) error {
 		s.createWelcomeTopic(db, &admin)
 	}
 
-	s.cfg.Installed = true
-	s.cfg.SiteName = req.Site.Name
-	s.cfg.Tagline = trim(req.Site.Tagline)
-	if s.cfg.Tagline == "" {
-		s.cfg.Tagline = "让每一次讨论都泛起涟漪"
+	nextCfg := *s.cfg
+	nextCfg.Installed = true
+	nextCfg.SiteName = req.Site.Name
+	nextCfg.Tagline = trim(req.Site.Tagline)
+	if nextCfg.Tagline == "" {
+		nextCfg.Tagline = "让每一次讨论都泛起涟漪"
 	}
-	s.cfg.DB = config.DBConfig{Driver: req.Driver, DSN: dsn}
-	if err := s.cfg.Save(); err != nil {
+	nextCfg.DB = config.DBConfig{Driver: req.Driver, DSN: dsn}
+	if err := nextCfg.Save(); err != nil {
 		return fmt.Errorf("配置文件写入失败: %w", err)
 	}
-	s.setDB(db)
+
+	s.mu.Lock()
+	*s.cfg = nextCfg
+	s.db = db
+	s.mu.Unlock()
+	s.initCache()
 	s.refreshEmoji()
 	return nil
 }
@@ -235,7 +269,7 @@ func (s *Server) createWelcomeTopic(db *gorm.DB, admin *store.User) {
 
 // AutoInstall is used for unattended (demo / container) provisioning.
 func (s *Server) AutoInstall(siteName, tagline, adminUser, adminEmail, adminPass string) error {
-	if s.cfg.Installed && s.DB() != nil {
+	if s.installed() {
 		return nil
 	}
 	req := &installReq{}
@@ -246,5 +280,9 @@ func (s *Server) AutoInstall(siteName, tagline, adminUser, adminEmail, adminPass
 	req.Admin.Username = adminUser
 	req.Admin.Email = adminEmail
 	req.Admin.Password = adminPass
-	return s.performInstall(req)
+	if err := s.performInstall(req); errors.Is(err, errAlreadyInstalled) {
+		return nil
+	} else {
+		return err
+	}
 }

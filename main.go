@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -53,7 +55,11 @@ func main() {
 		email := envOr("TIDE_ADMIN_EMAIL", "admin@example.com")
 		pass := os.Getenv("TIDE_ADMIN_PASSWORD")
 		if pass == "" {
-			pass = "tide-" + fmt.Sprintf("%d", time.Now().Unix())
+			generated, err := temporaryPassword()
+			if err != nil {
+				log.Fatalf("生成临时管理员密码失败: %v", err)
+			}
+			pass = generated
 			log.Printf("未提供 TIDE_ADMIN_PASSWORD，已生成临时密码: %s", pass)
 		}
 		if err := srv.AutoInstall(name, tagline, user, email, pass); err != nil {
@@ -82,6 +88,14 @@ func main() {
 	defer cancel()
 	_ = httpSrv.Shutdown(ctx)
 	log.Println("已退出")
+}
+
+func temporaryPassword() (string, error) {
+	b := make([]byte, 18)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return "tide-" + hex.EncodeToString(b), nil
 }
 
 func envOr(key, def string) string {

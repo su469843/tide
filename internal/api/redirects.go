@@ -166,7 +166,7 @@ func (s *Server) adminDeleteRedirect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) tryRedirect(w http.ResponseWriter, r *http.Request) bool {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+	if s.DB() == nil || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
 		return false
 	}
 	clean := path.Clean(r.URL.Path)

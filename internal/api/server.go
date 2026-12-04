@@ -24,13 +24,14 @@ import (
 )
 
 type Server struct {
-	mu       sync.RWMutex
-	db       *gorm.DB
-	cfg      *config.Config
-	r        *render.Renderer
-	emojiMu  sync.RWMutex
-	emoji    map[string]emojiMeta
-	emojiOff map[string]string
+	mu        sync.RWMutex
+	installMu sync.Mutex
+	db        *gorm.DB
+	cfg       *config.Config
+	r         *render.Renderer
+	emojiMu   sync.RWMutex
+	emoji     map[string]emojiMeta
+	emojiOff  map[string]string
 
 	capSlider *captcha.SliderStore
 	capPoint  *captcha.PointStore

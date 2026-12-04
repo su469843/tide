@@ -53,3 +53,16 @@ func TestTOCStaysInlineByDefault(t *testing.T) {
 		t.Fatalf("default rendering should preserve marker position: %s", out)
 	}
 }
+
+func TestImagesUseLazyLoading(t *testing.T) {
+	r := New()
+	out := r.HTML("![first](/uploads/202612/a.png)\n\n![second](https://cdn.example.com/b.jpg)")
+	if strings.Count(out, `loading="lazy"`) != 2 || strings.Count(out, `decoding="async"`) != 2 {
+		t.Fatalf("every image should load lazily and decode asynchronously: %s", out)
+	}
+	for _, want := range []string{`src="/uploads/202612/a.png"`, `alt="first"`, `src="https://cdn.example.com/b.jpg"`, `alt="second"`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("image attribute %q missing: %s", want, out)
+		}
+	}
+}

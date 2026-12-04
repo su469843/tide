@@ -18,7 +18,13 @@ function Avatar({ src, alt, fallback, className, ...props }: AvatarProps) {
       {...props}
     >
       {src ? (
-        <img src={src} alt={alt || ""} className="aspect-square size-full object-cover" />
+        <img
+          src={src}
+          alt={alt || ""}
+          loading="lazy"
+          decoding="async"
+          className="aspect-square size-full object-cover"
+        />
       ) : (
         <span className="flex size-full items-center justify-center text-sm font-semibold">{fallback || "?"}</span>
       )}
