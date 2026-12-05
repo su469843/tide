@@ -21,6 +21,30 @@ func TestEmbedDirectMedia(t *testing.T) {
 	}
 }
 
+func TestMusicShortcode(t *testing.T) {
+	r := New()
+	out := r.HTML("[music](qq:0039MnYb0qxYhV)")
+	if !strings.Contains(out, `class="tide-media tide-media-music"`) ||
+		!strings.Contains(out, `data-platform="qq"`) ||
+		!strings.Contains(out, `data-id="0039MnYb0qxYhV"`) {
+		t.Fatalf("music marker missing: %s", out)
+	}
+}
+
+func TestMusicShortcodeRejectsInvalid(t *testing.T) {
+	r := New()
+	for _, src := range []string{
+		"[music](spotify:abc)",
+		"[music](qq:bad id)",
+		"[music](qq:../etc/passwd)",
+		"[music](qq:)",
+	} {
+		if out := r.HTML(src); strings.Contains(out, "tide-media-music") {
+			t.Fatalf("invalid music %q should be dropped: %s", src, out)
+		}
+	}
+}
+
 func TestEmbedYouTube(t *testing.T) {
 	r := New()
 	out := r.HTML("[embed](https://www.youtube.com/watch?v=abc123)")

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { FileUp, Link2, Loader2, Music2, PlaySquare, ImagePlus, Paperclip } from "lucide-react"
+import { Disc3, FileUp, Link2, Loader2, Music2, PlaySquare, ImagePlus, Paperclip } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Button } from "@/components/ui/button"
@@ -9,13 +9,15 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import { withJpegAlias } from "@/lib/upload"
+import { MusicSearch } from "@/components/MusicSearch"
 
-export type MediaTab = "image" | "video" | "audio" | "file" | "embed"
+export type MediaTab = "image" | "video" | "audio" | "music" | "file" | "embed"
 
 const TAB_META: Record<MediaTab, { label: string; icon: typeof ImagePlus; hint: string }> = {
   image: { label: "图片", icon: ImagePlus, hint: "上传图片或粘贴图片地址，插入为 Markdown 图片。" },
   video: { label: "视频", icon: PlaySquare, hint: "上传 mp4/webm，或粘贴直链，插入原生播放器。" },
   audio: { label: "音频", icon: Music2, hint: "上传 mp3/m4a，或粘贴直链，插入音频播放器。" },
+  music: { label: "音乐", icon: Disc3, hint: "搜索第三方平台歌曲，插入带同步歌词的播放器。" },
   file: { label: "附件", icon: Paperclip, hint: "上传文档或压缩包，插入下载链接。" },
   embed: { label: "第三方", icon: Link2, hint: "粘贴 B 站、YouTube、Vimeo 或网易云链接。" },
 }
@@ -97,6 +99,7 @@ export function MediaDialog({
       image: ["jpg", "jpeg", "png", "gif", "webp", "svg"],
       video: ["mp4", "webm", "ogv", "mov", "m4v"],
       audio: ["mp3", "m4a", "wav", "ogg", "flac", "aac"],
+      music: [],
       file: allowed,
       embed: [],
     }
@@ -162,7 +165,7 @@ export function MediaDialog({
           <DialogDescription className="text-xs">{TAB_META[tab].hint}</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v as MediaTab)}>
-          <TabsList className="grid h-auto w-full grid-cols-5 gap-1 overflow-hidden rounded-xl bg-secondary/60 p-1 sm:flex sm:justify-start sm:overflow-x-auto">
+          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 overflow-hidden rounded-xl bg-secondary/60 p-1 sm:flex sm:justify-start sm:overflow-x-auto">
             {(Object.keys(TAB_META) as MediaTab[]).map((key) => {
               const Icon = TAB_META[key].icon
               return (
@@ -254,16 +257,22 @@ export function MediaDialog({
               )}
             </TabsContent>
           ))}
+
+          <TabsContent value="music" className="mt-4">
+            <MusicSearch onInsert={onInsert} onClose={() => onOpenChange(false)} />
+          </TabsContent>
         </Tabs>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            取消
-          </Button>
-          <Button type="button" onClick={insert} disabled={!url.trim() || uploading}>
-            插入
-          </Button>
-        </div>
+        {tab !== "music" && (
+          <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              取消
+            </Button>
+            <Button type="button" onClick={insert} disabled={!url.trim() || uploading}>
+              插入
+            </Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   )

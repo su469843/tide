@@ -1,3 +1,5 @@
+import { enhanceMusic } from "./music-player"
+
 const ART_PLAYER_SRC = "/vendor/artplayer/artplayer.min.js"
 const HLS_SRC = "/vendor/artplayer/hls.min.js"
 
@@ -294,4 +296,5 @@ export function enhanceMedia(root: HTMLElement | null) {
   if (!root) return
   root.querySelectorAll<HTMLElement>(".tide-media-audio").forEach(enhanceAudio)
   root.querySelectorAll<HTMLVideoElement>(".tide-media-video video").forEach((video) => void enhanceVideo(video))
+  enhanceMusic(root)
 }

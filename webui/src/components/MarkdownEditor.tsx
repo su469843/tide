@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import {
   Bold,
   Code2,
+  Disc3,
   Eye,
   Film,
   Heading2,
@@ -81,7 +82,7 @@ export function MarkdownEditor({
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
   const [mediaOpen, setMediaOpen] = useState(false)
-  const [mediaTab, setMediaTab] = useState<"image" | "video" | "audio" | "file" | "embed">("image")
+  const [mediaTab, setMediaTab] = useState<"image" | "video" | "audio" | "music" | "file" | "embed">("image")
 
   function change(next: string) {
     if (value === undefined) setInternal(next)
@@ -316,6 +317,19 @@ export function MarkdownEditor({
           className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
         >
           <Film className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          title="插入音乐（带同步歌词）"
+          aria-label="插入音乐"
+          disabled={mode === "preview"}
+          onClick={() => {
+            setMediaTab("music")
+            setMediaOpen(true)
+          }}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+        >
+          <Disc3 className="size-3.5" />
         </button>
         <span className="mx-1 h-4 w-px bg-border" />
         <button

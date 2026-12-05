@@ -35,7 +35,8 @@ var (
 
 	gateLoginRe = regexp.MustCompile(`(?is)\[login\](.*?)\[/login\]`)
 	gateReplyRe = regexp.MustCompile(`(?is)\[reply\](.*?)\[/reply\]`)
-	mediaRe     = regexp.MustCompile(`(?i)\[(audio|video|embed)\]\(([^)\s]+)\)`)
+	mediaRe     = regexp.MustCompile(`(?i)\[(audio|video|embed|music)\]\(([^)\s]+)\)`)
+	musicRe     = regexp.MustCompile(`(?i)^(qq|netease|kuwo|kugou|migu|qishui):([A-Za-z0-9_-]{1,80})$`)
 	mediaToken  = regexp.MustCompile(`TIDEMEDIA_BLOCK_(\d+)_TIDE`)
 	gateToken   = regexp.MustCompile(`TIDEGATE_BLOCK_(\d+)_TIDE`)
 	tocRe       = regexp.MustCompile(`(?i)\[toc\]`)
@@ -205,6 +206,9 @@ func PlainText(src string) string {
 
 func mediaHTML(kind, raw string) string {
 	raw = html.UnescapeString(strings.TrimSpace(raw))
+	if strings.EqualFold(kind, "music") {
+		return musicHTML(raw)
+	}
 	if !safeMediaURL(raw) {
 		return ""
 	}
@@ -240,6 +244,16 @@ func mediaHTML(kind, raw string) string {
 
 func embedHTML(src string) string {
 	return `<span class="tide-media tide-media-embed"><iframe src="` + html.EscapeString(src) + `" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></span>`
+}
+
+func musicHTML(raw string) string {
+	sub := musicRe.FindStringSubmatch(raw)
+	if len(sub) != 3 {
+		return ""
+	}
+	platform := strings.ToLower(sub[1])
+	id := html.EscapeString(sub[2])
+	return `<div class="tide-media tide-media-music" data-platform="` + platform + `" data-id="` + id + `"></div>`
 }
 
 func safeMediaURL(raw string) bool {

@@ -116,6 +116,7 @@ if err := example.Register(s.plugins); err != nil {
 | `image-optimizer` | 图片压缩 | `image.before_publish` | JPEG/PNG 按最大边长与质量压缩，处理 EXIF 方向，限制 2400 万像素与 2 个并发槽 |
 | `mail-template` | 邮件发信模板 | `mail.render` | 欢迎、验证、通知、测试邮件模板；变量白名单、HTML 自动转义、设置与预览接口 |
 | `domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文中的可注册域名追加 WHOIS 按钮，跳转 `https://hu.is/whois/{domain}` |
+| `music-search` | 音乐搜索 | 路由 | 聚合 QQ/网易云/酷我/酷狗/咪咕/汽水音乐，提供 `GET /api/plugins/music-search/{search,song,url,lyric,platforms}`，服务端缓存与限速；帖子通过 `[music](平台:歌曲ID)` 渲染播放器与同步歌词 |
 
 官方构建命令：
 
@@ -123,7 +124,7 @@ if err := example.Register(s.plugins); err != nil {
 go build -tags official -trimpath -o tide .
 ```
 
-三个插件默认关闭。管理员在应用中心详情页点击「一键安装」即启用（`POST /api/plugins/app-center/apps/{slug}/install`），立即生效，无需手动部署或重编译；「停用」为对应 `uninstall`。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。
+以上插件默认关闭。管理员在应用中心详情页点击「一键安装」即启用（`POST /api/plugins/app-center/apps/{slug}/install`），立即生效，无需手动部署或重编译；「停用」为对应 `uninstall`。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。`music-search` 启用后其路由才可访问，禁用时前端播放器会提示插件不可用。
 
 官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明，用于审阅与二进制的 `-tags official` 构建。一键安装只翻转已编译插件的启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
 

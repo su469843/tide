@@ -614,6 +614,54 @@
 .markdown-body .tide-music-audio {
   display: none;
 }
+.markdown-body .tide-music-disc.has-cover {
+  background: #111;
+}
+.markdown-body .tide-music-disc.has-cover::before,
+.markdown-body .tide-music-disc.has-cover .tide-music-note {
+  display: none;
+}
+.markdown-body .tide-music-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.markdown-body .tide-music-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.markdown-body .tide-music-lyrics {
+  position: relative;
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 0 1rem 0.5rem;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+}
+.markdown-body .tide-music-lyrics-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem 0;
+}
+.markdown-body .tide-music-line {
+  margin: 0;
+  padding: 0.16rem 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--color-muted-foreground);
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+.markdown-body .tide-music-line.active {
+  color: var(--color-foreground);
+  font-weight: 600;
+  transform: scale(1.03);
+}
 
 @media (max-width: 640px) {
   .markdown-body .tide-dplayer {
