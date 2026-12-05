@@ -20,7 +20,7 @@
 | `registry.go` | 并发安全注册、官方插件目录、启停持久化、动态导航与路由挂载 |
 | `respond.go` | 插件统一 `{ok,data}` / `{ok,error}` 响应 |
 | `communitypulse/` | 官方示例「社区脉搏」 |
-| `contentreview/` | 官方系统插件「第三方内容审核」 |
+| `contentreview/` | 官方内置插件「第三方内容审核」 |
 
 插件元数据包含 `id`、`name`、`version`、`description`、`official`、`system`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。`system=true` 的插件始终启用，且不会写入启停状态。
 
@@ -98,9 +98,9 @@ if err := example.Register(s.plugins); err != nil {
 - 能力：社区主题/插件目录、开发者认证、发布审核、推荐位、内置扩展启停、下载分发与 SHA-256 校验。
 - 安全边界：只做目录与下载跳转，不远程加载或执行扩展代码。
 
-## 官方系统插件「第三方内容审核」
+## 官方内置插件「第三方内容审核」
 
-- 插件 ID：`content-review`，默认关闭，启用后挂载 `/api/plugins/content-review`。
+- 插件 ID：`content-review`，默认启用，可在应用中心「内置扩展」自由停用；启用后挂载 `/api/plugins/content-review`，远程审核仍由设置中的 `enabled` 开关控制。
 - 能力：主题与回复写库前做远程文本审核，图片上传入库前做远程图片审核；核心本地敏感词始终保留，云端不可用时可按 `failOpen` 放行或拒绝。
 - 设置：`GET/PUT /admin/settings`，字段 `enabled`、`endpoint`、`failOpen`、`textEnabled`、`imageEnabled`、`scene`；`endpoint` 必须是无凭据 HTTPS 地址。
 - 测试：`POST /admin/test`（JSON `text`）与 `POST /admin/test-image`（multipart `file`，最大 10MB）。
