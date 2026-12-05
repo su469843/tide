@@ -14,7 +14,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.10"
+const appVersion = "0.9.11"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -25,6 +25,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 			"name":             s.cfg.SiteName,
 			"tagline":          s.cfg.Tagline,
 			"registrationOpen": true,
+			"emailAuth":        readEmailAuthSettings(nil),
 			"stats":            map[string]any{"users": 0, "topics": 0, "posts": 0, "categories": 0},
 			"theme":            defaultTheme(),
 			"activeTheme":      readActiveTheme(nil),
@@ -55,6 +56,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
 		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
 		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
+		"emailAuth":        readEmailAuthSettings(db),
 		"domain":           store.GetSetting(db, "site.domain", ""),
 		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},

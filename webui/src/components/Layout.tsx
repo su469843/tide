@@ -49,7 +49,7 @@ export function Layout() {
   const { site, user, dark, toggleDark, setUser } = useApp()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const isAuthPage = pathname === "/login" || pathname === "/register"
+	const isAuthPage = ["/login", "/register", "/verify-email", "/forgot-password", "/reset-password"].includes(pathname)
   const isAdmin = pathname.startsWith("/admin")
   const [searchOpen, setSearchOpen] = useState(false)
   const [unread, setUnread] = useState(0)

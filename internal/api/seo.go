@@ -125,7 +125,8 @@ func (s *Server) buildSEO(r *http.Request) seoMeta {
 	noindex := noindexSetting
 	switch {
 	case strings.HasPrefix(path, "/admin"), strings.HasPrefix(path, "/settings"), strings.HasPrefix(path, "/login"),
-		strings.HasPrefix(path, "/register"), strings.HasPrefix(path, "/new"), strings.HasPrefix(path, "/notifications"),
+		strings.HasPrefix(path, "/register"), strings.HasPrefix(path, "/verify-email"), strings.HasPrefix(path, "/forgot-password"),
+		strings.HasPrefix(path, "/reset-password"), strings.HasPrefix(path, "/new"), strings.HasPrefix(path, "/notifications"),
 		strings.HasPrefix(path, "/bookmarks"), strings.HasPrefix(path, "/install"), strings.HasPrefix(path, "/api/"):
 		noindex = true
 		meta.Title = "管理 · " + name

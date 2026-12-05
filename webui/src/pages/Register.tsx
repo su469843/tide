@@ -42,8 +42,12 @@ export function RegisterPage() {
   async function perform(token: string) {
     setLoading(true)
     try {
-      const user = await api<User>("/auth/register", { json: { username, nickname, email, password, qq, captchaToken: token } })
-      setUser(user)
+      const result = await api<User | { verificationRequired: true }>("/auth/register", { json: { username, nickname, email, password, qq, captchaToken: token } })
+      if ("verificationRequired" in result) {
+        navigate(`/verify-email?sent=1&email=${encodeURIComponent(email)}`, { replace: true })
+        return
+      }
+      setUser(result)
       await refreshSite()
       navigate("/", { replace: true })
     } catch (e: any) {

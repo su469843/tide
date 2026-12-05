@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,6 +27,21 @@ type smtpSettings struct {
 	From        string `json:"from"`
 	FromName    string `json:"fromName"`
 	Encryption  string `json:"encryption"`
+}
+
+type emailAuthSettings struct {
+	RegistrationVerification bool `json:"registrationVerification"`
+	PasswordReset            bool `json:"passwordReset"`
+}
+
+func readEmailAuthSettings(db *gorm.DB) emailAuthSettings {
+	if db == nil {
+		return emailAuthSettings{}
+	}
+	return emailAuthSettings{
+		RegistrationVerification: store.GetSetting(db, "mail.require_verification", "false") == "true",
+		PasswordReset:            store.GetSetting(db, "mail.password_reset", "false") == "true",
+	}
 }
 
 func defaultSMTPSettings() smtpSettings {
@@ -140,6 +156,11 @@ func (s *Server) mailerConfig() (mailer.Config, bool) {
 	}, true
 }
 
+func saveEmailAuthSettings(db *gorm.DB, cfg emailAuthSettings) {
+	store.SetSetting(db, "mail.require_verification", boolStr(cfg.RegistrationVerification))
+	store.SetSetting(db, "mail.password_reset", boolStr(cfg.PasswordReset))
+}
+
 // renderMail lets enabled mail plugins replace the subject and HTML. Rendering
 // runs before the asynchronous send so the request context and current user are
 // available to the plugin.
@@ -174,7 +195,9 @@ func (s *Server) sendMailAsync(r *http.Request, kind string, to []string, subjec
 	}
 	subject, htmlBody = s.renderMail(r.Context(), currentUser(r), kind, subject, htmlBody, vars)
 	go func() {
-		_ = mailer.Send(cfg, to, subject, htmlBody)
+		if err := mailer.Send(cfg, to, subject, htmlBody); err != nil {
+			log.Printf("mail delivery failed kind=%s", kind)
+		}
 	}()
 }
 

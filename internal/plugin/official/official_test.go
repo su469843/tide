@@ -85,6 +85,22 @@ func TestMailTemplateRenderingAndValidation(t *testing.T) {
 	}
 }
 
+func TestPasswordResetMailTemplateRendersLink(t *testing.T) {
+	cfg := mailDefaults()
+	cfg.Enabled = true
+	value, err := renderMailTemplate(context.Background(), &plugin.Context{Settings: mailConfig(cfg)}, plugin.MailRenderPayload{
+		Kind: "password-reset",
+		Vars: map[string]string{"siteName": "Tide", "nickname": "Member", "url": "https://example.test/reset-password?token=abc"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision := value.(plugin.MailDecision)
+	if !strings.Contains(decision.HTML, `href="https://example.test/reset-password?token=abc"`) {
+		t.Fatalf("password reset link missing: %s", decision.HTML)
+	}
+}
+
 func TestWhoisActionsOnlyExposeRegistrableDomains(t *testing.T) {
 	htmlBody := `<p><a href="https://sub.example.co.uk/path">示例</a> ` +
 		`<a href="http://127.0.0.1/admin">本地</a> ` +

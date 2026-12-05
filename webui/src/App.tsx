@@ -12,6 +12,9 @@ import { TideMark } from "@/components/TideMark"
 
 const ComposePage = lazy(() => import("@/pages/Compose").then((m) => ({ default: m.ComposePage })))
 const RegisterPage = lazy(() => import("@/pages/Register").then((m) => ({ default: m.RegisterPage })))
+const VerifyEmailPage = lazy(() => import("@/pages/AccountEmail").then((m) => ({ default: m.VerifyEmailPage })))
+const ForgotPasswordPage = lazy(() => import("@/pages/AccountEmail").then((m) => ({ default: m.ForgotPasswordPage })))
+const ResetPasswordPage = lazy(() => import("@/pages/AccountEmail").then((m) => ({ default: m.ResetPasswordPage })))
 const ProfilePage = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.ProfilePage })))
 const SettingsPage = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.SettingsPage })))
 const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })))
@@ -79,6 +82,9 @@ function Shell() {
           <Route path="new" element={<ComposePage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
           <Route path="u/:id" element={<ProfilePage />} />
           <Route path="bookmarks" element={<BookmarksPage />} />
           <Route path="notifications" element={<NotificationsPage />} />

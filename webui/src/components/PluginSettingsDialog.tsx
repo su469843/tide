@@ -183,10 +183,11 @@ function ImageSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   )
 }
 
-type MailKind = "welcome" | "verify" | "notification" | "test"
+type MailKind = "welcome" | "verify" | "password-reset" | "notification" | "test"
 const MAIL_KINDS: { key: MailKind; label: string; vars: string[] }[] = [
   { key: "welcome", label: "欢迎邮件", vars: ["siteName", "nickname", "username", "url"] },
-  { key: "verify", label: "验证码", vars: ["siteName", "nickname", "code", "url"] },
+  { key: "verify", label: "邮箱验证", vars: ["siteName", "nickname", "code", "url"] },
+  { key: "password-reset", label: "密码找回", vars: ["siteName", "nickname", "url"] },
   { key: "notification", label: "通知邮件", vars: ["siteName", "nickname", "topicTitle", "url"] },
   { key: "test", label: "测试邮件", vars: ["siteName", "url"] },
 ]

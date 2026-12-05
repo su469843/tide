@@ -78,34 +78,48 @@ func (u *User) Hydrate() {
 }
 
 type User struct {
-	ID           uint       `gorm:"primaryKey" json:"id"`
-	Username     string     `gorm:"uniqueIndex;size:32;not null" json:"-"`
-	Nickname     string     `gorm:"size:32" json:"nickname"`
-	Email        string     `gorm:"uniqueIndex;size:160;not null" json:"-"`
-	QQ           string     `gorm:"size:20" json:"-"`
-	PasswordHash string     `gorm:"size:255;not null" json:"-"`
-	Role         string     `gorm:"size:16;default:member;index" json:"role"`
-	GroupID      uint       `gorm:"index" json:"groupId"`
-	Group        *UserGroup `gorm:"foreignKey:GroupID" json:"group,omitempty"`
-	Permissions  []string   `gorm:"-" json:"permissions,omitempty"`
-	Avatar       string     `gorm:"size:255" json:"avatar"`
-	Bio          string     `gorm:"size:255" json:"bio"`
-	Status       string     `gorm:"size:16;default:active" json:"status"`
-	TopicCount   int        `json:"topicCount"`
-	PostCount    int        `json:"postCount"`
-	Points       int        `json:"points"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	LastSeenAt   time.Time  `json:"lastSeenAt"`
+	ID            uint       `gorm:"primaryKey" json:"id"`
+	Username      string     `gorm:"uniqueIndex;size:32;not null" json:"-"`
+	Nickname      string     `gorm:"size:32" json:"nickname"`
+	Email         string     `gorm:"uniqueIndex;size:160;not null" json:"-"`
+	QQ            string     `gorm:"size:20" json:"-"`
+	PasswordHash  string     `gorm:"size:255;not null" json:"-"`
+	Role          string     `gorm:"size:16;default:member;index" json:"role"`
+	GroupID       uint       `gorm:"index" json:"groupId"`
+	Group         *UserGroup `gorm:"foreignKey:GroupID" json:"group,omitempty"`
+	Permissions   []string   `gorm:"-" json:"permissions,omitempty"`
+	Avatar        string     `gorm:"size:255" json:"avatar"`
+	Bio           string     `gorm:"size:255" json:"bio"`
+	Status        string     `gorm:"size:16;default:active" json:"status"`
+	EmailVerified bool       `gorm:"not null;default:true" json:"-"`
+	AuthVersion   uint       `gorm:"not null;default:1" json:"-"`
+	TopicCount    int        `json:"topicCount"`
+	PostCount     int        `json:"postCount"`
+	Points        int        `json:"points"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	LastSeenAt    time.Time  `json:"lastSeenAt"`
+}
+
+type EmailToken struct {
+	ID        uint       `gorm:"primaryKey"`
+	UserID    uint       `gorm:"uniqueIndex:idx_email_tokens_user_purpose,priority:1;not null"`
+	Purpose   string     `gorm:"size:32;uniqueIndex:idx_email_tokens_user_purpose,priority:2;not null"`
+	Email     string     `gorm:"size:160;not null"`
+	TokenHash string     `gorm:"size:64;uniqueIndex;not null"`
+	ExpiresAt time.Time  `gorm:"index;not null"`
+	UsedAt    *time.Time `gorm:"index"`
+	CreatedAt time.Time
 }
 
 type Session struct {
-	Token      string    `gorm:"primaryKey;size:64"`
-	UserID     uint      `gorm:"index;not null"`
-	ExpiresAt  time.Time `gorm:"index"`
-	IP         string    `gorm:"size:64"`
-	UserAgent  string    `gorm:"size:255"`
-	CheckInDay string    `gorm:"size:10;index"`
-	CreatedAt  time.Time
+	Token       string    `gorm:"primaryKey;size:64"`
+	UserID      uint      `gorm:"index;not null"`
+	AuthVersion uint      `gorm:"not null;default:1"`
+	ExpiresAt   time.Time `gorm:"index"`
+	IP          string    `gorm:"size:64"`
+	UserAgent   string    `gorm:"size:255"`
+	CheckInDay  string    `gorm:"size:10;index"`
+	CreatedAt   time.Time
 }
 
 type Category struct {

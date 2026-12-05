@@ -6,6 +6,11 @@ This file records user instructions, preferences, and teachings for reference in
 
 ### User Instruction Entry
 
+- Date: 2026-12-05
+- Context: 当前协作对话
+- Instructions:
+  - 回复使用中文。
+
 - Date: 2026-11-30
 - Context: 部署演示站与持续迭代过程中
 - Instructions:

@@ -204,6 +204,7 @@ export interface SiteInfo {
   domain?: string
   avatarMode?: "cartoon" | "custom" | "gravatar" | "qq"
   registrationOpen: boolean
+  emailAuth?: { registrationVerification: boolean; passwordReset: boolean }
   version: string
   permalink?: string
   theme?: ThemeSettings

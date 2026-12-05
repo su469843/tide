@@ -131,6 +131,16 @@ type SMTPSettings = {
   encryption: string
 }
 
+type EmailAuthSettings = {
+  registrationVerification: boolean
+  passwordReset: boolean
+}
+
+const DEFAULT_EMAIL_AUTH_SETTINGS: EmailAuthSettings = {
+  registrationVerification: false,
+  passwordReset: false,
+}
+
 const DEFAULT_SMTP_SETTINGS: SMTPSettings = {
   enabled: false,
   host: "",
@@ -248,6 +258,7 @@ export function AdminPage() {
     permalink: "default",
     uploads: DEFAULT_UPLOAD_SETTINGS,
     smtp: DEFAULT_SMTP_SETTINGS,
+    emailAuth: DEFAULT_EMAIL_AUTH_SETTINGS,
   })
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -280,6 +291,7 @@ export function AdminPage() {
         permalink: "default",
         uploads: DEFAULT_UPLOAD_SETTINGS,
         smtp: DEFAULT_SMTP_SETTINGS,
+        emailAuth: DEFAULT_EMAIL_AUTH_SETTINGS,
       }
       const [s, c, u, st] = await Promise.all([
         api<Stats>("/admin/stats"),
@@ -305,6 +317,7 @@ export function AdminPage() {
               permalink: string
               uploads: UploadSettings
               smtp: SMTPSettings
+              emailAuth: EmailAuthSettings
             }>("/admin/settings")
           : Promise.resolve(emptySettings),
       ])
@@ -315,6 +328,7 @@ export function AdminPage() {
         ...st,
         uploads: st.uploads || DEFAULT_UPLOAD_SETTINGS,
         smtp: { ...DEFAULT_SMTP_SETTINGS, ...(st.smtp || {}), password: "" },
+        emailAuth: { ...DEFAULT_EMAIL_AUTH_SETTINGS, ...(st.emailAuth || {}) },
       })
     } catch {
       /* ignore */
@@ -2614,6 +2628,7 @@ function SettingsSection({
     permalink: string
     uploads: UploadSettings
     smtp: SMTPSettings
+    emailAuth: EmailAuthSettings
   }
   setSettings: (s: {
     name: string
@@ -2634,6 +2649,7 @@ function SettingsSection({
     permalink: string
     uploads: UploadSettings
     smtp: SMTPSettings
+    emailAuth: EmailAuthSettings
   }) => void
   onSave: (e: React.FormEvent) => void
 }) {
@@ -2877,7 +2893,7 @@ function SettingsSection({
                   onChange={(e) => setSettings({ ...settings, domain: e.target.value })}
                   placeholder="https://bbs.example.com"
                 />
-                <p className="text-xs text-muted-foreground">用于生成分享链接与邮件中的绝对地址，留空则使用当前访问域名。</p>
+                <p className="text-xs text-muted-foreground">用于生成分享链接与邮件中的绝对地址；启用邮箱验证或密码找回时需配置 HTTPS 域名。</p>
               </div>
             </>
           ) : tab === "upload" ? (
@@ -2986,6 +3002,44 @@ function SettingsSection({
                   className="size-4 rounded border-border accent-[var(--primary)]"
                 />
               </label>
+
+              <div className="space-y-3 rounded-xl border border-border p-4">
+                <div>
+                  <div className="text-sm font-medium">账号邮件流程</div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">启用前需要配置并开启 SMTP、设置 HTTPS 站点域名。已有账号不会被邮箱验证开关锁定。</p>
+                </div>
+                <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-secondary/30 p-3">
+                  <div>
+                    <div className="text-sm font-medium">新注册账号邮箱验证</div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">新账号验证前无法登录，验证邮件有效期 24 小时。</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.emailAuth.registrationVerification}
+                    onChange={(e) => setSettings({ ...settings, emailAuth: { ...settings.emailAuth, registrationVerification: e.target.checked } })}
+                    className="size-4 rounded border-border accent-[var(--primary)]"
+                  />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-secondary/30 p-3">
+                  <div>
+                    <div className="text-sm font-medium">邮件找回密码</div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">重置链接有效期 1 小时，成功后撤销该账号的所有会话。</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.emailAuth.passwordReset}
+                    onChange={(e) => setSettings({ ...settings, emailAuth: { ...settings.emailAuth, passwordReset: e.target.checked } })}
+                    className="size-4 rounded border-border accent-[var(--primary)]"
+                  />
+                </label>
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-dashed border-border p-3 opacity-65">
+                  <div>
+                    <div className="text-sm font-medium">私信邮件提醒</div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">私信功能上线后提供此设置。</p>
+                  </div>
+                  <input type="checkbox" disabled aria-label="私信邮件提醒，等待私信功能上线" className="size-4 rounded border-border" />
+                </div>
+              </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5">

@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/store"
 )
@@ -54,7 +55,7 @@ func (c *userContext) resolve() {
 		if err := db.Joins("Group").First(&u, sess.UserID).Error; err != nil {
 			return
 		}
-		if u.Status != "active" {
+		if u.Status != "active" || sess.AuthVersion != u.AuthVersion {
 			return
 		}
 		u.Hydrate()
@@ -154,17 +155,18 @@ func (s *Server) requirePermission(perm string) func(http.Handler) http.Handler 
 	}
 }
 
-func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID uint) (*store.Session, error) {
+func (s *Server) createSession(w http.ResponseWriter, r *http.Request, userID uint, authVersion uint) (*store.Session, error) {
 	ua := r.UserAgent()
 	if len(ua) > 255 {
 		ua = ua[:255]
 	}
 	sess := store.Session{
-		Token:     randomToken(),
-		UserID:    userID,
-		ExpiresAt: time.Now().Add(sessionTTL),
-		IP:        r.RemoteAddr,
-		UserAgent: ua,
+		Token:       randomToken(),
+		UserID:      userID,
+		AuthVersion: authVersion,
+		ExpiresAt:   time.Now().Add(sessionTTL),
+		IP:          r.RemoteAddr,
+		UserAgent:   ua,
 	}
 	if err := s.DB().Create(&sess).Error; err != nil {
 		return nil, err
@@ -224,6 +226,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "邮箱格式不正确")
 		return
 	}
+	req.Email = strings.ToLower(req.Email)
 	if len(req.Password) < 8 {
 		fail(w, http.StatusBadRequest, "密码至少 8 位")
 		return
@@ -266,28 +269,53 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	custom := store.GetSetting(db, "site.avatar_custom", "")
 	avatar := resolveAvatar(mode, req.Email, req.QQ, custom, req.Email+req.Username)
 	user := store.User{
-		Username:     req.Username,
-		Nickname:     req.Nickname,
-		Email:        req.Email,
-		QQ:           req.QQ,
-		PasswordHash: string(hash),
-		Role:         role,
-		GroupID:      group.ID,
-		Avatar:       avatar,
-		Bio:          "",
-		Status:       "active",
-		CreatedAt:    now,
-		LastSeenAt:   now,
+		Username:      req.Username,
+		Nickname:      req.Nickname,
+		Email:         req.Email,
+		QQ:            req.QQ,
+		PasswordHash:  string(hash),
+		Role:          role,
+		GroupID:       group.ID,
+		Avatar:        avatar,
+		Bio:           "",
+		Status:        "active",
+		EmailVerified: true,
+		AuthVersion:   1,
+		CreatedAt:     now,
+		LastSeenAt:    now,
 	}
-	if err := db.Create(&user).Error; err != nil {
+	verifyRequired := readEmailAuthSettings(db).RegistrationVerification
+	var verifyToken string
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&user).Error; err != nil {
+			return err
+		}
+		if user.Nickname == "" {
+			user.Nickname = "用户" + strconv.Itoa(int(user.ID))
+			if err := tx.Model(&user).Update("nickname", user.Nickname).Error; err != nil {
+				return err
+			}
+		}
+		if verifyRequired {
+			if err := tx.Model(&user).Update("email_verified", false).Error; err != nil {
+				return err
+			}
+			user.EmailVerified = false
+			var err error
+			verifyToken, err = issueEmailToken(tx, user.ID, emailTokenVerification, now)
+			return err
+		}
+		return nil
+	}); err != nil {
 		fail(w, http.StatusInternalServerError, "注册失败")
 		return
 	}
-	if user.Nickname == "" {
-		user.Nickname = "用户" + strconv.Itoa(int(user.ID))
-		db.Model(&user).Update("nickname", user.Nickname)
+	if verifyRequired {
+		s.sendVerificationMail(r, user, verifyToken)
+		ok(w, map[string]any{"verificationRequired": true})
+		return
 	}
-	if _, err := s.createSession(w, r, user.ID); err != nil {
+	if _, err := s.createSession(w, r, user.ID, user.AuthVersion); err != nil {
 		fail(w, http.StatusInternalServerError, "登录状态创建失败")
 		return
 	}
@@ -330,12 +358,16 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "该账号已被禁用")
 		return
 	}
+	if readEmailAuthSettings(db).RegistrationVerification && !user.EmailVerified {
+		fail(w, http.StatusForbidden, "请先验证邮箱后再登录")
+		return
+	}
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
 		fail(w, http.StatusUnauthorized, "账号或密码错误")
 		return
 	}
 	db.Model(&user).Update("last_seen_at", time.Now())
-	sess, err := s.createSession(w, r, user.ID)
+	sess, err := s.createSession(w, r, user.ID, user.AuthVersion)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "登录失败")
 		return

@@ -45,28 +45,30 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"visibility":       readContentVisibility(db),
 		"permalink":        readPermalink(db),
 		"smtp":             publicSMTP(db),
+		"emailAuth":        readEmailAuthSettings(db),
 	})
 }
 
 type settingsReq struct {
-	Name             string         `json:"name"`
-	Tagline          string         `json:"tagline"`
-	Domain           string         `json:"domain"`
-	AvatarMode       string         `json:"avatarMode"`
-	AvatarCustom     string         `json:"avatarCustom"`
-	RegistrationOpen bool           `json:"registrationOpen"`
-	SeoTitle         string         `json:"seoTitle"`
-	SeoDescription   string         `json:"seoDescription"`
-	SeoKeywords      string         `json:"seoKeywords"`
-	SeoImage         string         `json:"seoImage"`
-	SeoTwitter       string         `json:"seoTwitter"`
-	SeoGoogleVerify  string         `json:"seoGoogleVerify"`
-	SeoBingVerify    string         `json:"seoBingVerify"`
-	SeoNoindex       bool           `json:"seoNoindex"`
-	Visibility       string         `json:"visibility"`
-	Permalink        string         `json:"permalink"`
-	Uploads          uploadSettings `json:"uploads"`
-	SMTP             smtpSettings   `json:"smtp"`
+	Name             string             `json:"name"`
+	Tagline          string             `json:"tagline"`
+	Domain           string             `json:"domain"`
+	AvatarMode       string             `json:"avatarMode"`
+	AvatarCustom     string             `json:"avatarCustom"`
+	RegistrationOpen bool               `json:"registrationOpen"`
+	SeoTitle         string             `json:"seoTitle"`
+	SeoDescription   string             `json:"seoDescription"`
+	SeoKeywords      string             `json:"seoKeywords"`
+	SeoImage         string             `json:"seoImage"`
+	SeoTwitter       string             `json:"seoTwitter"`
+	SeoGoogleVerify  string             `json:"seoGoogleVerify"`
+	SeoBingVerify    string             `json:"seoBingVerify"`
+	SeoNoindex       bool               `json:"seoNoindex"`
+	Visibility       string             `json:"visibility"`
+	Permalink        string             `json:"permalink"`
+	Uploads          uploadSettings     `json:"uploads"`
+	SMTP             smtpSettings       `json:"smtp"`
+	EmailAuth        *emailAuthSettings `json:"emailAuth"`
 }
 
 func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +145,18 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	if smtpCfg.Password == "" {
 		smtpCfg.Password = store.GetSetting(s.DB(), "mail.password", "")
 	}
+	emailAuth := readEmailAuthSettings(s.DB())
+	if req.EmailAuth != nil {
+		emailAuth = *req.EmailAuth
+	}
+	if (emailAuth.RegistrationVerification || emailAuth.PasswordReset) && (!smtpCfg.Enabled || smtpCfg.Host == "") {
+		fail(w, http.StatusBadRequest, "启用邮箱验证或密码找回前请先配置并启用 SMTP")
+		return
+	}
+	if (emailAuth.RegistrationVerification || emailAuth.PasswordReset) && !strings.HasPrefix(strings.ToLower(domain), "https://") {
+		fail(w, http.StatusBadRequest, "启用邮箱验证或密码找回前请先配置 HTTPS 站点域名")
+		return
+	}
 	visibility := normalizeVisibility(req.Visibility)
 	permalink := normalizePermalink(req.Permalink)
 	if req.Uploads.Global.MaxMB > 0 || len(req.Uploads.Global.Types) > 0 {
@@ -197,6 +211,7 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "content.visibility", visibility)
 	store.SetSetting(db, "site.permalink", permalink)
 	saveSMTPSettings(db, smtpCfg)
+	saveEmailAuthSettings(db, emailAuth)
 	s.cfg.SiteName = req.Name
 	s.cfg.Tagline = req.Tagline
 	_ = s.cfg.Save()
@@ -539,6 +554,7 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updates := map[string]any{}
+	emailChanged := false
 	if req.GroupID != nil {
 		var group store.UserGroup
 		if err := db.First(&group, *req.GroupID).Error; err != nil {
@@ -595,6 +611,8 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updates["email"] = email
+		updates["email_verified"] = false
+		emailChanged = true
 	}
 	if req.Status != "" {
 		if req.Status != "active" && req.Status != "banned" {
@@ -607,7 +625,24 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 		updates["status"] = req.Status
 	}
-	db.Model(&user).Updates(updates)
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if len(updates) > 0 {
+			if err := tx.Model(&user).Updates(updates).Error; err != nil {
+				return err
+			}
+		}
+		if emailChanged {
+			return tx.Where("user_id = ?", user.ID).Delete(&store.EmailToken{}).Error
+		}
+		return nil
+	}); err != nil {
+		fail(w, http.StatusInternalServerError, "用户更新失败")
+		return
+	}
+	if emailChanged {
+		user.Email = updates["email"].(string)
+		user.EmailVerified = false
+	}
 	ok(w, user)
 }
 

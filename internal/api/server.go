@@ -161,6 +161,10 @@ func (s *Server) Router() http.Handler {
 			pub.Post("/captcha/verify", s.captchaVerify)
 			pub.With(s.rateLimit("register", time.Minute, 10)).Post("/auth/register", s.register)
 			pub.With(s.rateLimit("login", time.Minute, 10)).Post("/auth/login", s.login)
+			pub.With(s.rateLimit("email-verify-request", time.Minute, 5)).Post("/auth/email/verification/request", s.requestEmailVerification)
+			pub.With(s.rateLimit("email-verify-confirm", time.Minute, 30)).Post("/auth/email/verification/confirm", s.confirmEmailVerification)
+			pub.With(s.rateLimit("password-reset-request", time.Minute, 5)).Post("/auth/password/reset/request", s.requestPasswordReset)
+			pub.With(s.rateLimit("password-reset-confirm", time.Minute, 30)).Post("/auth/password/reset/confirm", s.confirmPasswordReset)
 			pub.Post("/auth/logout", s.logout)
 
 			pub.Group(func(auth chi.Router) {

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { api, ApiError } from "@/lib/api"
 import type { AutoCheckinResult, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -14,11 +14,14 @@ import { notifyAutoCheckin } from "@/components/AutoCheckinNotice"
 export function LoginPage() {
   const { site, setUser, refreshSite } = useApp()
   const navigate = useNavigate()
+  const location = useLocation()
   const [params] = useSearchParams()
   const next = params.get("next") || "/"
   const [identity, setIdentity] = useState("")
   const [password, setPassword] = useState("")
+  const successMessage = (location.state as { message?: string } | null)?.message || ""
   const [error, setError] = useState("")
+  const [verificationRequired, setVerificationRequired] = useState(false)
   const [loading, setLoading] = useState(false)
   const [captchaOpen, setCaptchaOpen] = useState(false)
   const pendingRef = useRef(false)
@@ -37,6 +40,7 @@ export function LoginPage() {
         setCaptchaOpen(true)
         return
       }
+      setVerificationRequired(e instanceof ApiError && e.status === 403 && e.message.includes("验证邮箱"))
       setError(e.message || "登录失败")
     } finally {
       setLoading(false)
@@ -46,6 +50,7 @@ export function LoginPage() {
   function submit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
+    setVerificationRequired(false)
     void perform("")
   }
 
@@ -66,7 +71,10 @@ export function LoginPage() {
             <Input id="identity" value={identity} onChange={(e) => setIdentity(e.target.value)} autoComplete="username" required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">密码</Label>
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="password">密码</Label>
+              {site?.emailAuth?.passwordReset && <Link to="/forgot-password" className="text-xs text-muted-foreground underline underline-offset-4">忘记密码？</Link>}
+            </div>
             <Input
               id="password"
               type="password"
@@ -76,7 +84,9 @@ export function LoginPage() {
               required
             />
           </div>
+          {successMessage && <p className="rounded-md bg-secondary px-3 py-2 text-sm" role="status">{successMessage}</p>}
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+          {verificationRequired && <p className="text-sm"><Link to={`/verify-email${identity.includes("@") ? `?email=${encodeURIComponent(identity)}` : ""}`} className="font-medium underline underline-offset-4">重新发送验证邮件</Link></p>}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "登录中…" : "登录"}
           </Button>

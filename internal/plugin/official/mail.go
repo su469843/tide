@@ -26,17 +26,19 @@ const (
 )
 
 var mailKinds = map[string]bool{
-	"welcome":      true,
-	"verify":       true,
-	"notification": true,
-	"test":         true,
+	"welcome":        true,
+	"verify":         true,
+	"password-reset": true,
+	"notification":   true,
+	"test":           true,
 }
 
 var mailVars = map[string][]string{
-	"welcome":      {"siteName", "nickname", "username", "url"},
-	"verify":       {"siteName", "nickname", "code", "url"},
-	"notification": {"siteName", "nickname", "topicTitle", "url"},
-	"test":         {"siteName", "url"},
+	"welcome":        {"siteName", "nickname", "username", "url"},
+	"verify":         {"siteName", "nickname", "code", "url"},
+	"password-reset": {"siteName", "nickname", "url"},
+	"notification":   {"siteName", "nickname", "topicTitle", "url"},
+	"test":           {"siteName", "url"},
 }
 
 type mailSettings struct {
@@ -48,10 +50,11 @@ type mailSettings struct {
 func mailDefaults() mailSettings {
 	return mailSettings{
 		Subjects: map[string]string{
-			"welcome":      "欢迎加入 {{.siteName}}",
-			"verify":       "{{.siteName}} 验证码",
-			"notification": "{{.siteName}} 新消息：{{.topicTitle}}",
-			"test":         "{{.siteName}} SMTP 测试邮件",
+			"welcome":        "欢迎加入 {{.siteName}}",
+			"verify":         "验证你在 {{.siteName}} 的邮箱",
+			"password-reset": "重置你在 {{.siteName}} 的密码",
+			"notification":   "{{.siteName}} 新消息：{{.topicTitle}}",
+			"test":           "{{.siteName}} SMTP 测试邮件",
 		},
 		Bodies: map[string]string{
 			"welcome": `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;color:#111">` +
@@ -60,9 +63,13 @@ func mailDefaults() mailSettings {
 				`<p><a href="{{.url}}" style="color:#111">{{.url}}</a></p>` +
 				`<p style="color:#888;font-size:12px">如果这不是你的操作，请忽略此邮件。</p></div>`,
 			"verify": `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;color:#111">` +
-				`<p>{{.nickname}}，你的验证码是：</p>` +
-				`<p style="font-size:28px;letter-spacing:6px;font-weight:700">{{.code}}</p>` +
-				`<p style="color:#888;font-size:12px">验证码有时效，请勿转发给他人。</p></div>`,
+				`<p>{{.nickname}}，请点击下方链接验证邮箱。</p>` +
+				`<p><a href="{{.url}}" style="color:#111">验证邮箱</a></p>` +
+				`<p style="color:#888;font-size:12px">链接 24 小时内有效，请勿转发。</p></div>`,
+			"password-reset": `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;color:#111">` +
+				`<p>{{.nickname}}，请点击下方链接设置新密码。</p>` +
+				`<p><a href="{{.url}}" style="color:#111">重置密码</a></p>` +
+				`<p style="color:#888;font-size:12px">链接 1 小时内有效。若非本人操作，请忽略此邮件。</p></div>`,
 			"notification": `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;color:#111">` +
 				`<p>{{.nickname}}，你关注的「{{.topicTitle}}」有新动态。</p>` +
 				`<p><a href="{{.url}}" style="color:#111">前往查看</a></p></div>`,
@@ -87,7 +94,7 @@ func newMailTemplate() plugin.Plugin {
 			ID:          mailTemplateID,
 			Name:        "邮件发信模板",
 			Version:     mailTemplateVersion,
-			Description: "覆盖欢迎、验证、通知和测试邮件模板，变量白名单校验并自动 HTML 转义。",
+			Description: "覆盖欢迎、验证、密码找回、通知和测试邮件模板，变量白名单校验并自动 HTML 转义。",
 			Official:    true,
 			Defaults:    mailConfig(cfg),
 		},
@@ -121,6 +128,9 @@ func normalizeMailConfig(raw plugin.Config) (plugin.Config, error) {
 		if strings.TrimSpace(cfg.Bodies[kind]) == "" {
 			cfg.Bodies[kind] = mailDefaults().Bodies[kind]
 		}
+		if kind == "verify" {
+			cfg.Bodies[kind] = ensureVerificationLink(cfg.Bodies[kind])
+		}
 		if err := validateMailTemplate(kind, cfg.Subjects[kind], cfg.Bodies[kind]); err != nil {
 			return nil, fmt.Errorf("%s template: %w", kind, err)
 		}
@@ -148,8 +158,18 @@ func mailSettingsFromConfig(raw plugin.Config) mailSettings {
 		if strings.TrimSpace(cfg.Bodies[kind]) == "" {
 			cfg.Bodies[kind] = defaults.Bodies[kind]
 		}
+		if kind == "verify" {
+			cfg.Bodies[kind] = ensureVerificationLink(cfg.Bodies[kind])
+		}
 	}
 	return cfg
+}
+
+func ensureVerificationLink(body string) string {
+	if strings.Contains(body, "{{.url}}") {
+		return body
+	}
+	return body + `<p><a href="{{.url}}">点击此处验证邮箱</a></p>`
 }
 
 func validateMailTemplate(kind, subject, body string) error {
