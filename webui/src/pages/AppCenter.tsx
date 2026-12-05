@@ -12,6 +12,7 @@ import {
   Palette,
   Plug,
   Search,
+  Settings,
   ShieldCheck,
   Store,
   Upload,
@@ -25,6 +26,7 @@ import { useToast } from "@/components/Toast"
 import { Markdown } from "@/components/Markdown"
 import { Empty } from "@/components/Empty"
 import { Spinner } from "@/components/Spinner"
+import { PluginSettingsDialog } from "@/components/PluginSettingsDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -233,6 +235,7 @@ export function AppDetailPage() {
   const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string } | null>(null)
   const [error, setError] = useState("")
   const [installing, setInstalling] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   usePageSEO(data ? { title: data.app.name, description: data.app.summary } : { title: "应用详情" })
 
   function load() {
@@ -302,6 +305,11 @@ export function AppDetailPage() {
               {app.installed ? "已安装 · 停用" : "一键安装"}
             </Button>
           )}
+          {app.installed && app.configurable && meta?.viewer?.canManage && (
+            <Button type="button" variant="outline" onClick={() => setSettingsOpen(true)}>
+              <Settings /> 设置
+            </Button>
+          )}
           <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
             <a href={`/api${BASE}/apps/${app.slug}/download`}>
               <Download /> 下载最新版
@@ -365,6 +373,8 @@ export function AppDetailPage() {
             : "该插件需要 WASM 运行能力，当前版本的在线一键运行尚未就绪；可先下载安装包并核对 SHA-256。"}
         </p>
       </div>
+
+      <PluginSettingsDialog slug={app.slug} open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   )
 }

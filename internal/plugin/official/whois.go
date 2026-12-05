@@ -20,8 +20,7 @@ import (
 
 const (
 	whoisID      = "domain-whois"
-	whoisVersion = "0.1.0"
-	whoisBaseURL = "https://hu.is/whois/"
+	whoisVersion = "0.2.0"
 )
 
 func newWhois() plugin.Plugin {
@@ -30,7 +29,7 @@ func newWhois() plugin.Plugin {
 			ID:          whoisID,
 			Name:        "域名 WHOIS",
 			Version:     whoisVersion,
-			Description: "在帖子外链旁增加 WHOIS 快捷按钮，通过 hu.is 查询可注册域名。",
+			Description: "在帖子外链旁增加 WHOIS 图标按钮，点击可在站内弹窗查看域名注册信息。",
 			Official:    true,
 			Defaults:    plugin.Config{"enabled": false},
 		},
@@ -92,16 +91,17 @@ func addWhoisActions(_ context.Context, runtime *plugin.Context, raw any) (any, 
 		if !ok {
 			continue
 		}
-		link := &html.Node{Type: html.ElementNode, Data: "a", DataAtom: atom.A, Attr: []html.Attribute{
-			{Key: "class", Val: "tide-whois-link"},
-			{Key: "href", Val: whoisBaseURL + url.PathEscape(domain)},
-			{Key: "target", Val: "_blank"},
-			{Key: "rel", Val: "noopener noreferrer nofollow"},
-			{Key: "title", Val: "查询 " + domain + " 的 WHOIS"},
-			{Key: "aria-label", Val: "查询 " + domain + " 的 WHOIS"},
-		}}
-		link.AppendChild(&html.Node{Type: html.TextNode, Data: " WHOIS"})
-		anchor.Parent.InsertBefore(link, anchor.NextSibling)
+		label := "查询 " + domain + " 的 WHOIS"
+		buttonHTML := `<button type="button" class="tide-whois-btn" data-domain="` + domain + `" title="` + label + `" aria-label="` + label + `">` +
+			`<svg class="tide-whois-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+			`<circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>`
+		nodes, err := html.ParseFragment(strings.NewReader(buttonHTML), &html.Node{Type: html.ElementNode, Data: "span", DataAtom: atom.Span})
+		if err != nil {
+			continue
+		}
+		for _, node := range nodes {
+			anchor.Parent.InsertBefore(node, anchor.NextSibling)
+		}
 		changed = true
 	}
 	if !changed {

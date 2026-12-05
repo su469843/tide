@@ -138,6 +138,17 @@ func (r *Registry) Enabled(id string) bool {
 	return exists && enabled(p, load)
 }
 
+// Configurable reports whether a plugin exposes its own admin settings routes.
+func (r *Registry) Configurable(id string) bool {
+	if r == nil || strings.TrimSpace(id) == "" {
+		return false
+	}
+	r.mu.RLock()
+	p, ok := r.plugins[id]
+	r.mu.RUnlock()
+	return ok && p.Routes != nil
+}
+
 func (r *Registry) enabled(p Plugin) bool {
 	if p.Definition.System {
 		return true

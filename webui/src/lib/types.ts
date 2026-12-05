@@ -72,6 +72,24 @@ export interface Topic {
   category?: Category
   user?: User
   tags?: Tag[]
+  poll?: Poll
+}
+
+export interface PollOption {
+  id: number
+  text: string
+  votes: number
+}
+
+export interface Poll {
+  id: number
+  topicId: number
+  question: string
+  multiple: boolean
+  closesAt?: string
+  options: PollOption[]
+  totalVotes: number
+  myVotes?: number[]
 }
 
 export interface Post {
@@ -315,6 +333,7 @@ export interface AppCenterCatalogItem {
   compiled?: boolean
   installed?: boolean
   installable?: boolean
+  configurable?: boolean
   runtime?: string
 }
 
@@ -355,6 +374,7 @@ export interface AppCenterAppDetail {
   compiled?: boolean
   installed?: boolean
   installable?: boolean
+  configurable?: boolean
   runtime?: string
 }
 

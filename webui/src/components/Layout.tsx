@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils"
 import { displayName } from "@/lib/format"
 import { SearchPanel } from "@/components/SearchPanel"
 import { SiteCode } from "@/components/SiteCode"
+import { WhoisSupport } from "@/components/WhoisSupport"
 import { TideMark } from "@/components/TideMark"
 import { ImageLightbox } from "@/components/ImageLightbox"
 import { AutoCheckinNotice } from "@/components/AutoCheckinNotice"
@@ -106,6 +107,7 @@ export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <SiteCode header={site?.theme?.headerCode} footer={site?.theme?.footerCode} />
+      <WhoisSupport />
       <header className="sticky top-0 z-40 border-b border-border bg-background">
         <div className="mx-auto flex h-[60px] w-full max-w-[720px] items-center gap-1.5 px-4 sm:px-5">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">

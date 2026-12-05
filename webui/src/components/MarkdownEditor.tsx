@@ -17,6 +17,7 @@ import {
   Paperclip,
   PencilLine,
   Quote,
+  SquareCode,
   Strikethrough,
 } from "lucide-react"
 import { api } from "@/lib/api"
@@ -126,6 +127,15 @@ export function MarkdownEditor({
     const { start, end } = selection()
     const next = current.slice(0, start) + text + current.slice(end)
     replace(next, start + text.length, start + text.length)
+  }
+
+  function insertCodeBlock() {
+    if (mode === "preview") return
+    const { start, end } = selection()
+    const picked = current.slice(start, end) || "// 在此输入代码"
+    const block = "```go\n" + picked + "\n```"
+    const next = current.slice(0, start) + block + current.slice(end)
+    replace(next, start + 3, start + 5)
   }
 
   function applyTool(tool: Tool) {
@@ -258,6 +268,16 @@ export function MarkdownEditor({
           )
         })}
         <span className="mx-1 h-4 w-px bg-border" />
+        <button
+          type="button"
+          title="插入代码块（可修改语言）"
+          aria-label="插入代码块"
+          disabled={mode === "preview"}
+          onClick={insertCodeBlock}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+        >
+          <SquareCode className="size-3.5" />
+        </button>
         <button
           type="button"
           title="上传图片"

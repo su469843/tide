@@ -43,6 +43,7 @@ var (
 	headingRe   = regexp.MustCompile(`(?is)<h([23])\s+id="([^"]+)"[^>]*>(.*?)</h[23]>`)
 	imageTagRe  = regexp.MustCompile(`(?i)<img\b`)
 	tagRe       = regexp.MustCompile(`(?s)<[^>]*>`)
+	langClassRe = regexp.MustCompile(`^language-[a-zA-Z0-9_+.#-]{1,32}$`)
 )
 
 func New() *Renderer {
@@ -53,6 +54,7 @@ func New() *Renderer {
 			goldmark.WithRendererOptions(gmhtml.WithHardWraps()),
 		)
 		instance = &Renderer{md: &md, pm: bluemonday.UGCPolicy()}
+		instance.pm.AllowAttrs("class").Matching(langClassRe).OnElements("code")
 	})
 	return instance
 }

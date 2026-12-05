@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Check, ChevronDown, Hash, Send, X } from "lucide-react"
+import { ArrowLeft, BarChart3, Check, ChevronDown, Hash, Plus, Send, X } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Category, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -38,6 +38,10 @@ export function ComposePage() {
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [captchaOpen, setCaptchaOpen] = useState(false)
+  const [pollOpen, setPollOpen] = useState(false)
+  const [pollQuestion, setPollQuestion] = useState("")
+  const [pollOptions, setPollOptions] = useState<string[]>(["", ""])
+  const [pollMultiple, setPollMultiple] = useState(false)
   const pendingRef = useRef(false)
   const captchaOn = !!(site?.security?.enabled && site.security.topic)
 
@@ -101,11 +105,29 @@ export function ComposePage() {
     }
   }
 
+  function updatePollOption(index: number, value: string) {
+    setPollOptions((list) => list.map((option, i) => (i === index ? value : option)))
+  }
+
+  function addPollOption() {
+    setPollOptions((list) => (list.length >= 10 ? list : [...list, ""]))
+  }
+
+  function removePollOption(index: number) {
+    setPollOptions((list) => (list.length <= 2 ? list : list.filter((_, i) => i !== index)))
+  }
+
+  function pollPayload() {
+    const options = pollOptions.map((option) => option.trim()).filter(Boolean)
+    if (!pollOpen || !pollQuestion.trim() || options.length < 2) return undefined
+    return { question: pollQuestion.trim(), options, multiple: pollMultiple }
+  }
+
   async function perform(token: string) {
     setSubmitting(true)
     try {
       const topic = await api<Topic>("/topics", {
-        json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility, captchaToken: token },
+        json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility, captchaToken: token, poll: pollPayload() },
       })
       await refreshSite()
       toast.success("主题已发布")
@@ -245,6 +267,70 @@ export function ComposePage() {
           <div className="space-y-2">
             <Label>正文</Label>
             <MarkdownEditor onChange={(v) => (bodyRef.current = v)} rows={14} maxLength={20000} placeholder="写下你的主题，支持 Markdown、图片、附件与表情…" />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>投票</Label>
+              <button
+                type="button"
+                onClick={() => setPollOpen((v) => !v)}
+                className="inline-flex items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <BarChart3 className="size-3.5" /> {pollOpen ? "移除投票" : "添加投票"}
+              </button>
+            </div>
+            {pollOpen && (
+              <div className="space-y-3 rounded-lg border border-border p-3">
+                <Input
+                  value={pollQuestion}
+                  onChange={(e) => setPollQuestion(e.target.value)}
+                  placeholder="投票问题，例如：你最期待下一个版本做哪个功能？"
+                  maxLength={200}
+                />
+                <div className="space-y-2">
+                  {pollOptions.map((option, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <Input
+                        value={option}
+                        onChange={(e) => updatePollOption(index, e.target.value)}
+                        placeholder={`选项 ${index + 1}`}
+                        maxLength={100}
+                      />
+                      {pollOptions.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => removePollOption(index)}
+                          aria-label={`删除选项 ${index + 1}`}
+                          className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={addPollOption}
+                    disabled={pollOptions.length >= 10}
+                    className="inline-flex items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Plus className="size-3.5" /> 添加选项
+                  </button>
+                  <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={pollMultiple}
+                      onChange={(e) => setPollMultiple(e.target.checked)}
+                      className="size-3.5 accent-foreground"
+                    />
+                    允许多选
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
 
           <details className="group rounded-lg border border-border">

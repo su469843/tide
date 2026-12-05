@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { CategoryBadge } from "@/components/CategoryBadge"
 import { UserAvatar } from "@/components/UserAvatar"
 import { Markdown } from "@/components/Markdown"
+import { PollCard } from "@/components/PollCard"
 import { MarkdownEditor } from "@/components/MarkdownEditor"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
@@ -609,6 +610,14 @@ export function TopicPage() {
             <Markdown html={topic.bodyHtml} />
           )}
         </div>
+
+        {topic.poll && (
+          <PollCard
+            topicId={topic.id}
+            poll={topic.poll}
+            onChange={(poll) => setData((d) => (d ? { ...d, topic: { ...d.topic, poll } } : d))}
+          />
+        )}
 
         <Signature bio={topic.user?.bio} className="mt-6" />
 

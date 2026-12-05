@@ -6,16 +6,21 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
 	"image/png"
+	"net/http"
 	"strings"
+	"time"
 
+	"github.com/go-chi/chi/v5"
 	xdraw "golang.org/x/image/draw"
 
 	"github.com/hk0/tide/internal/plugin"
+	"github.com/hk0/tide/internal/store"
 )
 
 const (
@@ -48,6 +53,7 @@ func newImageOptimizer() plugin.Plugin {
 			Official:    true,
 			Defaults:    imageConfig(cfg),
 		},
+		Routes: func(runtime *plugin.Context) http.Handler { return imageRoutes(runtime) },
 		Hooks: map[string]plugin.HookFunc{
 			plugin.HookImageBeforePublish: optimizeImage,
 		},
@@ -337,4 +343,81 @@ func applyOrientation(src image.Image, orientation int) image.Image {
 		}
 	}
 	return dst
+}
+
+type imageSettingsView struct {
+	Enabled   bool `json:"enabled"`
+	MaxWidth  int  `json:"maxWidth"`
+	MaxHeight int  `json:"maxHeight"`
+	Quality   int  `json:"quality"`
+}
+
+func imageView(cfg imageSettings) imageSettingsView {
+	return imageSettingsView{Enabled: cfg.Enabled, MaxWidth: cfg.MaxWidth, MaxHeight: cfg.MaxHeight, Quality: cfg.Quality}
+}
+
+func imageRoutes(runtime *plugin.Context) http.Handler {
+	r := chi.NewRouter()
+	r.Use(imageAdminOnly(runtime))
+	r.Get("/admin/settings", func(w http.ResponseWriter, _ *http.Request) {
+		cfg := imageSettingsFromConfig(runtime.Settings)
+		plugin.OK(w, map[string]any{
+			"settings": imageView(cfg),
+			"defaults": imageView(imageDefaults()),
+			"limits": map[string]int{
+				"minSide": imageMinSide, "maxSide": imageMaxSide,
+				"minQuality": 40, "maxQuality": 95,
+			},
+		})
+	})
+	r.Put("/admin/settings", func(w http.ResponseWriter, req *http.Request) {
+		var input imageSettingsView
+		if err := json.NewDecoder(req.Body).Decode(&input); err != nil {
+			plugin.Fail(w, http.StatusBadRequest, "请求格式错误")
+			return
+		}
+		normalized, err := normalizeImageConfig(plugin.Config{
+			"enabled": input.Enabled, "maxWidth": input.MaxWidth,
+			"maxHeight": input.MaxHeight, "quality": input.Quality,
+		})
+		if err != nil {
+			plugin.Fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		encoded, err := json.Marshal(normalized)
+		if err != nil {
+			plugin.Fail(w, http.StatusInternalServerError, "设置保存失败")
+			return
+		}
+		if runtime.DB == nil {
+			plugin.Fail(w, http.StatusServiceUnavailable, "设置暂不可用")
+			return
+		}
+		store.SetSetting(runtime.DB, "plugin."+imageOptimizerID+".config", string(encoded))
+		imageAudit(runtime, "image_optimizer.settings", "更新图片压缩设置")
+		plugin.OK(w, map[string]any{"settings": imageView(imageSettingsFromConfig(normalized))})
+	})
+	return r
+}
+
+func imageAdminOnly(runtime *plugin.Context) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if runtime == nil || runtime.User == nil || !runtime.User.HasPermission(store.PermSettings) {
+				plugin.Fail(w, http.StatusForbidden, "缺少设置管理权限")
+				return
+			}
+			next.ServeHTTP(w, req)
+		})
+	}
+}
+
+func imageAudit(runtime *plugin.Context, action, detail string) {
+	if runtime == nil || runtime.DB == nil || runtime.User == nil {
+		return
+	}
+	_ = runtime.DB.Create(&store.AuditLog{
+		ActorID: runtime.User.ID, Action: action, TargetType: "plugin",
+		Detail: detail, CreatedAt: time.Now(),
+	}).Error
 }

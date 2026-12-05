@@ -14,7 +14,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.9"
+const appVersion = "0.9.10"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -212,6 +212,13 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 		db.Model(&store.Post{}).Where("topic_id = ? AND user_id = ? AND deleted = ?", topic.ID, u.ID, false).Count(&replies)
 		replied = replies > 0
 	}
+	var pollUserID uint
+	if u != nil {
+		pollUserID = u.ID
+	}
+	if poll, err := loadPoll(db, topic.ID, pollUserID); err == nil {
+		topic.Poll = poll
+	}
 	visibility := readContentVisibility(db)
 	if strings.TrimSpace(topic.Visibility) != "" {
 		visibility = normalizeVisibility(topic.Visibility)
@@ -303,12 +310,13 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 }
 
 type createTopicReq struct {
-	CategoryID   uint     `json:"categoryId"`
-	Title        string   `json:"title"`
-	Body         string   `json:"body"`
-	Tags         []string `json:"tags"`
-	Visibility   string   `json:"visibility"`
-	CaptchaToken string   `json:"captchaToken"`
+	CategoryID   uint         `json:"categoryId"`
+	Title        string       `json:"title"`
+	Body         string       `json:"body"`
+	Tags         []string     `json:"tags"`
+	Visibility   string       `json:"visibility"`
+	CaptchaToken string       `json:"captchaToken"`
+	Poll         *pollRequest `json:"poll"`
 }
 
 func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
@@ -340,6 +348,12 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "版块不存在")
 		return
 	}
+	if req.Poll != nil {
+		if _, _, err := normalizePollRequest(req.Poll); err != nil {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	now := time.Now()
 	topic := store.Topic{
 		CategoryID:     cat.ID,
@@ -365,6 +379,13 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 	topic.Category = &cat
 	topic.User = u
 	db.Preload("Tags").First(&topic, topic.ID)
+	if req.Poll != nil {
+		if poll, err := createPollForTopic(db, topic.ID, req.Poll); err != nil {
+			log.Printf("create poll: %v", err)
+		} else {
+			topic.Poll = poll
+		}
+	}
 	if _, err := s.plugins.Emit(r.Context(), s.pluginRuntime("", currentUser(r)), plugin.HookTopicAfterCreate, plugin.TopicAfterCreatePayload{Topic: &topic}); err != nil {
 		log.Printf("topic extension hook: %v", err)
 	}

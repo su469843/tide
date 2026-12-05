@@ -38,6 +38,7 @@ type CatalogItem struct {
 	Compiled       bool       `json:"compiled"`
 	Installed      bool       `json:"installed"`
 	Installable    bool       `json:"installable"`
+	Configurable   bool       `json:"configurable"`
 	Runtime        string     `json:"runtime"`
 }
 
@@ -69,6 +70,7 @@ type AppDetail struct {
 	Compiled        bool             `json:"compiled"`
 	Installed       bool             `json:"installed"`
 	Installable     bool             `json:"installable"`
+	Configurable    bool             `json:"configurable"`
 	Runtime         string           `json:"runtime"`
 }
 

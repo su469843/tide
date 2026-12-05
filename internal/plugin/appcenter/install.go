@@ -49,6 +49,7 @@ func (s *service) enrichCatalog(runtime *plugin.Context, catalog *CatalogRespons
 		catalog.Items[i].Compiled = compiled
 		catalog.Items[i].Installed = installed
 		catalog.Items[i].Installable = compiled
+		catalog.Items[i].Configurable = compiled && runtime != nil && runtime.Registry != nil && runtime.Registry.Configurable(catalog.Items[i].Slug)
 		catalog.Items[i].Runtime = runtimeFor(compiled)
 	}
 }
@@ -61,6 +62,7 @@ func (s *service) enrichDetail(runtime *plugin.Context, detail *AppDetail) {
 	detail.Compiled = compiled
 	detail.Installed = installed
 	detail.Installable = compiled
+	detail.Configurable = compiled && runtime != nil && runtime.Registry != nil && runtime.Registry.Configurable(detail.Slug)
 	detail.Runtime = runtimeFor(compiled)
 }
 

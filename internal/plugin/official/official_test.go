@@ -96,16 +96,16 @@ func TestWhoisActionsOnlyExposeRegistrableDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := value.(plugin.ContentLinkActionsDecision).HTML
-	if !strings.Contains(out, `https://hu.is/whois/example.co.uk`) {
-		t.Fatalf("missing whois link: %s", out)
+	if !strings.Contains(out, `data-domain="example.co.uk"`) {
+		t.Fatalf("missing whois domain: %s", out)
 	}
-	if strings.Contains(out, "127.0.0.1") && strings.Contains(out, "whois/127") {
-		t.Fatalf("ip should not get whois link: %s", out)
+	if strings.Contains(out, `data-domain="127.0.0.1"`) {
+		t.Fatalf("ip should not get whois button: %s", out)
 	}
-	if strings.Count(out, "tide-whois-link") != 1 {
-		t.Fatalf("whois links = %d: %s", strings.Count(out, "tide-whois-link"), out)
+	if strings.Contains(out, "bbs.hk0.cc") && strings.Count(out, "tide-whois-btn") != 1 {
+		t.Fatalf("whois buttons = %d: %s", strings.Count(out, "tide-whois-btn"), out)
 	}
-	if !strings.Contains(out, `rel="noopener noreferrer nofollow"`) {
-		t.Fatalf("missing rel: %s", out)
+	if !strings.Contains(out, `class="tide-whois-btn"`) {
+		t.Fatalf("missing whois button: %s", out)
 	}
 }

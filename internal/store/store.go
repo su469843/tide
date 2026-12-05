@@ -55,6 +55,7 @@ func Migrate(db *gorm.DB) error {
 		&UserGroup{}, &User{}, &Session{}, &Category{}, &Topic{}, &Post{}, &Reaction{}, &Setting{},
 		&Tag{}, &Bookmark{}, &Notification{}, &Report{}, &AuditLog{},
 		&EmojiPack{}, &EmojiItem{}, &FriendLink{}, &CheckIn{}, &InteractionTask{}, &TaskClaim{}, &Redirect{},
+		&Poll{}, &PollOption{}, &PollVote{},
 	); err != nil {
 		return err
 	}

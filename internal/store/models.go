@@ -128,6 +128,7 @@ type Topic struct {
 	RawBody        string    `gorm:"type:text" json:"rawBody"`
 	BodyHTML       string    `gorm:"type:text" json:"bodyHtml"`
 	Cover          string    `gorm:"-" json:"cover,omitempty"`
+	Poll           *Poll     `gorm:"-" json:"poll,omitempty"`
 	Pinned         bool      `json:"pinned"`
 	PinScope       string    `gorm:"size:16;default:none;index" json:"pinScope"`
 	Locked         bool      `json:"locked"`
@@ -179,6 +180,34 @@ func (t *Topic) AfterFind(_ *gorm.DB) error {
 	}
 	t.SetPinScope(t.PinScope)
 	return nil
+}
+
+type Poll struct {
+	ID         uint         `gorm:"primaryKey" json:"id"`
+	TopicID    uint         `gorm:"uniqueIndex;not null" json:"topicId"`
+	Question   string       `gorm:"size:200;not null" json:"question"`
+	Multiple   bool         `json:"multiple"`
+	ClosesAt   *time.Time   `json:"closesAt,omitempty"`
+	Options    []PollOption `gorm:"foreignKey:PollID" json:"options,omitempty"`
+	TotalVotes int          `gorm:"-" json:"totalVotes"`
+	MyVotes    []uint       `gorm:"-" json:"myVotes,omitempty"`
+	CreatedAt  time.Time    `json:"createdAt"`
+}
+
+type PollOption struct {
+	ID       uint   `gorm:"primaryKey" json:"id"`
+	PollID   uint   `gorm:"index;not null" json:"-"`
+	Text     string `gorm:"size:200;not null" json:"text"`
+	Position int    `gorm:"default:0" json:"-"`
+	Votes    int    `gorm:"-" json:"votes"`
+}
+
+type PollVote struct {
+	ID        uint      `gorm:"primaryKey" json:"-"`
+	PollID    uint      `gorm:"index:idx_poll_vote_option_user,unique;not null" json:"pollId"`
+	OptionID  uint      `gorm:"index:idx_poll_vote_option_user,unique;not null" json:"optionId"`
+	UserID    uint      `gorm:"index:idx_poll_vote_option_user,unique;index;not null" json:"userId"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type Post struct {
