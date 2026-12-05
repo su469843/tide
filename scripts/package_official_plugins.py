@@ -46,7 +46,7 @@ PACKAGES = [
         "slug": "music-search",
         "name": "音乐搜索",
         "summary": "聚合多平台音乐搜索、播放直链与同步歌词，帖子内嵌播放器。",
-        "description": "官方音乐插件。聚合 QQ、网易云、酷我、酷狗、咪咕、汽水音乐，提供搜索、歌曲详情、播放直链与歌词接口：GET /api/plugins/music-search/{search,song,url,lyric,platforms}。服务端带短期缓存与限速，帖子通过 [music](平台:歌曲ID) 渲染播放器并随进度高亮滚动歌词。启用后路由才可访问。",
+        "description": "官方音乐插件。聚合 QQ、网易云、酷我、酷狗、咪咕、汽水音乐，提供搜索、歌曲详情、播放直链与歌词接口：GET /api/plugins/music-search/{search,song,url,lyric,platforms}。服务端带短期缓存与限速，帖子通过「平台:歌曲ID」音乐标记渲染播放器并随进度高亮滚动歌词。启用后路由才可访问。",
         "hooks": [],
         "files": ["music.go"],
         "defaults": {},
