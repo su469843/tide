@@ -40,14 +40,15 @@ type Navigation struct {
 
 // Definition is the immutable, compile-time metadata for a plugin.
 type Definition struct {
-	ID          string      `json:"id"`
-	Name        string      `json:"name"`
-	Version     string      `json:"version"`
-	Description string      `json:"description"`
-	Official    bool        `json:"official"`
-	System      bool        `json:"system,omitempty"`
-	Defaults    Config      `json:"defaults"`
-	Navigation  *Navigation `json:"navigation,omitempty"`
+	ID             string      `json:"id"`
+	Name           string      `json:"name"`
+	Version        string      `json:"version"`
+	Description    string      `json:"description"`
+	Official       bool        `json:"official"`
+	System         bool        `json:"system,omitempty"`
+	DefaultEnabled bool        `json:"defaultEnabled,omitempty"`
+	Defaults       Config      `json:"defaults"`
+	Navigation     *Navigation `json:"navigation,omitempty"`
 }
 
 // Context supplies host capabilities without importing the API package.

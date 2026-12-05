@@ -11,7 +11,11 @@ import (
 )
 
 const (
-	giteaLatestReleaseURL         = "https://gitea.com/api/v1/repos/xkd/bbs/releases/latest"
+	giteaRepoAPI                  = "https://gitea.com/api/v1/repos/xkd/bbs"
+	giteaRepoWeb                  = "https://gitea.com/xkd/bbs"
+	giteaLatestReleaseURL         = giteaRepoAPI + "/releases/latest"
+	giteaTagsURL                  = giteaRepoAPI + "/tags?limit=10"
+	giteaVersionURL               = giteaRepoWeb + "/raw/branch/main/VERSION"
 	updateRequestTimeout          = 5 * time.Second
 	updateCacheTTL                = 10 * time.Minute
 	updateCacheKeyPrefix          = "admin:update:"
@@ -45,7 +49,7 @@ func (s *Server) adminCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	client := &http.Client{Timeout: updateRequestTimeout}
-	release, err := fetchLatestRelease(r.Context(), client, giteaLatestReleaseURL)
+	release, err := fetchLatestUpdate(r.Context(), client, giteaLatestReleaseURL, giteaTagsURL, giteaVersionURL, giteaRepoWeb)
 	if err != nil {
 		fail(w, http.StatusBadGateway, "无法检查更新，请稍后再试")
 		return
@@ -66,6 +70,114 @@ func (s *Server) adminCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cacheSetJSON(r.Context(), cacheKey, result, updateCacheTTL)
 	ok(w, result)
+}
+
+type giteaTag struct {
+	Name   string `json:"name"`
+	Commit struct {
+		Created string `json:"created"`
+		HTMLURL string `json:"html_url"`
+	} `json:"commit"`
+}
+
+// fetchLatestUpdate prefers a published Release, then the newest stable tag,
+// and finally the repository VERSION file. The official Gitea repository may
+// have no Release objects yet; in that case the check must still succeed
+// instead of surfacing a 404 as an update-check failure.
+func fetchLatestUpdate(ctx context.Context, client *http.Client, releaseURL, tagsURL, versionURL, webURL string) (giteaRelease, error) {
+	release, releaseErr := fetchLatestRelease(ctx, client, releaseURL)
+	if releaseErr == nil {
+		return release, nil
+	}
+	if release, err := fetchLatestTag(ctx, client, tagsURL, webURL); err == nil {
+		return release, nil
+	}
+	if release, err := fetchUpstreamVersion(ctx, client, versionURL, webURL); err == nil {
+		return release, nil
+	}
+	return giteaRelease{}, releaseErr
+}
+
+func fetchLatestTag(ctx context.Context, client *http.Client, tagsURL, webURL string) (giteaRelease, error) {
+	body, err := getJSONLimited(ctx, client, tagsURL, maxReleaseResponseBytes)
+	if err != nil {
+		return giteaRelease{}, err
+	}
+	var tags []giteaTag
+	if err := json.Unmarshal(body, &tags); err != nil {
+		return giteaRelease{}, fmt.Errorf("decode tags: %w", err)
+	}
+	var best *giteaRelease
+	for _, tag := range tags {
+		name := strings.TrimSpace(tag.Name)
+		version, err := parseSemanticVersion(name)
+		if err != nil || len(version.prerelease) > 0 {
+			continue
+		}
+		candidate := giteaRelease{
+			TagName:     name,
+			HTMLURL:     strings.TrimRight(webURL, "/") + "/tags",
+			Body:        "官方仓库尚未发布 Release 说明，当前最新标签为 " + name + "。",
+			PublishedAt: strings.TrimSpace(tag.Commit.Created),
+		}
+		if best == nil {
+			copy := candidate
+			best = &copy
+			continue
+		}
+		if comparison, err := compareVersions(candidate.TagName, best.TagName); err == nil && comparison > 0 {
+			copy := candidate
+			best = &copy
+		}
+	}
+	if best == nil {
+		return giteaRelease{}, fmt.Errorf("no eligible tags")
+	}
+	return *best, nil
+}
+
+func fetchUpstreamVersion(ctx context.Context, client *http.Client, versionURL, webURL string) (giteaRelease, error) {
+	body, err := getJSONLimited(ctx, client, versionURL, 256)
+	if err != nil {
+		return giteaRelease{}, err
+	}
+	version := strings.TrimSpace(string(body))
+	parsed, err := parseSemanticVersion(version)
+	if err != nil || len(parsed.prerelease) > 0 {
+		return giteaRelease{}, fmt.Errorf("invalid VERSION file")
+	}
+	return giteaRelease{
+		TagName: version,
+		HTMLURL: strings.TrimRight(webURL, "/") + "/releases",
+		Body:    "官方仓库尚未发布 Release 说明，版本读取自仓库 VERSION 文件。",
+	}, nil
+}
+
+func getJSONLimited(ctx context.Context, client *http.Client, endpoint string, limit int64) ([]byte, error) {
+	if client == nil {
+		client = &http.Client{Timeout: updateRequestTimeout}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create update request: %w", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("fetch update source: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("update source status %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("read update source: %w", err)
+	}
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("update source exceeds %d bytes", limit)
+	}
+	return body, nil
 }
 
 func fetchLatestRelease(ctx context.Context, client *http.Client, releaseURL string) (giteaRelease, error) {

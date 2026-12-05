@@ -19,6 +19,7 @@ const PLATFORM_LABELS: Record<string, string> = {
 
 const PLAY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.29-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14Z" fill="currentColor"/></svg>`
 const PAUSE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>`
+const CHEVRON_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 
 type Song = {
   name?: string
@@ -146,17 +147,28 @@ function mountMusic(block: HTMLElement) {
   const lyricsInner = el("div", "tide-music-lyrics-inner")
   lyrics.append(lyricsInner)
 
+  const lyricsBar = el("button", "tide-music-lyrics-toggle")
+  lyricsBar.type = "button"
+  lyricsBar.hidden = true
+  lyricsBar.setAttribute("aria-expanded", "false")
+  const lyricsPreview = el("span", "tide-music-lyrics-preview")
+  lyricsPreview.textContent = "歌词"
+  const lyricsChevron = el("span", "tide-music-lyrics-chevron")
+  lyricsChevron.innerHTML = CHEVRON_ICON
+  lyricsBar.append(lyricsPreview, lyricsChevron)
+
   const foot = el("div", "tide-music-foot")
   foot.textContent = `${label} · 点击播放，歌词随进度滚动`
 
   const audio = el("audio", "tide-music-audio")
   audio.preload = "none"
 
-  block.replaceChildren(card, lyrics, foot, audio)
+  block.replaceChildren(card, lyricsBar, lyrics, foot, audio)
 
   let lines: LyricLine[] = []
   let lineNodes: HTMLElement[] = []
-  let activeIndex = -1
+  let activeIndex = -2
+  let lyricsExpanded = false
   let songLoaded = false
   let urlLoaded = false
   let blobReady = false
@@ -180,6 +192,20 @@ function mountMusic(block: HTMLElement) {
     duration.textContent = formatTime(dur)
   }
 
+  const setLyricsExpanded = (expanded: boolean) => {
+    lyricsExpanded = expanded
+    lyrics.hidden = !expanded || lines.length === 0
+    lyricsBar.setAttribute("aria-expanded", expanded ? "true" : "false")
+    lyricsBar.setAttribute("aria-label", expanded ? "收起歌词" : "展开歌词")
+    lyricsBar.classList.toggle("is-open", expanded)
+  }
+
+  const previewLyric = (index: number) => {
+    if (!lines.length) return
+    const line = index >= 0 ? lines[index] : lines.find((item) => item.text)
+    lyricsPreview.textContent = line?.text || "…"
+  }
+
   const highlight = () => {
     if (!lineNodes.length) return
     const t = audio.currentTime + 0.2
@@ -191,11 +217,11 @@ function mountMusic(block: HTMLElement) {
     if (index === activeIndex) return
     activeIndex = index
     lineNodes.forEach((node, i) => node.classList.toggle("active", i === index))
-    if (index >= 0) {
-      const node = lineNodes[index]
-      const top = node.offsetTop - lyrics.clientHeight / 2 + node.clientHeight / 2
-      lyrics.scrollTo({ top: Math.max(0, top), behavior: "smooth" })
-    }
+    previewLyric(index)
+    if (!lyricsExpanded || index < 0) return
+    const node = lineNodes[index]
+    const top = node.offsetTop - lyrics.clientHeight / 2 + node.clientHeight / 2
+    lyrics.scrollTo({ top: Math.max(0, top), behavior: "smooth" })
   }
 
   const renderLyrics = () => {
@@ -207,10 +233,14 @@ function mountMusic(block: HTMLElement) {
       lyricsInner.append(node)
       lineNodes.push(node)
     })
-    lyrics.hidden = lines.length === 0
-    activeIndex = -1
+    lyricsBar.hidden = lines.length === 0
+    lyrics.hidden = !lyricsExpanded || lines.length === 0
+    activeIndex = -2
+    previewLyric(-1)
     highlight()
   }
+
+  lyricsBar.addEventListener("click", () => setLyricsExpanded(!lyricsExpanded))
 
   const loadSong = async () => {
     if (songLoaded || loading) return

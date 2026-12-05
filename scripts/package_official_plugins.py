@@ -47,8 +47,8 @@ PACKAGES = [
     {
         "slug": "music-search",
         "name": "音乐搜索",
-        "version": "0.1.1",
-        "changelog": "修复部分平台音频因第三方 CDN 校验 Referer 无法播放：播放地址改由服务端 /stream 中转并透传 Range，支持拖动播放。汽水音乐对接官方解析接口 https://api.hk0.cc/api/qsyy，按歌曲 ID 解析播放直链与歌词，并将逐字歌词转换为标准 LRC，恢复歌词逐行高亮。播放器进入可视区域时预取地址，首次播放后将音频缓存到用户浏览器本地，再次播放无需重新下载。",
+        "version": "0.1.2",
+        "changelog": "修复部分平台音频因第三方 CDN 校验 Referer 无法播放：播放地址改由服务端 /stream 中转并透传 Range，支持拖动播放。汽水音乐对接官方解析接口 https://api.hk0.cc/api/qsyy，按歌曲 ID 解析播放直链与歌词，并将逐字歌词转换为标准 LRC，恢复歌词逐行高亮。播放器进入可视区域时预取地址，首次播放后将音频缓存到用户浏览器本地，再次播放无需重新下载。歌词默认折叠为当前一句，点击歌词栏可展开完整歌词。",
         "description": "官方音乐插件。聚合 QQ、网易云、酷我、酷狗、咪咕、汽水音乐，提供搜索、歌曲详情、播放直链与歌词接口：GET /api/plugins/music-search/{search,song,url,lyric,platforms}。服务端带短期缓存与限速，帖子通过「平台:歌曲ID」音乐标记渲染播放器并随进度高亮滚动歌词。启用后路由才可访问。",
         "hooks": [],
         "files": ["music.go"],

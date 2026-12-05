@@ -105,13 +105,13 @@ func sanitizeForReview(text string) string {
 func New() plugin.Plugin {
 	return plugin.Plugin{
 		Definition: plugin.Definition{
-			ID:          ID,
-			Name:        "第三方内容审核",
-			Version:     Version,
-			Description: "可选接入 HTTPS 内容安全网关，对主题、回复和图片做云端增强审核；停用时仅保留核心本地敏感词。",
-			Official:    true,
-			System:      true,
-			Defaults:    configFromSettings(defaults()),
+			ID:             ID,
+			Name:           "第三方内容审核",
+			Version:        Version,
+			Description:    "可选接入 HTTPS 内容安全网关，对主题、回复和图片做云端增强审核；停用时仅保留核心本地敏感词。",
+			Official:       true,
+			DefaultEnabled: true,
+			Defaults:       configFromSettings(defaults()),
 		},
 		Routes: func(runtime *plugin.Context) http.Handler { return routes(runtime) },
 		Hooks: map[string]plugin.HookFunc{

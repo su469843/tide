@@ -22,7 +22,7 @@ import (
 
 const (
 	musicID      = "music-search"
-	musicVersion = "0.1.1"
+	musicVersion = "0.1.2"
 	musicAPIBase = "https://api.hk0.cc/api/music"
 	qsyyAPIBase  = "https://api.hk0.cc/api/qsyy"
 	musicMaxBody = 2 << 20

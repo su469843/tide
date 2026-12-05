@@ -633,6 +633,51 @@
   opacity: 0.45;
   cursor: default;
 }
+.markdown-body .tide-music-lyrics-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 1rem 0.35rem;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  cursor: pointer;
+  text-align: left;
+}
+.markdown-body .tide-music-lyrics-toggle[hidden] {
+  display: none;
+}
+.markdown-body .tide-music-lyrics-toggle:hover,
+.markdown-body .tide-music-lyrics-toggle.is-open {
+  color: var(--color-foreground);
+}
+.markdown-body .tide-music-lyrics-preview {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+.markdown-body .tide-music-lyrics-chevron {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s ease;
+}
+.markdown-body .tide-music-lyrics-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+.markdown-body .tide-music-lyrics-toggle[aria-expanded="true"] .tide-music-lyrics-chevron {
+  transform: rotate(180deg);
+}
 .markdown-body .tide-music-lyrics {
   position: relative;
   max-height: 168px;

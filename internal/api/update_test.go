@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -192,5 +193,84 @@ func TestFetchLatestReleaseRejectsOversizedBody(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "response exceeds") {
 		t.Errorf("error = %q, want response-size error", err)
+	}
+}
+
+func TestFetchLatestUpdateFallsBackToTag(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/releases/latest", func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	mux.HandleFunc("/tags", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[
+			{"name":"v1.3.0-rc.1","commit":{"created":"2026-12-05T00:00:00Z"}},
+			{"name":" v1.2.3 ","commit":{"created":"2026-12-01T12:00:00Z","html_url":"https://gitea.com/xkd/bbs/commit/abc"}}
+		]`))
+	})
+	mux.HandleFunc("/VERSION", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("v9.9.9"))
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	release, err := fetchLatestUpdate(context.Background(), server.Client(), server.URL+"/releases/latest", server.URL+"/tags", server.URL+"/VERSION", "https://gitea.com/xkd/bbs")
+	if err != nil {
+		t.Fatalf("fetchLatestUpdate() error = %v", err)
+	}
+	if release.TagName != "v1.2.3" {
+		t.Errorf("TagName = %q, want v1.2.3", release.TagName)
+	}
+	if release.PublishedAt != "2026-12-01T12:00:00Z" {
+		t.Errorf("PublishedAt = %q", release.PublishedAt)
+	}
+	if release.HTMLURL != "https://gitea.com/xkd/bbs/tags" {
+		t.Errorf("HTMLURL = %q", release.HTMLURL)
+	}
+}
+
+func TestFetchLatestUpdateFallsBackToVersionFile(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/releases/latest", func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	mux.HandleFunc("/tags", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[]`))
+	})
+	mux.HandleFunc("/VERSION", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(" 0.9.13 \n"))
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	release, err := fetchLatestUpdate(context.Background(), server.Client(), server.URL+"/releases/latest", server.URL+"/tags", server.URL+"/VERSION", "https://gitea.com/xkd/bbs")
+	if err != nil {
+		t.Fatalf("fetchLatestUpdate() error = %v", err)
+	}
+	if release.TagName != "0.9.13" {
+		t.Errorf("TagName = %q, want 0.9.13", release.TagName)
+	}
+	if !strings.Contains(release.Body, "VERSION") {
+		t.Errorf("Body = %q, want VERSION note", release.Body)
+	}
+}
+
+func TestFetchLatestUpdateFailsWhenAllSourcesFail(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/releases/latest", func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	mux.HandleFunc("/tags", func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	mux.HandleFunc("/VERSION", func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	if _, err := fetchLatestUpdate(context.Background(), server.Client(), server.URL+"/releases/latest", server.URL+"/tags", server.URL+"/VERSION", "https://gitea.com/xkd/bbs"); err == nil {
+		t.Fatal("fetchLatestUpdate() error = nil, want failure")
+	}
+}
+
+func TestVersionFileMatchesAppVersion(t *testing.T) {
+	body, err := os.ReadFile("../../VERSION")
+	if err != nil {
+		t.Fatalf("read VERSION: %v", err)
+	}
+	if got := strings.TrimSpace(string(body)); got != appVersion {
+		t.Fatalf("VERSION = %q, appVersion = %q", got, appVersion)
 	}
 }

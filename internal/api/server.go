@@ -65,7 +65,21 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 	}
 	s.plugins = plugin.NewRegistry(
 		func(id string) bool {
-			return s.DB() != nil && store.GetSetting(s.DB(), "plugin."+id+".enabled", "false") == "true"
+			db := s.DB()
+			if db == nil {
+				return false
+			}
+			value := store.GetSetting(db, "plugin."+id+".enabled", "")
+			if value == "" {
+				// No explicit choice yet. Official plugins such as the
+				// third-party content review extension may opt into being on
+				// by default while remaining freely disableable.
+				if p, ok := s.plugins.Lookup(id); ok {
+					return p.Definition.DefaultEnabled
+				}
+				return false
+			}
+			return value == "true"
 		},
 		func(id string, enabled bool) error {
 			if s.DB() == nil {
