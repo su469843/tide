@@ -115,7 +115,7 @@ if err := example.Register(s.plugins); err != nil {
 | --- | --- | --- | --- |
 | `image-optimizer` | 图片压缩 | `image.before_publish` | JPEG/PNG 按最大边长与质量压缩，处理 EXIF 方向，限制 2400 万像素与 2 个并发槽 |
 | `mail-template` | 邮件发信模板 | `mail.render` | 欢迎、验证、通知、测试邮件模板；变量白名单、HTML 自动转义、设置与预览接口 |
-| `domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文中的可注册域名追加 WHOIS 按钮，跳转 `https://hu.is/whois/{domain}` |
+| `domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文可注册域名追加 WHOIS 图标，点击在站内弹窗查询 RDAP 注册信息（需 Tide 0.9.10+） |
 | `music-search` | 音乐搜索 | 路由 | 聚合 QQ/网易云/酷我/酷狗/咪咕/汽水音乐，提供 `GET /api/plugins/music-search/{search,song,url,lyric,platforms}`，服务端缓存与限速；帖子通过 `[music](平台:歌曲ID)` 渲染播放器与同步歌词 |
 
 官方构建命令：

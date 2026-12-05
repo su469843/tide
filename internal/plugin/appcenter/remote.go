@@ -83,7 +83,7 @@ type CatalogResponse struct {
 	Hub   string        `json:"hubUrl"`
 }
 
-func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config, kind, query string, page, size int) (*CatalogResponse, error) {
+func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config, kind, query, featured string, page, size int) (*CatalogResponse, error) {
 	hub := s.resolveHub(runtime, settings)
 	values := url.Values{}
 	if kind != "" {
@@ -91,6 +91,9 @@ func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config,
 	}
 	if query != "" {
 		values.Set("q", query)
+	}
+	if featured != "" {
+		values.Set("featured", featured)
 	}
 	values.Set("page", fmt.Sprint(page))
 	values.Set("size", fmt.Sprint(size))

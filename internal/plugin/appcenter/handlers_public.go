@@ -30,7 +30,6 @@ func (s *service) meta(w http.ResponseWriter, runtime *plugin.Context) {
 		"hub":        isHub(settings),
 		"viewer":     nil,
 		"categories": []string{KindPlugin, KindTheme},
-		"runtime":    s.capabilities(runtime),
 	}
 	user := currentUser(runtime)
 	if user != nil {
@@ -45,6 +44,9 @@ func (s *service) meta(w http.ResponseWriter, runtime *plugin.Context) {
 			viewer.CanPublish = isHub(settings) && developer.Status == DeveloperApproved
 		}
 		out["viewer"] = viewer
+	}
+	if viewerCanManage(runtime) {
+		out["runtime"] = s.capabilities(runtime)
 	}
 	plugin.OK(w, out)
 }
@@ -61,21 +63,30 @@ func (s *service) catalog(w http.ResponseWriter, req *http.Request, runtime *plu
 		queryInt(req.URL.Query().Get("size"), 24, 1, 48),
 	)
 	query := text(req.URL.Query().Get("q"), 80)
+	featured := ""
+	switch strings.TrimSpace(req.URL.Query().Get("featured")) {
+	case "1":
+		featured = "1"
+	case "0":
+		featured = "0"
+	}
 
 	var (
 		result *CatalogResponse
 		err    error
 	)
 	if isHub(settings) {
-		result, err = s.localCatalog(runtime, kind, query, page, size, settings)
+		result, err = s.localCatalog(runtime, kind, query, featured, page, size, settings)
 	} else {
-		result, err = s.remoteCatalog(runtime, settings, kind, query, page, size)
+		result, err = s.remoteCatalog(runtime, settings, kind, query, featured, page, size)
 	}
 	if err != nil {
 		plugin.Fail(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
-	s.enrichCatalog(runtime, result)
+	if viewerCanManage(runtime) {
+		s.enrichCatalog(runtime, result)
+	}
 	plugin.OK(w, result)
 }
 
@@ -99,7 +110,9 @@ func (s *service) appDetail(w http.ResponseWriter, req *http.Request, runtime *p
 		plugin.Fail(w, http.StatusNotFound, "应用不存在")
 		return
 	}
-	s.enrichDetail(runtime, detail)
+	if viewerCanManage(runtime) {
+		s.enrichDetail(runtime, detail)
+	}
 	plugin.OK(w, map[string]any{"app": detail, "mode": modeOf(settings), "hubUrl": hubURL(settings)})
 }
 
@@ -167,7 +180,7 @@ func (s *service) hubAppDetail(w http.ResponseWriter, req *http.Request, runtime
 	s.appDetail(w, req, runtime)
 }
 
-func (s *service) localCatalog(runtime *plugin.Context, kind, query string, page, size int, settings plugin.Config) (*CatalogResponse, error) {
+func (s *service) localCatalog(runtime *plugin.Context, kind, query, featured string, page, size int, settings plugin.Config) (*CatalogResponse, error) {
 	db := s.DB(runtime)
 	if db == nil {
 		return nil, fmt.Errorf("应用中心暂不可用")
@@ -179,6 +192,12 @@ func (s *service) localCatalog(runtime *plugin.Context, kind, query string, page
 	if query != "" {
 		like := "%" + strings.ToLower(query) + "%"
 		appsQuery = appsQuery.Where("LOWER(name) LIKE ? OR LOWER(summary) LIKE ? OR LOWER(slug) LIKE ?", like, like, like)
+	}
+	switch featured {
+	case "1":
+		appsQuery = appsQuery.Where("featured = ?", true)
+	case "0":
+		appsQuery = appsQuery.Where("featured = ?", false)
 	}
 	var apps []App
 	if err := appsQuery.Order("featured desc, published_at desc, id desc").Find(&apps).Error; err != nil {

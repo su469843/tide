@@ -18,10 +18,17 @@ interface ReviewSettings {
   textEnabled: boolean
   imageEnabled: boolean
   scene: string
+  mode: string
+  categories: string
+  trustLLM: boolean
+  blockOnReview: boolean
+  stripLinks: boolean
 }
 
 interface TestResult {
   blocked: boolean
+  review?: boolean
+  llmPass?: boolean
   reason?: string
   provider?: string
   label?: string
@@ -35,6 +42,11 @@ const EMPTY_REVIEW: ReviewSettings = {
   textEnabled: true,
   imageEnabled: true,
   scene: "comment",
+  mode: "normal",
+  categories: "",
+  trustLLM: true,
+  blockOnReview: true,
+  stripLinks: true,
 }
 
 export function ModerationSection() {
@@ -250,6 +262,69 @@ export function ModerationSection() {
               </div>
             </div>
 
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">阈值模式</span>
+                <select
+                  value={review.mode}
+                  onChange={(event) => patchReview("mode", event.target.value)}
+                  className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  <option value="loose">宽松（误判少）</option>
+                  <option value="normal">标准（推荐）</option>
+                  <option value="strict">严格</option>
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">检测类别</span>
+                <Input
+                  value={review.categories}
+                  onChange={(event) => patchReview("categories", event.target.value)}
+                  placeholder="留空检测全部"
+                />
+                <span className="block text-[11px] leading-relaxed text-muted-foreground">可填 porn,ad,politics,violence,illegal,contact,url,misc，逗号分隔。</span>
+              </label>
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-secondary/40 p-3">
+              <span>
+                <span className="block text-[13px] font-medium">审核前忽略链接地址</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">去掉链接目标与裸 URL 后再检测，避免媒体外链与平台编号被误判为广告。</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={review.stripLinks}
+                onChange={(event) => patchReview("stripLinks", event.target.checked)}
+                className="size-4 rounded border-border accent-[var(--primary)]"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-secondary/40 p-3">
+              <span>
+                <span className="block text-[13px] font-medium">以模型判定为准</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">词库命中但模型判定通过时放行，减少平台名、外链等误报。</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={review.trustLLM}
+                onChange={(event) => patchReview("trustLLM", event.target.checked)}
+                className="size-4 rounded border-border accent-[var(--primary)]"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-secondary/40 p-3">
+              <span>
+                <span className="block text-[13px] font-medium">疑似违规也拦截</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">关闭后仅拦截明确违规，疑似内容直接放行。</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={review.blockOnReview}
+                onChange={(event) => patchReview("blockOnReview", event.target.checked)}
+                className="size-4 rounded border-border accent-[var(--primary)]"
+              />
+            </label>
+
             <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-border pt-3">
               <span>
                 <span className="block text-[13px] font-medium">接口异常时放行</span>
@@ -317,9 +392,13 @@ export function ModerationSection() {
 
 function ResultText({ result }: { result: TestResult }) {
   const score = typeof result.score === "number" ? `，风险分 ${result.score}` : ""
+  const notes = [result.review ? "疑似" : "", result.llmPass ? "模型判定通过" : ""].filter(Boolean).join("，")
+  const suffix = notes ? `（${notes}）` : ""
   return (
     <span className={cn("text-xs", result.blocked ? "text-destructive" : "text-emerald-600")}>
-      {result.blocked ? `已拦截${result.reason ? "：" + result.reason : ""}${score}` : `通过${result.label ? "，标签 " + result.label : ""}${score}`}
+      {result.blocked
+        ? `已拦截${result.reason ? "：" + result.reason : ""}${score}${suffix}`
+        : `通过${result.label ? "，标签 " + result.label : ""}${score}${suffix}`}
     </span>
   )
 }

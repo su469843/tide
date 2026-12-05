@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hk0/tide/internal/plugin"
+	"github.com/hk0/tide/internal/store"
 )
 
 func testRegistry(t *testing.T, ids ...string) (*plugin.Registry, map[string]bool) {
@@ -114,5 +115,99 @@ func TestCatalogReportsInstallState(t *testing.T) {
 	}
 	if item["runtime"] != RuntimeCompiled {
 		t.Fatalf("catalog item runtime = %v", item["runtime"])
+	}
+}
+
+func TestCatalogHidesLocalStateFromPublic(t *testing.T) {
+	db := testDB(t)
+	admin := testUser(t, db, "admin", "admin")
+	member := testUser(t, db, "member", "member")
+	registry, enabled := testRegistry(t, "demo-plugin")
+	enabled["demo-plugin"] = true
+	svc := &service{cache: map[string]remoteCacheEntry{}}
+	if err := svc.ensureSchema(db); err != nil {
+		t.Fatal(err)
+	}
+	published := time.Now()
+	app := App{OwnerID: admin.ID, Slug: "demo-plugin", Kind: KindPlugin, Name: "演示插件", Summary: "演示", Status: AppPublished, PublishedAt: &published}
+	if err := db.Create(&app).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&AppVersion{AppID: app.ID, Version: "0.1.0", DownloadURL: "https://example.com/demo.zip", SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", Status: VersionPublished, PublishedAt: &published}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		user    *store.User
+		visible bool
+	}{
+		{"anonymous", nil, false},
+		{"member", member, false},
+		{"admin", admin, true},
+	} {
+		rt := testRuntime(t, db, tc.user, ModeHub, defaultHubURL)
+		rt.Registry = registry
+		rec := request(t, svc, rt, http.MethodGet, "/catalog", nil)
+		data := responseData(t, rec)
+		items, _ := data["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("%s catalog items = %v", tc.name, data["items"])
+		}
+		item := items[0].(map[string]any)
+		if item["installed"] != tc.visible || item["compiled"] != tc.visible {
+			t.Fatalf("%s exposed install state: %v", tc.name, item)
+		}
+
+		rec = request(t, svc, rt, http.MethodGet, "/apps/demo-plugin", nil)
+		detail := responseData(t, rec)["app"].(map[string]any)
+		if detail["installed"] != tc.visible {
+			t.Fatalf("%s detail exposed install state: %v", tc.name, detail)
+		}
+
+		rec = request(t, svc, rt, http.MethodGet, "/meta", nil)
+		meta := responseData(t, rec)
+		_, hasRuntime := meta["runtime"]
+		if hasRuntime != tc.visible {
+			t.Fatalf("%s meta runtime exposure = %v", tc.name, hasRuntime)
+		}
+	}
+}
+
+func TestCatalogFeaturedFilter(t *testing.T) {
+	db := testDB(t)
+	admin := testUser(t, db, "admin", "admin")
+	svc := &service{cache: map[string]remoteCacheEntry{}}
+	if err := svc.ensureSchema(db); err != nil {
+		t.Fatal(err)
+	}
+	published := time.Now()
+	for _, item := range []struct {
+		slug     string
+		featured bool
+	}{{"featured-app", true}, {"normal-app", false}} {
+		app := App{OwnerID: admin.ID, Slug: item.slug, Kind: KindPlugin, Name: item.slug, Summary: "演示", Status: AppPublished, PublishedAt: &published, Featured: item.featured}
+		if err := db.Create(&app).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Create(&AppVersion{AppID: app.ID, Version: "0.1.0", DownloadURL: "https://example.com/demo.zip", SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", Status: VersionPublished, PublishedAt: &published}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rt := testRuntime(t, db, nil, ModeHub, defaultHubURL)
+	for _, tc := range []struct {
+		query string
+		want  int
+	}{
+		{"", 2},
+		{"?featured=1", 1},
+		{"?featured=0", 1},
+	} {
+		rec := request(t, svc, rt, http.MethodGet, "/catalog"+tc.query, nil)
+		data := responseData(t, rec)
+		if got := int(data["total"].(float64)); got != tc.want {
+			t.Fatalf("featured=%q total = %d, want %d", tc.query, got, tc.want)
+		}
 	}
 }

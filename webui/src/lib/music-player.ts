@@ -1,3 +1,11 @@
+import {
+  createAudioObjectURL,
+  fetchMusicAudio,
+  getMusicCache,
+  putMusicCache,
+  releaseAudioObjectURL,
+} from "@/lib/music-cache"
+
 const MUSIC_API = "/api/plugins/music-search"
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -22,12 +30,6 @@ type Song = {
 
 type Lyric = {
   lrc?: string
-}
-
-type Track = {
-  url?: string
-  playable?: boolean
-  reason?: string
 }
 
 type Envelope<T> = { ok?: boolean; data?: T; error?: string }
@@ -157,6 +159,8 @@ function mountMusic(block: HTMLElement) {
   let activeIndex = -1
   let songLoaded = false
   let urlLoaded = false
+  let blobReady = false
+  let objectURL = ""
   let loading = false
   let failed = false
 
@@ -237,6 +241,9 @@ function mountMusic(block: HTMLElement) {
         renderLyrics()
       }
       toggle.disabled = false
+      // Resolve the source ahead of the first click so play() runs inside the
+      // user gesture; otherwise autoplay policies may reject it.
+      void prepareURL().catch(() => {})
     } catch {
       failed = true
       title.textContent = "音乐加载失败"
@@ -246,13 +253,38 @@ function mountMusic(block: HTMLElement) {
     }
   }
 
-  const loadURL = async () => {
+  const streamURL = () => `${MUSIC_API}/stream?${new URLSearchParams({ platform, id, quality: "standard" })}`
+
+  const applyBlob = (blob: Blob) => {
+    releaseAudioObjectURL(objectURL)
+    objectURL = createAudioObjectURL(blob)
+    audio.src = objectURL
+    blobReady = true
+  }
+
+  const prepareURL = async () => {
     if (urlLoaded) return true
-    const track = await getJSON<Track>("url", { platform, id, quality: "standard" })
-    if (!track.url) throw new Error(track.reason || "该歌曲暂不可播放")
-    audio.src = track.url
+    try {
+      const cached = await getMusicCache(platform, id, "standard")
+      if (cached) applyBlob(cached)
+    } catch {
+      // Fall through to the stream when local storage is unavailable.
+    }
+    if (!blobReady) audio.src = streamURL()
     urlLoaded = true
     return true
+  }
+
+  const cacheCurrent = async () => {
+    if (blobReady) return
+    try {
+      const result = await fetchMusicAudio(streamURL())
+      if (!result) return
+      applyBlob(result.blob)
+      if (result.cacheable) void putMusicCache(platform, id, "standard", result.blob)
+    } catch {
+      // Keep the direct stream as the fallback source.
+    }
   }
 
   toggle.addEventListener("click", () => {
@@ -260,15 +292,23 @@ function mountMusic(block: HTMLElement) {
       if (!urlLoaded) {
         loading = true
         toggle.disabled = true
-        foot.textContent = "正在获取播放地址…"
-        void loadURL()
-          .then(() => {
+        foot.textContent = "正在准备音频…"
+        void prepareURL()
+          .then(async () => {
+            if (blobReady) return
+            foot.textContent = "正在缓存音频到本机…"
+            await cacheCurrent()
             toggle.disabled = false
             return audio.play()
           })
+          .then(() => {
+            if (blobReady) foot.textContent = "已缓存到本机，下次播放无需重新下载"
+          })
           .catch((err: Error) => {
             setState("error")
-            foot.textContent = err?.message || "该歌曲暂不可播放"
+            foot.textContent = urlLoaded
+              ? "已获取播放地址，请再点一次播放"
+              : err?.message || "该歌曲暂不可播放"
           })
           .finally(() => {
             loading = false

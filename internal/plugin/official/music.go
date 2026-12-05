@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -21,9 +22,15 @@ import (
 
 const (
 	musicID      = "music-search"
-	musicVersion = "0.1.0"
+	musicVersion = "0.1.1"
 	musicAPIBase = "https://api.hk0.cc/api/music"
+	qsyyAPIBase  = "https://api.hk0.cc/api/qsyy"
 	musicMaxBody = 2 << 20
+)
+
+var (
+	musicKaraokeLine = regexp.MustCompile(`^\[(\d+),\d+\](.*)$`)
+	musicTagPattern  = regexp.MustCompile(`<[^>]*>`)
 )
 
 var musicIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
@@ -38,9 +45,11 @@ var musicPlatforms = map[string]string{
 }
 
 type musicService struct {
-	client  *http.Client
-	base    string
-	limiter *musicLimiter
+	client       *http.Client
+	streamClient *http.Client
+	base         string
+	qsyy         string
+	limiter      *musicLimiter
 
 	mu    sync.Mutex
 	cache map[string]*musicCacheEntry
@@ -107,10 +116,12 @@ func newMusic() plugin.Plugin {
 
 func newMusicService() *musicService {
 	return &musicService{
-		client:  &http.Client{Timeout: 15 * time.Second},
-		base:    musicAPIBase,
-		limiter: newMusicLimiter(),
-		cache:   make(map[string]*musicCacheEntry),
+		client:       &http.Client{Timeout: 15 * time.Second},
+		streamClient: &http.Client{Timeout: 0},
+		base:         musicAPIBase,
+		qsyy:         qsyyAPIBase,
+		limiter:      newMusicLimiter(),
+		cache:        make(map[string]*musicCacheEntry),
 	}
 }
 
@@ -119,6 +130,7 @@ func (s *musicService) routes() http.Handler {
 	mux.HandleFunc("/search", s.handleSearch)
 	mux.HandleFunc("/song", s.handleSong)
 	mux.HandleFunc("/url", s.handleURL)
+	mux.HandleFunc("/stream", s.handleStream)
 	mux.HandleFunc("/lyric", s.handleLyric)
 	mux.HandleFunc("/platforms", s.handlePlatforms)
 	return mux
@@ -160,6 +172,17 @@ func (s *musicService) handleURL(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if platform == "qishui" {
+		data, err := s.cached(r.Context(), "qsyy:"+id, 20*time.Minute, func(ctx context.Context) (json.RawMessage, error) {
+			return s.fetchQsyy(ctx, id)
+		})
+		if err != nil {
+			plugin.Fail(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		plugin.OK(w, data)
+		return
+	}
 	values := url.Values{}
 	values.Set("type", "url")
 	values.Set("platform", platform)
@@ -168,8 +191,131 @@ func (s *musicService) handleURL(w http.ResponseWriter, r *http.Request) {
 	s.respond(w, r, values, 20*time.Minute)
 }
 
+func (s *musicService) handleStream(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		plugin.Fail(w, http.StatusMethodNotAllowed, "仅支持 GET 请求")
+		return
+	}
+	platform, id, ok := musicTarget(w, r.URL.Query())
+	if !ok {
+		return
+	}
+	values := url.Values{}
+	values.Set("type", "url")
+	values.Set("platform", platform)
+	values.Set("id", id)
+	values.Set("quality", musicQuality(r.URL.Query().Get("quality")))
+	key := values.Encode()
+	load := func(ctx context.Context) (json.RawMessage, error) {
+		return s.fetch(ctx, values)
+	}
+	if platform == "qishui" {
+		key = "qsyy:" + id
+		load = func(ctx context.Context) (json.RawMessage, error) {
+			return s.fetchQsyy(ctx, id)
+		}
+	}
+	raw, err := s.cached(r.Context(), key, 20*time.Minute, load)
+	if err != nil {
+		plugin.Fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	var track struct {
+		URL    string `json:"url"`
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(raw, &track); err != nil || strings.TrimSpace(track.URL) == "" {
+		plugin.Fail(w, http.StatusBadGateway, "暂时无法获取播放地址")
+		return
+	}
+	streamURL, err := musicStreamURL(track.URL)
+	if err != nil {
+		plugin.Fail(w, http.StatusBadGateway, "播放地址无效")
+		return
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, streamURL.String(), nil)
+	if err != nil {
+		plugin.Fail(w, http.StatusBadGateway, "播放请求失败")
+		return
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36")
+	req.Header.Set("Accept", "*/*")
+	if rg := r.Header.Get("Range"); rg != "" {
+		req.Header.Set("Range", rg)
+	}
+	resp, err := s.streamClient.Do(req)
+	if err != nil {
+		plugin.Fail(w, http.StatusBadGateway, "音频源暂时不可用")
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		plugin.Fail(w, http.StatusBadGateway, "音频源暂时不可用")
+		return
+	}
+	for _, header := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Cache-Control", "Last-Modified", "ETag"} {
+		if value := resp.Header.Get(header); value != "" {
+			w.Header().Set(header, value)
+		}
+	}
+	if w.Header().Get("Accept-Ranges") == "" {
+		w.Header().Set("Accept-Ranges", "bytes")
+	}
+	w.WriteHeader(resp.StatusCode)
+	if r.Method == http.MethodHead {
+		return
+	}
+	_, _ = io.Copy(w, resp.Body)
+}
+
+func musicStreamURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return nil, errors.New("invalid url")
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return nil, errors.New("invalid scheme")
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return nil, errors.New("blocked host")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+			return nil, errors.New("blocked host")
+		}
+	}
+	return u, nil
+}
+
 func (s *musicService) handleLyric(w http.ResponseWriter, r *http.Request) {
-	s.handleByID(w, r, "lyric", 12*time.Hour)
+	if !musicGet(w, r) {
+		return
+	}
+	platform, id, ok := musicTarget(w, r.URL.Query())
+	if !ok {
+		return
+	}
+	if platform != "qishui" {
+		s.handleByID(w, r, "lyric", 12*time.Hour)
+		return
+	}
+	data, err := s.cached(r.Context(), "qsyy:"+id, 12*time.Hour, func(ctx context.Context) (json.RawMessage, error) {
+		return s.fetchQsyy(ctx, id)
+	})
+	if err != nil {
+		plugin.Fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	var payload struct {
+		Lyric string `json:"lyric"`
+	}
+	if err := json.Unmarshal(data, &payload); err != nil {
+		plugin.OK(w, map[string]string{"lrc": ""})
+		return
+	}
+	plugin.OK(w, map[string]string{"lrc": musicKaraokeToLRC(payload.Lyric)})
 }
 
 func (s *musicService) handleByID(w http.ResponseWriter, r *http.Request, kind string, ttl time.Duration) {
@@ -206,6 +352,100 @@ func (s *musicService) respond(w http.ResponseWriter, r *http.Request, values ur
 		return
 	}
 	plugin.OK(w, data)
+}
+
+func musicQishuiShareURL(id string) string {
+	return "https://music.douyin.com/qishui/share/track?track_id=" + url.QueryEscape(id)
+}
+
+func (s *musicService) fetchQsyy(ctx context.Context, id string) (json.RawMessage, error) {
+	if err := s.limiter.wait(ctx); err != nil {
+		return nil, errors.New("音乐服务请求超时")
+	}
+	values := url.Values{}
+	values.Set("url", musicQishuiShareURL(id))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.qsyy+"?"+values.Encode(), nil)
+	if err != nil {
+		return nil, errors.New("音乐服务请求失败")
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Tide/"+musicVersion)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, errors.New("音乐服务暂时不可用")
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, musicMaxBody))
+	if err != nil {
+		return nil, errors.New("音乐服务响应异常")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("音乐服务响应异常")
+	}
+	var payload struct {
+		Code int             `json:"code"`
+		Msg  string          `json:"msg"`
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, errors.New("音乐服务响应异常")
+	}
+	if payload.Code != http.StatusOK {
+		msg := strings.TrimSpace(payload.Msg)
+		if msg == "" {
+			msg = "音乐服务返回错误"
+		}
+		return nil, errors.New(msg)
+	}
+	if len(payload.Data) == 0 {
+		return json.RawMessage("null"), nil
+	}
+	return payload.Data, nil
+}
+
+func musicKaraokeToLRC(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	lines := make([]string, 0, 64)
+	for _, line := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		match := musicKaraokeLine.FindStringSubmatch(line)
+		if match == nil {
+			lines = append(lines, line)
+			continue
+		}
+		start, err := strconv.ParseInt(match[1], 10, 64)
+		if err != nil || start < 0 {
+			continue
+		}
+		text := strings.TrimSpace(musicTagPattern.ReplaceAllString(match[2], ""))
+		if text == "" {
+			continue
+		}
+		minutes := start / 60000
+		seconds := (start % 60000) / 1000
+		centis := (start % 1000) / 10
+		lines = append(lines, "["+strconv.FormatInt(minutes, 10)+":"+fmtSeconds(seconds)+"."+fmtCentis(centis)+"]"+text)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func fmtSeconds(value int64) string {
+	if value < 10 {
+		return "0" + strconv.FormatInt(value, 10)
+	}
+	return strconv.FormatInt(value, 10)
+}
+
+func fmtCentis(value int64) string {
+	if value < 10 {
+		return "0" + strconv.FormatInt(value, 10)
+	}
+	return strconv.FormatInt(value, 10)
 }
 
 func (s *musicService) fetch(ctx context.Context, values url.Values) (json.RawMessage, error) {

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -36,27 +37,69 @@ var validScenes = map[string]bool{
 	"article":  true,
 }
 
+var validModes = map[string]bool{
+	"loose":  true,
+	"normal": true,
+	"strict": true,
+}
+
+var validCategories = map[string]bool{
+	"porn":     true,
+	"ad":       true,
+	"politics": true,
+	"violence": true,
+	"illegal":  true,
+	"contact":  true,
+	"url":      true,
+	"misc":     true,
+}
+
 // Settings is the plugin-owned configuration. No secret is required by the
 // default hk0-compatible gateway, so the saved JSON is safe to return to an
 // authorized administrator.
 type Settings struct {
-	Enabled      bool   `json:"enabled"`
-	Endpoint     string `json:"endpoint"`
-	FailOpen     bool   `json:"failOpen"`
-	TextEnabled  bool   `json:"textEnabled"`
-	ImageEnabled bool   `json:"imageEnabled"`
-	Scene        string `json:"scene"`
+	Enabled       bool   `json:"enabled"`
+	Endpoint      string `json:"endpoint"`
+	FailOpen      bool   `json:"failOpen"`
+	TextEnabled   bool   `json:"textEnabled"`
+	ImageEnabled  bool   `json:"imageEnabled"`
+	Scene         string `json:"scene"`
+	Mode          string `json:"mode"`
+	Categories    string `json:"categories"`
+	TrustLLM      bool   `json:"trustLLM"`
+	BlockOnReview bool   `json:"blockOnReview"`
+	StripLinks    bool   `json:"stripLinks"`
 }
 
 func defaults() Settings {
 	return Settings{
-		Enabled:      false,
-		Endpoint:     defaultEndpoint,
-		FailOpen:     true,
-		TextEnabled:  true,
-		ImageEnabled: true,
-		Scene:        "comment",
+		Enabled:       false,
+		Endpoint:      defaultEndpoint,
+		FailOpen:      true,
+		TextEnabled:   true,
+		ImageEnabled:  true,
+		Scene:         "comment",
+		Mode:          "normal",
+		Categories:    "",
+		TrustLLM:      true,
+		BlockOnReview: true,
+		StripLinks:    true,
 	}
+}
+
+var (
+	mdLinkPattern = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	rawURLPattern = regexp.MustCompile(`https?://\S+`)
+)
+
+// sanitizeForReview drops link targets and bare URLs before moderation. Media
+// links and platform IDs are normal forum content but match the gateway's ad
+// and url keyword libraries, which can make the rules stage "confident" and
+// skip the model stage, producing false blocks.
+func sanitizeForReview(text string) string {
+	text = mdLinkPattern.ReplaceAllString(text, "$1")
+	text = rawURLPattern.ReplaceAllString(text, "")
+	return strings.TrimSpace(text)
 }
 
 func New() plugin.Plugin {
@@ -133,7 +176,64 @@ func normalizeConfig(raw plugin.Config) (plugin.Config, error) {
 	if !validScenes[cfg.Scene] {
 		return nil, errors.New("scene must be comment, nickname, profile, or article")
 	}
+	if value, ok := raw["mode"].(string); ok {
+		cfg.Mode = strings.ToLower(strings.TrimSpace(value))
+	}
+	if cfg.Mode == "" {
+		cfg.Mode = "normal"
+	}
+	if !validModes[cfg.Mode] {
+		return nil, errors.New("mode must be loose, normal, or strict")
+	}
+	if value, ok := raw["categories"].(string); ok {
+		normalized, err := normalizeCategories(value)
+		if err != nil {
+			return nil, err
+		}
+		cfg.Categories = normalized
+	}
+	if value, ok := raw["trustLLM"]; ok {
+		parsed, err := boolValue(value)
+		if err != nil {
+			return nil, errors.New("trustLLM must be a boolean")
+		}
+		cfg.TrustLLM = parsed
+	}
+	if value, ok := raw["blockOnReview"]; ok {
+		parsed, err := boolValue(value)
+		if err != nil {
+			return nil, errors.New("blockOnReview must be a boolean")
+		}
+		cfg.BlockOnReview = parsed
+	}
+	if value, ok := raw["stripLinks"]; ok {
+		parsed, err := boolValue(value)
+		if err != nil {
+			return nil, errors.New("stripLinks must be a boolean")
+		}
+		cfg.StripLinks = parsed
+	}
 	return configFromSettings(cfg), nil
+}
+
+func normalizeCategories(raw string) (string, error) {
+	parts := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == '，' || r == ' ' || r == '\t' || r == '\n'
+	})
+	seen := map[string]bool{}
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		key := strings.ToLower(strings.TrimSpace(part))
+		if key == "" || seen[key] {
+			continue
+		}
+		if !validCategories[key] {
+			return "", errors.New("categories must be a subset of porn, ad, politics, violence, illegal, contact, url, misc")
+		}
+		seen[key] = true
+		out = append(out, key)
+	}
+	return strings.Join(out, ","), nil
 }
 
 func settingsFromConfig(raw plugin.Config) Settings {
@@ -152,12 +252,17 @@ func settingsFromConfig(raw plugin.Config) Settings {
 
 func configFromSettings(cfg Settings) plugin.Config {
 	return plugin.Config{
-		"enabled":      cfg.Enabled,
-		"endpoint":     cfg.Endpoint,
-		"failOpen":     cfg.FailOpen,
-		"textEnabled":  cfg.TextEnabled,
-		"imageEnabled": cfg.ImageEnabled,
-		"scene":        cfg.Scene,
+		"enabled":       cfg.Enabled,
+		"endpoint":      cfg.Endpoint,
+		"failOpen":      cfg.FailOpen,
+		"textEnabled":   cfg.TextEnabled,
+		"imageEnabled":  cfg.ImageEnabled,
+		"scene":         cfg.Scene,
+		"mode":          cfg.Mode,
+		"categories":    cfg.Categories,
+		"trustLLM":      cfg.TrustLLM,
+		"blockOnReview": cfg.BlockOnReview,
+		"stripLinks":    cfg.StripLinks,
 	}
 }
 
@@ -185,7 +290,14 @@ func reviewText(ctx context.Context, runtime *plugin.Context, raw any) (any, err
 	if !cfg.Enabled || !cfg.TextEnabled || strings.TrimSpace(payload.Text) == "" {
 		return plugin.ContentDecision{}, nil
 	}
-	res, err := moderation.Check(ctx, options(cfg), payload.Text)
+	text := payload.Text
+	if cfg.StripLinks {
+		text = sanitizeForReview(text)
+	}
+	if strings.TrimSpace(text) == "" {
+		return plugin.ContentDecision{}, nil
+	}
+	res, err := moderation.Check(ctx, options(cfg), text)
 	if err != nil {
 		logReviewError(runtime, "text", err)
 		if cfg.FailOpen {
@@ -193,7 +305,11 @@ func reviewText(ctx context.Context, runtime *plugin.Context, raw any) (any, err
 		}
 		return plugin.ContentDecision{Blocked: true, Provider: "hk0", Reason: "第三方审核暂不可用，请稍后再试"}, nil
 	}
-	return plugin.ContentDecision{Blocked: res.Blocked, Provider: res.Provider, Reason: res.Reason}, nil
+	if res.LLMPass && cfg.TrustLLM {
+		return plugin.ContentDecision{}, nil
+	}
+	blocked := res.Blocked || (cfg.BlockOnReview && res.Review)
+	return plugin.ContentDecision{Blocked: blocked, Provider: res.Provider, Reason: res.Reason}, nil
 }
 
 func reviewImage(ctx context.Context, runtime *plugin.Context, raw any) (any, error) {
@@ -213,15 +329,35 @@ func reviewImage(ctx context.Context, runtime *plugin.Context, raw any) (any, er
 		}
 		return plugin.ImageDecision{Blocked: true, Provider: "hk0", Reason: "图片审核暂不可用，请稍后再试"}, nil
 	}
-	return plugin.ImageDecision{Blocked: res.Blocked, Provider: res.Provider, Reason: res.Reason}, nil
+	blocked := res.Blocked || (cfg.BlockOnReview && res.Review)
+	return plugin.ImageDecision{Blocked: blocked, Provider: res.Provider, Reason: res.Reason}, nil
 }
 
 func options(cfg Settings) moderation.Options {
 	return moderation.Options{
 		Enabled:  true,
 		Provider: "hk0",
-		HK0:      moderation.HK0Options{Endpoint: cfg.Endpoint},
+		HK0: moderation.HK0Options{
+			Endpoint:   cfg.Endpoint,
+			Scene:      cfg.Scene,
+			Mode:       cfg.Mode,
+			Categories: splitCategories(cfg.Categories),
+		},
 	}
+}
+
+func splitCategories(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if key := strings.TrimSpace(part); key != "" {
+			out = append(out, key)
+		}
+	}
+	return out
 }
 
 func logReviewError(runtime *plugin.Context, kind string, err error) {
@@ -274,13 +410,22 @@ func routes(runtime *plugin.Context) http.Handler {
 			return
 		}
 		cfg := settingsFromConfig(runtime.Settings)
-		res, err := moderation.Check(req.Context(), options(cfg), input.Text)
+		text := input.Text
+		if cfg.StripLinks {
+			text = sanitizeForReview(text)
+		}
+		if text == "" {
+			plugin.OK(w, map[string]any{"blocked": false, "review": false, "llmPass": false, "provider": "hk0"})
+			return
+		}
+		res, err := moderation.Check(req.Context(), options(cfg), text)
 		if err != nil {
 			plugin.Fail(w, http.StatusBadGateway, err.Error())
 			return
 		}
 		plugin.OK(w, map[string]any{
-			"blocked": res.Blocked, "reason": res.Reason, "provider": res.Provider,
+			"blocked": res.Blocked, "review": res.Review, "llmPass": res.LLMPass,
+			"reason": res.Reason, "provider": res.Provider,
 		})
 	})
 	r.Post("/admin/test-image", func(w http.ResponseWriter, req *http.Request) {
@@ -312,7 +457,7 @@ func routes(runtime *plugin.Context) http.Handler {
 			return
 		}
 		plugin.OK(w, map[string]any{
-			"blocked": res.Blocked, "reason": res.Reason, "provider": res.Provider,
+			"blocked": res.Blocked, "review": res.Review, "reason": res.Reason, "provider": res.Provider,
 			"label": res.Label, "score": res.Score, "name": header.Filename,
 		})
 	})

@@ -80,6 +80,13 @@ func (s *service) capabilities(runtime *plugin.Context) map[string]any {
 	return map[string]any{"compiled": compiled, "wasm": wasm}
 }
 
+// viewerCanManage reports whether the current viewer may see instance-local
+// plugin state. Anonymous and ordinary members must never receive it.
+func viewerCanManage(runtime *plugin.Context) bool {
+	user := currentUser(runtime)
+	return user != nil && hasPermission(user, store.PermApps)
+}
+
 // manageOnly requires a signed-in member who can manage apps. It is not bound
 // to hub mode: enabling a compiled plugin is a local administrative action that
 // works on self-hosted instances too.

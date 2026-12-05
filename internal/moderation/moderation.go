@@ -39,7 +39,11 @@ type TencentOptions struct {
 }
 
 type HK0Options struct {
-	Endpoint string
+	Endpoint   string
+	Scene      string
+	Mode       string
+	Categories []string
+	Detail     bool
 }
 
 type AliyunOptions struct {
@@ -51,6 +55,8 @@ type AliyunOptions struct {
 
 type Result struct {
 	Blocked  bool
+	Review   bool
+	LLMPass  bool
 	Provider string
 	Reason   string
 }
@@ -187,12 +193,18 @@ func checkTencent(ctx context.Context, o Options, text string) (Result, error) {
 	switch strings.ToLower(out.Response.Suggestion) {
 	case "pass":
 		return Result{}, nil
-	case "block", "review":
+	case "block":
 		reason := strings.TrimSpace(out.Response.Label)
 		if reason == "" {
 			reason = "疑似违规内容"
 		}
 		return Result{Blocked: true, Provider: "tencent", Reason: reason}, nil
+	case "review":
+		reason := strings.TrimSpace(out.Response.Label)
+		if reason == "" {
+			reason = "疑似违规内容"
+		}
+		return Result{Review: true, Provider: "tencent", Reason: reason}, nil
 	default:
 		return Result{}, nil
 	}
@@ -207,12 +219,26 @@ func hk0Endpoint(o Options) string {
 }
 
 func checkHK0(ctx context.Context, o Options, text string) (Result, error) {
+	scene := strings.TrimSpace(o.HK0.Scene)
+	if scene == "" {
+		scene = "comment"
+	}
+	mode := strings.TrimSpace(o.HK0.Mode)
+	if mode == "" {
+		mode = "normal"
+	}
 	q := url.Values{}
 	q.Set("text", text)
 	q.Set("engine", "hybrid")
-	q.Set("scene", "comment")
-	q.Set("mode", "normal")
+	q.Set("scene", scene)
+	q.Set("mode", mode)
 	q.Set("BizType", "moderation")
+	if len(o.HK0.Categories) > 0 {
+		q.Set("categories", strings.Join(o.HK0.Categories, ","))
+	}
+	if o.HK0.Detail {
+		q.Set("detail", "1")
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, hk0Endpoint(o)+"/api/moderation?"+q.Encode(), nil)
 	if err != nil {
 		return Result{}, err
@@ -228,6 +254,7 @@ func checkHK0(ctx context.Context, o Options, text string) (Result, error) {
 			Suggestion string   `json:"Suggestion"`
 			Label      string   `json:"Label"`
 			Keywords   []string `json:"Keywords"`
+			Extra      string   `json:"Extra"`
 			Error      *struct {
 				Code    string `json:"Code"`
 				Message string `json:"Message"`
@@ -243,25 +270,56 @@ func checkHK0(ctx context.Context, o Options, text string) (Result, error) {
 	if resp.StatusCode >= 300 {
 		return Result{}, fmt.Errorf("内容审核请求失败（%d）", resp.StatusCode)
 	}
-	switch strings.ToLower(out.Response.Suggestion) {
-	case "pass":
-		return Result{}, nil
-	case "block", "review":
-		reason := strings.TrimSpace(out.Response.Label)
-		if len(out.Response.Keywords) > 0 {
-			reason = strings.Join(out.Response.Keywords, "、")
-		}
-		if reason == "" {
-			reason = "疑似违规内容"
-		}
-		return Result{Blocked: true, Provider: "hk0", Reason: reason}, nil
-	default:
-		return Result{}, nil
+	llmPass := hk0LLMPass(out.Response.Extra)
+	suggestion := strings.ToLower(out.Response.Suggestion)
+	if suggestion == "pass" {
+		return Result{LLMPass: llmPass}, nil
 	}
+	reason := strings.TrimSpace(out.Response.Label)
+	if len(out.Response.Keywords) > 0 {
+		reason = strings.Join(out.Response.Keywords, "、")
+	}
+	if reason == "" {
+		reason = "疑似违规内容"
+	}
+	switch suggestion {
+	case "block":
+		return Result{Blocked: true, LLMPass: llmPass, Provider: "hk0", Reason: reason}, nil
+	case "review":
+		return Result{Review: true, LLMPass: llmPass, Provider: "hk0", Reason: reason}, nil
+	default:
+		return Result{LLMPass: llmPass}, nil
+	}
+}
+
+// hk0LLMPass reports whether the gateway's model stage evaluated the text and
+// concluded it is clean. The keyword libraries alone produce false positives
+// on benign terms (for example platform names), so callers can opt to prefer
+// the model verdict when a block/review came only from keyword matching.
+func hk0LLMPass(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false
+	}
+	var extra struct {
+		LLM struct {
+			Used  bool   `json:"used"`
+			Level string `json:"level"`
+			Error string `json:"error"`
+		} `json:"llm"`
+	}
+	if err := json.Unmarshal([]byte(raw), &extra); err != nil {
+		return false
+	}
+	if !extra.LLM.Used || strings.TrimSpace(extra.LLM.Error) != "" {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(extra.LLM.Level), "pass")
 }
 
 type ImageResult struct {
 	Blocked  bool
+	Review   bool
 	Provider string
 	Reason   string
 	Label    string
@@ -310,16 +368,18 @@ func CheckImage(ctx context.Context, o Options, data []byte) (ImageResult, error
 	if resp.StatusCode >= 300 {
 		return ImageResult{}, fmt.Errorf("图片审核请求失败（%d）", resp.StatusCode)
 	}
+	reason := strings.Join(out.Response.Keywords, "、")
+	if reason == "" {
+		reason = out.Response.Label
+	}
+	if reason == "" {
+		reason = "疑似违规图片"
+	}
 	switch strings.ToLower(out.Response.Suggestion) {
-	case "block", "review":
-		reason := strings.Join(out.Response.Keywords, "、")
-		if reason == "" {
-			reason = out.Response.Label
-		}
-		if reason == "" {
-			reason = "疑似违规图片"
-		}
+	case "block":
 		return ImageResult{Blocked: true, Provider: "hk0", Reason: reason, Label: out.Response.Label, Score: out.Response.Score}, nil
+	case "review":
+		return ImageResult{Review: true, Provider: "hk0", Reason: reason, Label: out.Response.Label, Score: out.Response.Score}, nil
 	default:
 		return ImageResult{Provider: "hk0", Label: out.Response.Label, Score: out.Response.Score}, nil
 	}
@@ -400,7 +460,7 @@ func checkAliyun(ctx context.Context, o Options, text string) (Result, error) {
 				}
 				return Result{Blocked: true, Provider: "aliyun", Reason: reason}, nil
 			case "review":
-				return Result{Blocked: true, Provider: "aliyun", Reason: "内容需人工复核"}, nil
+				return Result{Review: true, Provider: "aliyun", Reason: "内容需人工复核"}, nil
 			}
 		}
 	}

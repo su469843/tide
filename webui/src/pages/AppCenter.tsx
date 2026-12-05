@@ -74,7 +74,9 @@ function useMeta() {
 export function AppCenterPage() {
   usePageSEO({ title: "应用中心", description: "发现并下载 Tide 社区主题与插件。" })
   const meta = useMeta()
-  const [catalog, setCatalog] = useState<AppCenterCatalog | null>(null)
+  const [fab, setFab] = useState("featured")
+  const [featuredCatalog, setFeaturedCatalog] = useState<AppCenterCatalog | null>(null)
+  const [allCatalog, setAllCatalog] = useState<AppCenterCatalog | null>(null)
   const [kind, setKind] = useState("")
   const [query, setQuery] = useState("")
   const [applied, setApplied] = useState("")
@@ -85,13 +87,23 @@ export function AppCenterPage() {
     let active = true
     setLoading(true)
     setError("")
-    const params = new URLSearchParams()
-    if (kind) params.set("kind", kind)
-    if (applied) params.set("q", applied)
-    params.set("size", "48")
-    api<AppCenterCatalog>(`${BASE}/catalog?${params.toString()}`)
-      .then((data) => active && setCatalog(data))
-      .catch((reason) => active && setError(reason.message || "应用目录暂不可用"))
+    const load = (featured: boolean) => {
+      const params = new URLSearchParams()
+      if (kind) params.set("kind", kind)
+      if (applied) params.set("q", applied)
+      if (featured) params.set("featured", "1")
+      params.set("size", "48")
+      return api<AppCenterCatalog>(`${BASE}/catalog?${params.toString()}`)
+    }
+    Promise.allSettled([load(true), load(false)])
+      .then(([featured, all]) => {
+        if (!active) return
+        setFeaturedCatalog(featured.status === "fulfilled" ? featured.value : null)
+        setAllCatalog(all.status === "fulfilled" ? all.value : null)
+        if (featured.status === "rejected" && all.status === "rejected") {
+          setError("应用目录暂不可用")
+        }
+      })
       .finally(() => active && setLoading(false))
     return () => {
       active = false
@@ -103,8 +115,8 @@ export function AppCenterPage() {
     setApplied(query.trim())
   }
 
-  const featured = useMemo(() => (catalog?.items || []).filter((item) => item.featured).slice(0, 3), [catalog])
-  const items = useMemo(() => (catalog?.items || []).filter((item) => !item.featured), [catalog])
+  const featured = useMemo(() => featuredCatalog?.items || [], [featuredCatalog])
+  const items = useMemo(() => allCatalog?.items || [], [allCatalog])
 
   return (
     <div className="mx-auto w-full max-w-[860px]">
@@ -164,40 +176,55 @@ export function AppCenterPage() {
 
       {error ? (
         <Empty title="目录暂不可用" description={error} />
-      ) : loading ? (
-        <Spinner />
-      ) : !catalog || catalog.items.length === 0 ? (
-        <Empty title="没有找到应用" description={applied || kind ? "换一个关键词或分类再试试。" : "官方目录还没有发布应用。"} />
       ) : (
-        <div className="mt-6 space-y-8">
-          {featured.length > 0 && (
-            <section>
-              <h2 className="text-sm font-medium">推荐</h2>
-              <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <Tabs value={fab} onValueChange={setFab} className="mt-6">
+          <TabsList>
+            <TabsTrigger value="featured">推荐应用</TabsTrigger>
+            <TabsTrigger value="all">全部应用</TabsTrigger>
+          </TabsList>
+          <TabsContent value="featured" className="mt-5">
+            {loading && !featuredCatalog ? (
+              <Spinner />
+            ) : !featuredCatalog ? (
+              <Empty title="推荐暂不可用" description="请稍后刷新再试。" />
+            ) : featured.length === 0 ? (
+              <Empty title="暂无推荐应用" description={applied || kind ? "当前筛选下没有推荐应用。" : "管理员推荐的应用会显示在这里。"} />
+            ) : (
+              <div className="grid gap-3 md:grid-cols-3">
                 {featured.map((item) => (
-                  <AppCard key={item.slug} item={item} featured />
+                  <AppCard key={item.slug} item={item} featured canManage={meta?.viewer?.canManage} />
                 ))}
               </div>
-            </section>
-          )}
-          <section>
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-medium">全部应用</h2>
-              <span className="text-[11px] text-muted-foreground">{catalog.total} 个</span>
-            </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {(items.length > 0 ? items : catalog.items).map((item) => (
-                <AppCard key={item.slug} item={item} />
-              ))}
-            </div>
-          </section>
-        </div>
+            )}
+          </TabsContent>
+          <TabsContent value="all" className="mt-5">
+            {loading && !allCatalog ? (
+              <Spinner />
+            ) : !allCatalog ? (
+              <Empty title="应用目录暂不可用" description="请稍后刷新再试。" />
+            ) : items.length === 0 ? (
+              <Empty title="没有找到应用" description={applied || kind ? "换一个关键词或分类再试试。" : "官方目录还没有发布应用。"} />
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-medium">全部应用</h2>
+                  <span className="text-[11px] text-muted-foreground">{allCatalog.total} 个</span>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {items.map((item) => (
+                    <AppCard key={item.slug} item={item} canManage={meta?.viewer?.canManage} />
+                  ))}
+                </div>
+              </>
+            )}
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   )
 }
 
-function AppCard({ item, featured = false }: { item: AppCenterCatalogItem; featured?: boolean }) {
+function AppCard({ item, featured = false, canManage = false }: { item: AppCenterCatalogItem; featured?: boolean; canManage?: boolean }) {
   return (
     <Link
       to={`/apps/${item.slug}`}
@@ -210,7 +237,7 @@ function AppCard({ item, featured = false }: { item: AppCenterCatalogItem; featu
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-medium group-hover:underline">{item.name}</p>
-            {item.installed && <Badge variant="secondary">已安装</Badge>}
+            {canManage && item.installed && <Badge variant="secondary">已安装</Badge>}
             {featured && <Badge variant="coral">推荐</Badge>}
           </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -368,9 +395,11 @@ export function AppDetailPage() {
         </section>
 
         <p className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          {app.installable
-            ? "该插件已包含在当前 Tide 版本中，管理员点击「一键安装」即可在本站启用，立即生效，无需手动部署或重新编译。"
-            : "该插件需要 WASM 运行能力，当前版本的在线一键运行尚未就绪；可先下载安装包并核对 SHA-256。"}
+          {meta?.viewer?.canManage
+            ? app.installable
+              ? "该插件已包含在当前 Tide 版本中，点击「一键安装」即可在本站启用，立即生效，无需手动部署或重新编译。"
+              : "该插件需要 WASM 运行能力，当前版本的在线一键运行尚未就绪；可先下载安装包并核对 SHA-256。"
+            : "可下载应用包并核对 SHA-256。安装与配置由站点管理员负责。"}
         </p>
       </div>
 
