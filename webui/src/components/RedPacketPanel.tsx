@@ -1,0 +1,197 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import { Coins, Gift, Loader2, Plus } from "lucide-react"
+import { api } from "@/lib/api"
+import type { RedPacket } from "@/lib/types"
+import { useApp } from "@/context/AppContext"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { UserAvatar } from "@/components/UserAvatar"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { useToast } from "@/components/Toast"
+import { displayName } from "@/lib/format"
+import { cn } from "@/lib/utils"
+
+interface Props {
+  topicId: number
+  authorId: number
+}
+
+export function RedPacketPanel({ topicId, authorId }: Props) {
+  const { user, refreshUser } = useApp()
+  const toast = useToast()
+  const [packets, setPackets] = useState<RedPacket[]>([])
+  const [open, setOpen] = useState(false)
+  const [coins, setCoins] = useState("")
+  const [count, setCount] = useState("")
+  const [message, setMessage] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [claiming, setClaiming] = useState<number | null>(null)
+
+  const canManage = !!user && (user.id === authorId || user.permissions?.includes("*") || user.permissions?.includes("content.manage"))
+
+  function load() {
+    api<{ items: RedPacket[] }>(`/topics/${topicId}/redpackets`)
+      .then((d) => setPackets(d.items || []))
+      .catch(() => {})
+  }
+
+  useEffect(load, [topicId])
+
+  async function create() {
+    const amount = Number(coins)
+    const total = Number(count)
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+      toast.error("红包金额需为 1-100000 金币")
+      return
+    }
+    if (!Number.isInteger(total) || total < 1 || total > 100) {
+      toast.error("红包个数需为 1-100")
+      return
+    }
+    if (amount < total) {
+      toast.error("每个红包至少 1 金币")
+      return
+    }
+    setBusy(true)
+    try {
+      await api(`/topics/${topicId}/redpackets`, {
+        json: { coins: amount, count: total, message: message.trim() },
+      })
+      setOpen(false)
+      setCoins("")
+      setCount("")
+      setMessage("")
+      load()
+      await refreshUser()
+      toast.success("红包已发送")
+    } catch (e: any) {
+      toast.error(e?.message || "发红包失败")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function claim(packet: RedPacket) {
+    if (claiming) return
+    setClaiming(packet.id)
+    try {
+      const res = await api<{ coins: number }>(`/redpackets/${packet.id}/claim`, { method: "POST" })
+      load()
+      await refreshUser()
+      toast.success(`领取成功，获得 ${res.coins} 金币`)
+    } catch (e: any) {
+      toast.error(e?.message || "领取失败")
+    } finally {
+      setClaiming(null)
+    }
+  }
+
+  if (packets.length === 0 && !canManage) return null
+
+  return (
+    <section className="mt-6">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="inline-flex items-center gap-1.5 text-[13px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          <Gift className="size-4" /> 金币红包
+        </h2>
+        {canManage && (
+          <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setOpen(true)}>
+            <Plus className="size-3.5" /> 发红包
+          </Button>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        {packets.map((packet) => {
+          const expired = new Date(packet.expiresAt).getTime() < Date.now()
+          const empty = packet.remainingCount <= 0 || packet.remaining <= 0
+          const mine = packet.claims?.find((c) => c.userId === user?.id)
+          const isSender = packet.senderId === user?.id
+          const disabled = !user || isSender || empty || expired || !!mine || claiming === packet.id
+          return (
+            <div key={packet.id} className="overflow-hidden rounded-xl border border-coral/25 bg-coral/[0.06]">
+              <div className="flex items-center gap-3 px-4 py-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-coral text-white">
+                  <Coins className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{packet.message || "恭喜发财，大吉大利"}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    来自 {displayName(packet.sender)} · 已领 {packet.count - packet.remainingCount}/{packet.count}
+                    {expired ? " · 已过期" : empty ? " · 已领完" : ` · 剩余 ${packet.remaining} 金币`}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant={mine ? "outline" : "default"}
+                  className="h-8 shrink-0 rounded-lg px-3 text-xs"
+                  disabled={disabled}
+                  onClick={() => claim(packet)}
+                >
+                  {claiming === packet.id && <Loader2 className="size-3.5 animate-spin" />}
+                  {mine ? `已领 ${mine.coins}` : isSender ? "我发的" : empty ? "已领完" : expired ? "已过期" : "领取"}
+                </Button>
+              </div>
+              {packet.claims && packet.claims.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-coral/15 px-4 py-2">
+                  {packet.claims.slice(0, 8).map((c) => (
+                    <span key={c.id} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <UserAvatar user={c.user} className="size-4" />
+                      {displayName(c.user)} {c.coins}
+                    </span>
+                  ))}
+                  {packet.claims.length > 8 && <span className="text-[11px] text-muted-foreground">等 {packet.claims.length} 人</span>}
+                </div>
+              )}
+            </div>
+          )
+        })}
+        {packets.length === 0 && <p className="rounded-lg border border-dashed border-border px-4 py-4 text-center text-xs text-muted-foreground">还没有红包</p>}
+      </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>发金币红包</DialogTitle>
+            <DialogDescription>红包从钱包金币中扣除，24 小时内有效，每位成员限领一次。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="rp-coins" className="text-xs">总金币</Label>
+                <Input id="rp-coins" type="number" inputMode="numeric" min={1} value={coins} onChange={(e) => setCoins(e.target.value)} className="mt-1" />
+              </div>
+              <div>
+                <Label htmlFor="rp-count" className="text-xs">红包个数</Label>
+                <Input id="rp-count" type="number" inputMode="numeric" min={1} max={100} value={count} onChange={(e) => setCount(e.target.value)} className="mt-1" />
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="rp-msg" className="text-xs">祝福语</Label>
+              <Textarea id="rp-msg" value={message} maxLength={120} onChange={(e) => setMessage(e.target.value)} placeholder="恭喜发财，大吉大利" rows={2} className="mt-1 resize-none" />
+            </div>
+            <p className={cn("text-[11px] text-muted-foreground")}>
+              金币不足？可在 <Link to="/wallet" className="underline underline-offset-2">积分钱包</Link> 用积分兑换。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>取消</Button>
+            <Button onClick={create} disabled={busy || !coins || !count}>
+              {busy && <Loader2 className="size-4 animate-spin" />} 塞钱进红包
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  )
+}

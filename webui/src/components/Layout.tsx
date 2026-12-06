@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   CalendarCheck,
   Activity,
+  MessageCircle,
 } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { api } from "@/lib/api"
@@ -109,7 +110,7 @@ export function Layout() {
       <SiteCode header={site?.theme?.headerCode} footer={site?.theme?.footerCode} />
       <WhoisSupport />
       <header className="sticky top-0 z-40 border-b border-border bg-background">
-        <div className="mx-auto flex h-[60px] w-full max-w-[720px] items-center gap-1.5 px-4 sm:px-5">
+        <div className="mx-auto flex h-[60px] w-full max-w-[1120px] items-center gap-1.5 px-4 sm:px-5">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
             {site?.theme?.logo ? (
               <img src={site.theme.logo} alt={name} className="h-5 w-auto max-w-[132px] shrink-0 object-contain" />
@@ -123,6 +124,9 @@ export function Layout() {
             <NavLink to="/" end className={navLink}>
               首页
             </NavLink>
+            <NavLink to="/chat" className={navLink}>
+              广场
+            </NavLink>
             <NavLink to="/about" className={navLink}>
               关于
             </NavLink>
@@ -133,18 +137,14 @@ export function Layout() {
             ))}
           </nav>
 
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto rounded-lg"
             onClick={() => setSearchOpen(true)}
-            className="ml-auto hidden h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:flex"
+            aria-label="搜索"
+            title="搜索 (Ctrl K)"
           >
-            <Search className="size-4" />
-            <span>搜索</span>
-            <kbd className="ml-6 rounded border border-border bg-secondary px-1.5 py-0.5 text-[10px] font-medium tracking-wide">
-              Ctrl K
-            </kbd>
-          </button>
-
-          <Button variant="ghost" size="icon" className="ml-auto rounded-lg sm:hidden" onClick={() => setSearchOpen(true)} aria-label="搜索">
             <Search className="size-[18px]" />
           </Button>
 
@@ -170,12 +170,17 @@ export function Layout() {
               <DropdownMenuContent align="end" sideOffset={6} className="max-h-[70dvh] w-56 overflow-y-auto">
                 <DropdownMenuLabel className="font-normal">
                   <p className="text-sm font-medium">{displayName(user)}</p>
-                  <p className="truncate text-xs text-muted-foreground">UID {user.id}</p>
+                  <p className="truncate text-xs text-muted-foreground">UID {user.id} · {user.points ?? 0} 积分 · {user.coins ?? 0} 金币</p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link to={`/u/${user.id}`}>
                     <UserIcon className="size-4" /> 个人主页
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/chat" className="flex items-center">
+                    <MessageCircle className="size-4" /> 群聊与私信
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -222,14 +227,9 @@ export function Layout() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : isAuthPage ? null : (
-            <div className="ml-1 flex items-center gap-2">
-              <Link to="/login" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                登录
-              </Link>
-              <Button asChild size="sm" variant="outline" className="hidden h-8 rounded-lg px-3 sm:inline-flex">
-                <Link to="/register">注册</Link>
-              </Button>
-            </div>
+            <Button asChild size="sm" className="ml-1 h-8 rounded-lg px-3">
+              <Link to="/login">登录 / 注册</Link>
+            </Button>
           )}
         </div>
       </header>
@@ -304,6 +304,7 @@ function MobileNav() {
   const allItems: { key: string; label: string; icon: typeof Home; to: string }[] = [
     { key: "home", label: "首页", icon: Home, to: "/" },
     { key: "compose", label: "发帖", icon: PenLine, to: user ? "/new" : "/login?next=/new" },
+    { key: "chat", label: "广场", icon: MessageCircle, to: user ? "/chat" : "/login?next=/chat" },
     { key: "tags", label: "标签", icon: Hash, to: "/tags" },
     { key: "bookmarks", label: "收藏", icon: Bookmark, to: user ? "/bookmarks" : "/login?next=/bookmarks" },
     { key: "me", label: "我的", icon: UserIcon, to: user ? `/u/${user.id}` : "/login" },

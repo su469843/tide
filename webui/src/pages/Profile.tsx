@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, CalendarDays, Settings, Shield } from "lucide-react"
+import { ArrowLeft, CalendarDays, MessageCircle, Settings, Shield, Wallet } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Post, Topic, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -22,6 +22,7 @@ export function ProfilePage() {
   const [user, setUser] = useState<User | null>(null)
   const [topics, setTopics] = useState<Topic[]>([])
   const [replies, setReplies] = useState<Post[]>([])
+  const [repliesLocked, setRepliesLocked] = useState(false)
   const [tab, setTab] = useState<"topics" | "replies">("topics")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -29,12 +30,13 @@ export function ProfilePage() {
   useEffect(() => {
     let alive = true
     setLoading(true)
-    api<{ user: User; topics: Topic[]; replies: Post[] }>(`/users/${encodeURIComponent(id)}`)
+    api<{ user: User; topics: Topic[]; replies: Post[]; repliesLocked?: boolean }>(`/users/${encodeURIComponent(id)}`)
       .then((d) => {
         if (!alive) return
         setUser(d.user)
         setTopics(d.topics || [])
         setReplies(d.replies || [])
+        setRepliesLocked(!!d.repliesLocked)
       })
       .catch((e) => alive && setError(e.message || "加载失败"))
       .finally(() => alive && setLoading(false))
@@ -110,19 +112,31 @@ export function ProfilePage() {
             <CalendarDays className="size-3.5" /> 加入于 {joined.getFullYear()}-{String(joined.getMonth() + 1).padStart(2, "0")}
           </p>
         </div>
-        {isMe && (
+        {isMe ? (
           <Button asChild variant="outline" size="sm" className="hidden h-8 rounded-lg px-3 text-[13px] sm:inline-flex">
             <Link to="/settings">
               <Settings className="size-3.5" /> 编辑资料
             </Link>
           </Button>
+        ) : (
+          <Button asChild size="sm" className="hidden h-8 rounded-lg px-3 text-[13px] sm:inline-flex">
+            <Link to={`/chat?dm=${user.id}`}>
+              <MessageCircle className="size-3.5" /> 私信
+            </Link>
+          </Button>
         )}
       </div>
 
-      {isMe && (
+      {isMe ? (
         <Button asChild variant="outline" size="sm" className="mt-4 w-full rounded-lg text-[13px] sm:hidden">
           <Link to="/settings">
             <Settings className="size-3.5" /> 编辑资料
+          </Link>
+        </Button>
+      ) : (
+        <Button asChild size="sm" className="mt-4 w-full rounded-lg text-[13px] sm:hidden">
+          <Link to={`/chat?dm=${user.id}`}>
+            <MessageCircle className="size-3.5" /> 私信
           </Link>
         </Button>
       )}
@@ -131,6 +145,25 @@ export function ProfilePage() {
         <div id="checkin" className="scroll-mt-20">
           <CheckinCard />
         </div>
+      )}
+
+      {isMe && (
+        <Link
+          to="/wallet"
+          className="mt-4 flex items-center justify-between rounded-xl border border-border px-4 py-3.5 transition-colors hover:bg-secondary/40"
+        >
+          <span className="flex items-center gap-2.5 text-sm font-medium">
+            <Wallet className="size-4 text-muted-foreground" /> 积分钱包
+          </span>
+          <span className="flex items-center gap-3 text-[13px] text-muted-foreground">
+            <span>
+              <span className="font-mono text-foreground">{user.points ?? 0}</span> 积分
+            </span>
+            <span>
+              <span className="font-mono text-foreground">{user.coins ?? 0}</span> 金币
+            </span>
+          </span>
+        </Link>
       )}
 
       <div className="mt-6 flex divide-x divide-border border-y border-border py-4 text-center">
@@ -180,6 +213,16 @@ export function ProfilePage() {
             ))}
           </div>
         )
+      ) : repliesLocked ? (
+        <Empty
+          title="登录后查看回复"
+          description={`登录后即可查看${displayName(user)}的回复。`}
+          action={
+            <Button asChild size="sm">
+              <Link to={`/login?next=${encodeURIComponent(`/u/${user.id}`)}`}>登录</Link>
+            </Button>
+          }
+        />
       ) : replies.length === 0 ? (
         <Empty title="还没有回复" description={`${displayName(user)} 还没有参与过讨论。`} />
       ) : (

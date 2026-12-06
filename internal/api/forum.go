@@ -15,7 +15,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.16"
+const appVersion = "0.9.17"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -600,11 +600,14 @@ func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 	var topics []store.Topic
 	db.Preload("Category").Preload("User").Preload("Tags").Where("user_id = ? AND deleted = ?", user.ID, false).
 		Order("last_post_at desc").Limit(20).Find(&topics)
-	var replies []store.Post
-	db.Preload("Topic").Where("user_id = ? AND deleted = ?", user.ID, false).
-		Order("id desc").Limit(20).Find(&replies)
-	if replies == nil {
-		replies = []store.Post{}
+	replies := []store.Post{}
+	repliesLocked := currentUser(r) == nil
+	if !repliesLocked {
+		db.Preload("Topic").Where("user_id = ? AND deleted = ?", user.ID, false).
+			Order("id desc").Limit(20).Find(&replies)
+		if replies == nil {
+			replies = []store.Post{}
+		}
 	}
-	ok(w, map[string]any{"user": user, "topics": topics, "replies": replies})
+	ok(w, map[string]any{"user": user, "topics": topics, "replies": replies, "repliesLocked": repliesLocked})
 }

@@ -96,6 +96,7 @@ type User struct {
 	TopicCount    int        `json:"topicCount"`
 	PostCount     int        `json:"postCount"`
 	Points        int        `json:"points"`
+	Coins         int        `gorm:"not null;default:0" json:"coins"`
 	CreatedAt     time.Time  `json:"createdAt"`
 	LastSeenAt    time.Time  `json:"lastSeenAt"`
 }
@@ -392,4 +393,63 @@ type AccountDeletionRequest struct {
 	HandledAt *time.Time `json:"handledAt,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	User      *User      `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}
+
+// ChatMessage 是全站群聊大厅的一条消息。
+type ChatMessage struct {
+	ID        uint         `gorm:"primaryKey" json:"id"`
+	UserID    uint         `gorm:"index;not null" json:"userId"`
+	ReplyToID uint         `gorm:"index" json:"replyToId,omitempty"`
+	Body      string       `gorm:"size:1000;not null" json:"body"`
+	CreatedAt time.Time    `gorm:"index" json:"createdAt"`
+	User      *User        `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	ReplyTo   *ChatMessage `gorm:"foreignKey:ReplyToID" json:"replyTo,omitempty"`
+}
+
+// DirectMessage 是两名用户之间的私信。
+type DirectMessage struct {
+	ID        uint       `gorm:"primaryKey" json:"id"`
+	FromID    uint       `gorm:"index:idx_dm_pair_from;not null" json:"fromId"`
+	ToID      uint       `gorm:"index:idx_dm_pair_to;index:idx_dm_unread;not null" json:"toId"`
+	Body      string     `gorm:"size:2000;not null" json:"body"`
+	ReadAt    *time.Time `gorm:"index:idx_dm_unread" json:"readAt,omitempty"`
+	CreatedAt time.Time  `gorm:"index" json:"createdAt"`
+	From      *User      `gorm:"foreignKey:FromID" json:"from,omitempty"`
+	To        *User      `gorm:"foreignKey:ToID" json:"to,omitempty"`
+}
+
+// CoinLedger 记录虚拟币的每次变动，Balance 为变动后余额。
+type CoinLedger struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    uint      `gorm:"index;not null" json:"userId"`
+	Delta     int       `gorm:"not null" json:"delta"`
+	Balance   int       `gorm:"not null" json:"balance"`
+	Reason    string    `gorm:"size:80;not null" json:"reason"`
+	CreatedAt time.Time `gorm:"index" json:"createdAt"`
+}
+
+// RedPacket 是挂在主题下的虚拟币红包。
+type RedPacket struct {
+	ID             uint             `gorm:"primaryKey" json:"id"`
+	TopicID        uint             `gorm:"index;not null" json:"topicId"`
+	SenderID       uint             `gorm:"index;not null" json:"senderId"`
+	Total          int              `gorm:"not null" json:"total"`
+	Count          int              `gorm:"not null" json:"count"`
+	Remaining      int              `gorm:"not null" json:"remaining"`
+	RemainingCount int              `gorm:"not null" json:"remainingCount"`
+	Message        string           `gorm:"size:120" json:"message"`
+	ExpiresAt      time.Time        `gorm:"index" json:"expiresAt"`
+	CreatedAt      time.Time        `json:"createdAt"`
+	Sender         *User            `gorm:"foreignKey:SenderID" json:"sender,omitempty"`
+	Claims         []RedPacketClaim `gorm:"foreignKey:PacketID" json:"claims,omitempty"`
+}
+
+// RedPacketClaim 记录单个用户领取红包的结果，每人每个红包只能领一次。
+type RedPacketClaim struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	PacketID  uint      `gorm:"uniqueIndex:idx_packet_claim_user;not null" json:"packetId"`
+	UserID    uint      `gorm:"uniqueIndex:idx_packet_claim_user;not null" json:"userId"`
+	Coins     int       `gorm:"not null" json:"coins"`
+	CreatedAt time.Time `json:"createdAt"`
+	User      *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
 }

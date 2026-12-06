@@ -25,6 +25,8 @@ const AboutPage = lazy(() => import("@/pages/About").then((m) => ({ default: m.A
 const GoPage = lazy(() => import("@/pages/Go").then((m) => ({ default: m.GoPage })))
 const InstallPage = lazy(() => import("@/pages/Install").then((m) => ({ default: m.InstallPage })))
 const NotFoundPage = lazy(() => import("@/pages/NotFound").then((m) => ({ default: m.NotFoundPage })))
+const ChatPage = lazy(() => import("@/pages/Chat").then((m) => ({ default: m.ChatPage })))
+const WalletPage = lazy(() => import("@/pages/Wallet").then((m) => ({ default: m.WalletPage })))
 const CommunityPulsePage = lazy(() => import("@/pages/CommunityPulse").then((m) => ({ default: m.CommunityPulsePage })))
 const AppCenterPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppCenterPage })))
 const AppDetailPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppDetailPage })))
@@ -88,6 +90,8 @@ function Shell() {
           <Route path="u/:id" element={<ProfilePage />} />
           <Route path="bookmarks" element={<BookmarksPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="chat" element={<ChatPage />} />
+          <Route path="wallet" element={<WalletPage />} />
           <Route path="tags" element={<TagsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="admin" element={<AdminPage />} />

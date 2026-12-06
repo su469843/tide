@@ -11,6 +11,7 @@ import { CategoryBadge } from "@/components/CategoryBadge"
 import { UserAvatar } from "@/components/UserAvatar"
 import { Markdown } from "@/components/Markdown"
 import { PollCard } from "@/components/PollCard"
+import { RedPacketPanel } from "@/components/RedPacketPanel"
 import { MarkdownEditor } from "@/components/MarkdownEditor"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
@@ -618,6 +619,8 @@ export function TopicPage() {
             onChange={(poll) => setData((d) => (d ? { ...d, topic: { ...d.topic, poll } } : d))}
           />
         )}
+
+        <RedPacketPanel topicId={topic.id} authorId={topic.user?.id || topic.userId} />
 
         <Signature bio={topic.user?.bio} className="mt-6" />
 

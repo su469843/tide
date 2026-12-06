@@ -21,6 +21,14 @@ const LABEL: Record<string, string> = {
   topic_like: "赞了你的主题",
   post_like: "赞了你的回复",
   mention: "在内容中提到了你",
+  message: "给你发来私信",
+  chat_reply: "回复了你的群聊消息",
+}
+
+function notificationTarget(n: Notification) {
+  if (n.type === "message") return `/chat?dm=${n.actorId}`
+  if (n.type === "chat_reply") return `/chat?msg=${n.postId}`
+  return topicHashPath(n.topicId, n.postId)
 }
 
 export function NotificationsPage() {
@@ -109,11 +117,15 @@ export function NotificationsPage() {
         ) : (
           <div className="divide-y divide-border">
             {items.map((n) => {
-              const Icon = n.type.includes("like") ? Heart : n.type.includes("reply") ? MessageSquare : Bell
+              const Icon = n.type.includes("like")
+                ? Heart
+                : n.type.includes("reply") || n.type === "message"
+                  ? MessageSquare
+                  : Bell
               return (
                 <Link
                   key={n.id}
-                  to={topicHashPath(n.topicId, n.postId)}
+                  to={notificationTarget(n)}
                   onClick={() => {
                     if (n.read) return
                     setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)))

@@ -26,6 +26,7 @@ export interface User {
   topicCount: number
   postCount: number
   points?: number
+  coins?: number
   createdAt: string
   lastSeenAt: string
 }
@@ -448,4 +449,73 @@ export interface AppCenterOverview {
   pendingVersions: number
   publishedApps: number
   downloads: number
+}
+
+
+export interface ChatMessage {
+  id: number
+  userId: number
+  body: string
+  replyToId?: number
+  createdAt: string
+  user?: User
+  replyTo?: ChatMessage
+}
+
+export interface DirectMessage {
+  id: number
+  fromId: number
+  toId: number
+  body: string
+  readAt?: string | null
+  createdAt: string
+  from?: User
+  to?: User
+}
+
+export interface DirectThread {
+  user: User
+  lastMessage: DirectMessage
+  unread: number
+}
+
+export interface CoinLedgerEntry {
+  id: number
+  userId: number
+  delta: number
+  balance: number
+  reason: string
+  createdAt: string
+}
+
+export interface WalletData {
+  points: number
+  coins: number
+  rate: number
+  ledger: CoinLedgerEntry[]
+  stats: { sentPackets: number; receivedPackets: number }
+}
+
+export interface RedPacketClaim {
+  id: number
+  packetId: number
+  userId: number
+  coins: number
+  createdAt: string
+  user?: User
+}
+
+export interface RedPacket {
+  id: number
+  topicId: number
+  senderId: number
+  total: number
+  count: number
+  remaining: number
+  remainingCount: number
+  message: string
+  expiresAt: string
+  createdAt: string
+  sender?: User
+  claims?: RedPacketClaim[]
 }
