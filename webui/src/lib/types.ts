@@ -166,6 +166,7 @@ export interface OfficialApp {
   version: string
   description: string
   official: boolean
+  runtime?: boolean
   system?: boolean
   enabled: boolean
   defaults: Record<string, unknown>

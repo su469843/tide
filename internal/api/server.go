@@ -1,10 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"path"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +24,7 @@ import (
 	"github.com/hk0/tide/internal/plugin/communitypulse"
 	"github.com/hk0/tide/internal/plugin/contentreview"
 	"github.com/hk0/tide/internal/plugin/official"
+	"github.com/hk0/tide/internal/plugin/wasmrt"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 	"github.com/hk0/tide/webui"
@@ -46,6 +50,9 @@ type Server struct {
 	cacheMu sync.RWMutex
 	cache   *cache.Cache
 	plugins *plugin.Registry
+
+	wasm      *wasmrt.Runtime
+	pluginDir string
 
 	redirectMu  sync.RWMutex
 	redirectMap map[string]store.Redirect
@@ -116,9 +123,32 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 	if err := official.Register(s.plugins); err != nil {
 		panic(err)
 	}
+	s.loadRuntimePlugins()
 	s.refreshEmoji()
 	s.initCache()
 	return s
+}
+
+// loadRuntimePlugins boots the WASM runtime and registers plugins that were
+// installed at runtime under data/plugins. Failures are logged so a broken
+// plugin never blocks theme, comment, or other core functionality.
+func (s *Server) loadRuntimePlugins() {
+	rt, err := wasmrt.NewRuntime(context.Background())
+	if err != nil {
+		slog.Error("WASM 运行时初始化失败", "err", err)
+		return
+	}
+	s.wasm = rt
+	s.pluginDir = filepath.Join(config.Dir, "plugins")
+	loaded, errs := wasmrt.LoadAll(context.Background(), rt, s.pluginDir)
+	for _, loadErr := range errs {
+		slog.Error("运行时插件加载失败", "err", loadErr)
+	}
+	for _, p := range loaded {
+		if err := s.plugins.Register(p.Build()); err != nil {
+			slog.Error("运行时插件注册失败", "id", p.Manifest().ID, "err", err)
+		}
+	}
 }
 
 func (s *Server) DB() *gorm.DB {
@@ -226,6 +256,9 @@ func (s *Server) Router() http.Handler {
 				perm := s.requirePermission
 				adm.Use(s.requireUser, s.requireAdminAccess)
 				adm.Get("/admin/stats", s.adminStats)
+				adm.With(perm(store.PermApps)).Get("/admin/plugins/runtime", s.listRuntimePlugins)
+				adm.With(perm(store.PermApps)).Post("/admin/plugins/runtime", s.installRuntimePlugin)
+				adm.With(perm(store.PermApps)).Delete("/admin/plugins/runtime/{id}", s.uninstallRuntimePlugin)
 				adm.With(perm(store.PermSettings)).Get("/admin/update", s.adminCheckUpdate)
 				adm.With(perm(store.PermSettings)).Get("/admin/security", s.adminGetSecurity)
 				adm.With(perm(store.PermSettings)).Put("/admin/security", s.adminUpdateSecurity)

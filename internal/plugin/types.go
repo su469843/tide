@@ -45,6 +45,7 @@ type Definition struct {
 	Version        string      `json:"version"`
 	Description    string      `json:"description"`
 	Official       bool        `json:"official"`
+	Runtime        bool        `json:"runtime,omitempty"`
 	System         bool        `json:"system,omitempty"`
 	DefaultEnabled bool        `json:"defaultEnabled,omitempty"`
 	Defaults       Config      `json:"defaults"`

@@ -1,6 +1,6 @@
 module github.com/hk0/tide
 
-go 1.24
+go 1.25.0
 
 require (
 	github.com/glebarez/sqlite v1.11.0
@@ -8,6 +8,7 @@ require (
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/redis/go-redis/v9 v9.7.0
+	github.com/tetratelabs/wazero v1.12.0
 	github.com/yuin/goldmark v1.7.4
 	golang.org/x/crypto v0.31.0
 	golang.org/x/image v0.24.0
@@ -35,7 +36,7 @@ require (
 	github.com/mattn/go-isatty v0.0.17 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	golang.org/x/sync v0.11.0 // indirect
-	golang.org/x/sys v0.28.0 // indirect
+	golang.org/x/sys v0.44.0 // indirect
 	golang.org/x/text v0.22.0 // indirect
 	modernc.org/libc v1.22.5 // indirect
 	modernc.org/mathutil v1.5.0 // indirect

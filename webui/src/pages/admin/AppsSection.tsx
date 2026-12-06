@@ -64,6 +64,9 @@ export function AppsSection() {
   const [apps, setApps] = useState<AppCenterAppRecord[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState("")
+  const [runtimeManifest, setRuntimeManifest] = useState<File | null>(null)
+  const [runtimeModule, setRuntimeModule] = useState<File | null>(null)
+  const [installing, setInstalling] = useState(false)
   const [tab, setTab] = useState(canReview ? "review" : canManage ? "extensions" : "review")
 
   async function load() {
@@ -108,6 +111,44 @@ export function AppsSection() {
       toast.success(next.enabled ? `${next.name}已启用` : `${next.name}已停用`)
     } catch (error: any) {
       toast.error(error.message || "更新扩展状态失败")
+    } finally {
+      setSaving("")
+    }
+  }
+
+  async function installRuntimePlugin() {
+    if (!runtimeManifest || !runtimeModule) {
+      toast.error("请同时选择 manifest.json 与 .wasm 模块")
+      return
+    }
+    const form = new FormData()
+    form.append("manifest", runtimeManifest)
+    form.append("module", runtimeModule)
+    setInstalling(true)
+    try {
+      await api("/admin/plugins/runtime", { method: "POST", body: form })
+      toast.success("WASM 插件已安装并启用")
+      setRuntimeManifest(null)
+      setRuntimeModule(null)
+      await load()
+      await refreshSite()
+    } catch (error: any) {
+      toast.error(error.message || "插件安装失败")
+    } finally {
+      setInstalling(false)
+    }
+  }
+
+  async function uninstallRuntimePlugin(app: OfficialApp) {
+    if (!window.confirm(`卸载 ${app.name}？磁盘文件会保留，可重新安装。`)) return
+    setSaving(app.id)
+    try {
+      await api(`/admin/plugins/runtime/${encodeURIComponent(app.id)}`, { method: "DELETE" })
+      await load()
+      await refreshSite()
+      toast.success("插件已卸载")
+    } catch (error: any) {
+      toast.error(error.message || "卸载失败")
     } finally {
       setSaving("")
     }
@@ -284,21 +325,35 @@ export function AppsSection() {
                         <h2 className="min-w-0 break-words text-sm font-semibold">{app.name}</h2>
                         <Badge variant="secondary" className="text-[10px]">官方</Badge>
                         {app.system && <Badge variant="outline" className="text-[10px]">系统</Badge>}
+                        {app.runtime && <Badge variant="outline" className="text-[10px]">运行时</Badge>}
                         <span className="font-mono text-[11px] text-muted-foreground">v{app.version}</span>
                       </div>
                       <p className="mt-1.5 break-words text-xs leading-relaxed text-muted-foreground">{app.description}</p>
                       <p className="mt-1.5 break-all font-mono text-[11px] text-muted-foreground/70">{app.id}</p>
                     </div>
-                    <Button
-                      variant={app.enabled ? "outline" : "default"}
-                      size="sm"
-                      disabled={saving !== "" || app.system}
-                      onClick={() => toggleExtension(app)}
-                      title={app.system ? "系统插件不可停用" : undefined}
-                      className="w-full sm:w-auto"
-                    >
-                      {saving === app.id ? "保存中…" : app.system ? "始终启用" : app.enabled ? "停用" : "启用"}
-                    </Button>
+                    <div className="flex w-full flex-col gap-2 sm:w-auto">
+                      <Button
+                        variant={app.enabled ? "outline" : "default"}
+                        size="sm"
+                        disabled={saving !== "" || app.system}
+                        onClick={() => toggleExtension(app)}
+                        title={app.system ? "系统插件不可停用" : undefined}
+                        className="w-full sm:w-auto"
+                      >
+                        {saving === app.id ? "保存中…" : app.system ? "始终启用" : app.enabled ? "停用" : "启用"}
+                      </Button>
+                      {app.runtime && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={saving !== ""}
+                          onClick={() => uninstallRuntimePlugin(app)}
+                          className="w-full text-destructive hover:text-destructive sm:w-auto"
+                        >
+                          卸载
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   {app.enabled && app.navigation && (
                     <div className="mt-3 border-t border-border pt-2">
@@ -309,6 +364,43 @@ export function AppsSection() {
                   )}
                 </section>
               ))}
+              <section className="rounded-xl border border-dashed border-border bg-card p-3 sm:p-4">
+                <div className="flex items-center gap-2">
+                  <Boxes className="size-[18px] text-muted-foreground" />
+                  <h2 className="text-sm font-semibold">安装 WASM 插件</h2>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                  上传 manifest.json 与 .wasm 模块即可热安装，无需重启或重新编译 Tide。插件运行在沙盒中，受内存、超时与并发限制。
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="runtime-manifest">manifest.json</Label>
+                    <Input
+                      id="runtime-manifest"
+                      type="file"
+                      accept="application/json,.json"
+                      onChange={(event) => setRuntimeManifest(event.target.files?.[0] ?? null)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="runtime-module">插件模块（.wasm）</Label>
+                    <Input
+                      id="runtime-module"
+                      type="file"
+                      accept="application/wasm,.wasm"
+                      onChange={(event) => setRuntimeModule(event.target.files?.[0] ?? null)}
+                    />
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  className="mt-3 w-full sm:w-auto"
+                  disabled={installing || !runtimeManifest || !runtimeModule}
+                  onClick={installRuntimePlugin}
+                >
+                  {installing ? "安装中…" : "安装并启用"}
+                </Button>
+              </section>
               <p className="px-1 text-xs leading-relaxed text-muted-foreground">
                 内置扩展随 Tide 编译并通过版本验证，启停立即生效；系统插件承载应用中心入口，始终启用。
               </p>

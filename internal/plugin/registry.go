@@ -95,6 +95,17 @@ func (r *Registry) Register(p Plugin) error {
 	return nil
 }
 
+// Unregister removes a plugin from the registry. It is used to replace a
+// runtime-installed plugin during upgrade or to remove it from the admin UI.
+func (r *Registry) Unregister(id string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	delete(r.plugins, id)
+	r.mu.Unlock()
+}
+
 // Lookup returns a copy of a registered plugin.
 func (r *Registry) Lookup(id string) (Plugin, bool) {
 	if r == nil {

@@ -15,17 +15,18 @@ npm install
 npm run build
 
 cd ..
+# 标准构建保持轻量，只包含核心与 WASM 插件运行时
 go build -o tide .
 ```
 
-`webui/embed.go` 使用 `//go:embed all:dist`，因此必须先生成 `webui/dist` 再编译 Go。
+`webui/embed.go` 使用 `//go:embed all:dist`，因此必须先生成 `webui/dist` 再编译 Go。也可直接执行 `make build`（轻量标准构建）；需要遗留的编译期官方插件时执行 `make build-official`。
 
 交叉编译示例：
 
 ```bash
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o tide-linux-amd64 .
 
-# 官方 Hub 构建（包含图片压缩、邮件模板与 WHOIS 插件）
+# 遗留编译期插件构建（可选，包含图片压缩、邮件模板与 WHOIS 插件）
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags official -o tide-linux-amd64 .
 ```
 
@@ -37,7 +38,8 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags official -o tide-linux-amd6
 ├── data/
 │   ├── config.json    # 安装后生成，含会话密钥，权限 600
 │   ├── tide.db        # SQLite 数据库
-│   └── uploads/       # 上传文件
+│   ├── uploads/       # 上传文件
+│   └── plugins/       # 运行时安装的 WASM 插件（可选）
 └── .admin-initial     # 可选：首装管理员信息（自行妥善保管）
 ```
 

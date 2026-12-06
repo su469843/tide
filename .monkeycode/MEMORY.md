@@ -22,6 +22,11 @@ This file records user instructions, preferences, and teachings for reference in
 - Instructions:
   - 每完成一个需求或独立功能批次后，直接提交、推送并部署到生产，无需另行等待 Git 操作确认。
 
+- Date: 2026-12-06
+- Context: 讨论通知/群聊/私信聚合与插件架构方向
+- Instructions:
+  - 插件只接受 WASM 沙盒形式安装，不再把整套插件编译进系统；标准构建保持轻量，编译期官方插件仅作为可选遗留路径，新增插件一律走沙盒。
+
 ### Project Knowledge Entry
 
 - Date: 2026-12-02

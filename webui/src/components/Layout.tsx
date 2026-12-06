@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom"
 import {
   Search,
@@ -11,7 +11,6 @@ import {
   Shield,
   Home,
   X,
-  Bell,
   Bookmark,
   Hash,
   LayoutGrid,
@@ -54,31 +53,31 @@ export function Layout() {
   const isAdmin = pathname.startsWith("/admin")
   const [searchOpen, setSearchOpen] = useState(false)
   const [unread, setUnread] = useState(0)
-  const unreadFetchedFor = useRef<number | null>(null)
+  const [dmUnread, setDmUnread] = useState(0)
 
   useEffect(() => {
     if (!user || isAuthPage) {
       setUnread(0)
-      unreadFetchedFor.current = null
+      setDmUnread(0)
       return
     }
-    const onNotifications = pathname === "/notifications"
-    if (unreadFetchedFor.current === user.id && !onNotifications) return
-
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      api<{ unread: number }>("/notifications/unread", { signal: controller.signal })
-        .then((d) => {
-          unreadFetchedFor.current = user.id
-          setUnread(d.unread || 0)
-        })
-        .catch(() => {})
+      Promise.all([
+        api<{ unread: number }>("/notifications/unread", { signal: controller.signal }).catch(() => null),
+        api<{ items: { unread: number }[] }>("/messages/threads", { signal: controller.signal }).catch(() => null),
+      ]).then(([notice, threads]) => {
+        setUnread(notice?.unread || 0)
+        setDmUnread((threads?.items || []).reduce((sum, item) => sum + (item.unread || 0), 0))
+      })
     }, 300)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
   }, [user, pathname, isAuthPage])
+
+  const totalUnread = unread + dmUnread
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -125,7 +124,7 @@ export function Layout() {
               首页
             </NavLink>
             <NavLink to="/chat" className={navLink}>
-              广场
+              消息
             </NavLink>
             <NavLink to="/about" className={navLink}>
               关于
@@ -180,15 +179,10 @@ export function Layout() {
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/chat" className="flex items-center">
-                    <MessageCircle className="size-4" /> 群聊与私信
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/notifications" className="flex items-center">
-                    <Bell className="size-4" /> 通知
-                    {unread > 0 && (
+                    <MessageCircle className="size-4" /> 消息
+                    {totalUnread > 0 && (
                       <span className="ml-auto rounded-full bg-coral px-1.5 font-mono text-[10px] leading-4 text-white">
-                        {unread}
+                        {totalUnread > 99 ? "99+" : totalUnread}
                       </span>
                     )}
                   </Link>
@@ -304,7 +298,7 @@ function MobileNav() {
   const allItems: { key: string; label: string; icon: typeof Home; to: string }[] = [
     { key: "home", label: "首页", icon: Home, to: "/" },
     { key: "compose", label: "发帖", icon: PenLine, to: user ? "/new" : "/login?next=/new" },
-    { key: "chat", label: "广场", icon: MessageCircle, to: user ? "/chat" : "/login?next=/chat" },
+    { key: "chat", label: "消息", icon: MessageCircle, to: user ? "/chat" : "/login?next=/chat" },
     { key: "tags", label: "标签", icon: Hash, to: "/tags" },
     { key: "bookmarks", label: "收藏", icon: Bookmark, to: user ? "/bookmarks" : "/login?next=/bookmarks" },
     { key: "me", label: "我的", icon: UserIcon, to: user ? `/u/${user.id}` : "/login" },

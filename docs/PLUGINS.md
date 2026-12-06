@@ -1,14 +1,15 @@
 # 扩展与插件
 
-潮汐 Tide 的定位是单二进制社区。扩展遵循一个原则：通用能力进核心，场景能力走编译期插件，视觉差异交给主题。
+潮汐 Tide 的定位是单二进制社区。扩展遵循一个原则：通用能力进核心，场景能力走 WASM 沙盒插件，视觉差异交给主题。编译期 Go 插件仅作为遗留路径保留，不再新增。
 
 ## 安全边界
 
-- 插件是 Go 包，必须随 Tide 源码一起编译进二进制。
-- 不支持运行时上传、下载、加载第三方代码，不接受远程 JavaScript 或动态库。
+- 插件分两种形态：官方 Go 插件随 Tide 源码编译进二进制；第三方代码插件以 WASM 模块在沙盒内运行，可通过应用中心在运行时安装，无需重编译。
+- 不加载远程 JavaScript、动态库或本机原生进程；WASM 模块由 wazero 纯 Go 解释执行，宿主仅暴露受控的 JSON 调用约定。
 - 插件停用后，其 `/api/plugins/{id}/*` 路由统一返回 JSON 404，核心论坛仍可完整使用。
 - 插件不得改写核心表结构；需要存储时使用独立表并以 `plugin_` 前缀命名，或写入 `settings`。
 - 插件失败不得中断核心写操作；强一致校验应显式返回错误。
+- WASM 插件受运行时内存上限（16MiB）、单次调用超时、请求/响应体积与并发数限制；超限直接返回错误，不影响宿主进程。
 
 ## 当前实现
 
@@ -118,15 +119,67 @@ if err := example.Register(s.plugins); err != nil {
 | `domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文可注册域名追加 WHOIS 图标，点击在站内弹窗查询 RDAP 注册信息（需 Tide 0.9.10+） |
 | `music-search` | 音乐搜索 | 路由 | 聚合 QQ/网易云/酷我/酷狗/咪咕/汽水音乐，提供 `GET /api/plugins/music-search/{search,song,url,lyric,platforms}`，服务端缓存与限速；帖子通过 `[music](平台:歌曲ID)` 渲染播放器与同步歌词 |
 
-官方构建命令：
+编译期官方插件（遗留）：
 
 ```bash
-go build -tags official -trimpath -o tide .
+# 默认标准构建不包含以下插件；仅在需要时显式开启 official
+make build-official
 ```
 
-以上插件默认关闭。管理员在应用中心详情页点击「一键安装」即启用（`POST /api/plugins/app-center/apps/{slug}/install`），立即生效，无需手动部署或重编译；「停用」为对应 `uninstall`。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。`music-search` 启用后其路由才可访问，禁用时前端播放器会提示插件不可用。
+以上插件默认关闭，且仅在 `official` 构建中存在。管理员在应用中心详情页点击「一键安装」即启用（`POST /api/plugins/app-center/apps/{slug}/install`），立即生效，无需手动部署或重编译；「停用」为对应 `uninstall`。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。`music-search` 启用后其路由才可访问，禁用时前端播放器会提示插件不可用。
+
+> 方向：后续插件统一走下方 WASM 沙盒，不再新增编译期 Go 插件，避免安装体积与编译时间随插件数量增长。`official` 标签只用于仍需复用重依赖的遗留插件，开源默认构建保持轻量。
 
 官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明，用于审阅与二进制的 `-tags official` 构建。一键安装只翻转已编译插件的启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
+
+## WASM 运行时插件
+
+除编译期 Go 插件外，Tide 支持上传 WASM 模块热安装，运行在基于 wazero 的纯 Go 沙盒中，不需要重启或重新编译。相关实现位于 `internal/plugin/wasmrt`，安装目录为 `data/plugins/<id>/`。
+
+磁盘结构：
+
+```text
+data/plugins/<id>/
+  manifest.json   插件清单
+  plugin.wasm     模块（文件名由 manifest.entry 指定，必须位于同目录且以 .wasm 结尾）
+```
+
+清单示例：
+
+```json
+{
+  "id": "hello-wasm",
+  "name": "Hello WASM",
+  "version": "1.0.0",
+  "description": "示例插件",
+  "entry": "plugin.wasm",
+  "navigation": { "label": "示例", "path": "/hello-wasm" },
+  "hooks": ["topic.created"],
+  "limits": { "timeoutMs": 100, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 2 }
+}
+```
+
+`id` 仅允许小写字母、数字与短横线。内存上限为运行时全局 16MiB，清单中的 `memoryPages` 不得高于该上限；`timeoutMs` 最大 5000，并发数最大 16。
+
+宿主 ABI（固定导出）：
+
+| 导出 | 签名 | 说明 |
+| --- | --- | --- |
+| `memory` | 线性内存 | 请求与响应缓冲区 |
+| `tide_alloc` | `(i32 size) -> i32` | 在内存中分配 `size` 字节并返回偏移 |
+| `tide_handle` | `(i32 ptr, i32 len) -> i32` | 处理一次调用，返回响应缓冲区偏移 |
+
+每次调用都是全新模块实例。宿主把 JSON 请求写入 `tide_alloc` 返回的偏移，调用 `tide_handle`；返回值指向一个缓冲区，前 4 字节为小端 `u32` 响应长度，随后是 JSON 响应。请求信封字段：`kind`（`http`/`hook`/`health`）、`method`、`path`、`query`、`headers`、`body`、`name`、`payload`。响应信封字段：`status`、`headers`、`body`、`bodyBase64`、`result`、`error`、`ok`。插件返回非空 `error` 时，HTTP 路由响应 502，钩子调用返回错误。
+
+管理接口（需要 `apps.manage` 权限）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/admin/plugins/runtime` | 列出运行时插件及启用状态 |
+| `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，字段 `manifest` 与 `module`，安装或覆盖同名插件并立即启用 |
+| `DELETE` | `/api/admin/plugins/runtime/{id}` | 停用并注销运行时插件，保留磁盘文件以便恢复 |
+
+管理员也可在「应用管理 → 内置扩展」底部直接上传安装与卸载。
 
 ## 官方应用「社区脉搏」
 
@@ -141,6 +194,6 @@ go build -tags official -trimpath -o tide .
 - 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
 - 插件按形态分层扩展，避免随数量增长反复重编核心二进制：
   - 声明式插件（主题、邮件模板、WHOIS 链接规则等）用清单 + 模板/规则描述，运行时安装，覆盖增长主力。
-  - 代码插件走 WASM 沙盒运行时（版本化宿主 API、资源限制），未就绪前应用中心显示「运行能力未就绪」。
+  - 代码插件走 WASM 沙盒运行时（版本化宿主 API、资源限制），已支持运行时上传安装；后续补充更完整的宿主能力与签名校验。
   - 依赖重库的官方插件（如图片压缩）保留 `official` 构建或转 WASM 模块，数量受控。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

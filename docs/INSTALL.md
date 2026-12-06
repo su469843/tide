@@ -33,10 +33,14 @@ npm run build
 
 # 构建内嵌前端资源的 Go 二进制
 cd ..
+# 标准构建保持轻量，只包含核心与 WASM 插件运行时
 go build -trimpath -o tide .
 
-# 官方 Hub 构建（包含 official 标签插件）
-go build -tags official -trimpath -o tide .
+# 也可使用 Makefile（默认轻量构建）
+make build
+
+# 如需遗留的编译期官方插件（音乐、邮件模板、WHOIS、图片压缩），显式开启 official
+make build-official
 ```
 
 启动前检查：

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { ArrowLeft, MessageCircle, Send, Users } from "lucide-react"
+import { ArrowLeft, Bell, MessageCircle, Send, Users } from "lucide-react"
 import { api } from "@/lib/api"
 import type { ChatMessage, DirectMessage, DirectThread } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -9,10 +9,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { UserAvatar } from "@/components/UserAvatar"
 import { Empty } from "@/components/Empty"
 import { Spinner } from "@/components/Spinner"
+import { NotificationsPanel } from "@/components/NotificationsPanel"
 import { displayName, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-type Tab = "hall" | "dm"
+type Tab = "notice" | "hall" | "dm"
 
 export function ChatPage() {
   const { user } = useApp()
@@ -20,7 +21,8 @@ export function ChatPage() {
   const selectedParam = Number(params.get("dm") || 0)
   const selected = Number.isFinite(selectedParam) && selectedParam > 0 ? selectedParam : 0
   const msgParam = Number(params.get("msg") || 0)
-  const [tab, setTab] = useState<Tab>(selected ? "dm" : "hall")
+  const tabParam = params.get("tab")
+  const [tab, setTab] = useState<Tab>(selected ? "dm" : tabParam === "notice" ? "notice" : "hall")
   const [hall, setHall] = useState<ChatMessage[]>([])
   const [threads, setThreads] = useState<DirectThread[]>([])
   const [messages, setMessages] = useState<DirectMessage[]>([])
@@ -135,6 +137,25 @@ export function ChatPage() {
     setTarget(null)
   }
 
+  function selectTab(next: Tab) {
+    setTab(next)
+    const nextParams = new URLSearchParams(params)
+    let changed = false
+    if (next !== "dm" && nextParams.has("dm")) {
+      nextParams.delete("dm")
+      changed = true
+    }
+    if (next !== "notice" && nextParams.has("tab")) {
+      nextParams.delete("tab")
+      changed = true
+    }
+    if (next === "notice" && nextParams.get("tab") !== "notice") {
+      nextParams.set("tab", "notice")
+      changed = true
+    }
+    if (changed) setParams(nextParams, { replace: true })
+  }
+
   async function send() {
     const body = input.trim()
     if (!body || sending) return
@@ -162,8 +183,8 @@ export function ChatPage() {
   if (!user) {
     return (
       <Empty
-        title="登录后参与群聊与私信"
-        description="和社区成员实时交流，私信仅双方可见。"
+        title="登录后查看消息"
+        description="通知、群聊与私信都集中在这里，登录后即可查看。"
         action={
           <Button asChild size="sm">
             <Link to={`/login?next=${encodeURIComponent("/chat")}`}>登录</Link>
@@ -177,8 +198,8 @@ export function ChatPage() {
     <div className="mx-auto w-full max-w-[980px]">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight">广场</h1>
-          <p className="mt-1 text-xs text-muted-foreground">全站群聊与站内私信</p>
+          <h1 className="text-[26px] font-semibold tracking-tight">消息</h1>
+          <p className="mt-1 text-xs text-muted-foreground">通知、群聊与私信集中在这里</p>
         </div>
         <Button variant="ghost" size="sm" asChild className="-mr-2">
           <Link to="/">
@@ -187,30 +208,42 @@ export function ChatPage() {
         </Button>
       </div>
 
-      <div className="mt-5 grid overflow-hidden rounded-xl border border-border lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className={cn("border-border lg:border-r", selected ? "hidden lg:block" : "block")}>
-          <div className="grid grid-cols-2 gap-1 border-b border-border p-2">
-            <button
-              onClick={() => setTab("hall")}
-              className={cn(
-                "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm transition-colors",
-                tab === "hall" ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
-              )}
-            >
-              <Users className="size-4" /> 群聊大厅
-            </button>
-            <button
-              onClick={() => setTab("dm")}
-              className={cn(
-                "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm transition-colors",
-                tab === "dm" ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
-              )}
-            >
-              <MessageCircle className="size-4" /> 私信
-            </button>
-          </div>
+      <div className="mt-5 grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1.5">
+        <button
+          onClick={() => selectTab("notice")}
+          className={cn(
+            "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm transition-colors",
+            tab === "notice" ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
+          )}
+        >
+          <Bell className="size-4" /> 通知
+        </button>
+        <button
+          onClick={() => selectTab("hall")}
+          className={cn(
+            "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm transition-colors",
+            tab === "hall" ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
+          )}
+        >
+          <Users className="size-4" /> 群聊
+        </button>
+        <button
+          onClick={() => selectTab("dm")}
+          className={cn(
+            "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm transition-colors",
+            tab === "dm" ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
+          )}
+        >
+          <MessageCircle className="size-4" /> 私信
+        </button>
+      </div>
 
-          {tab === "dm" ? (
+      {tab === "notice" ? (
+        <NotificationsPanel compact />
+      ) : (
+        <div className="mt-4 grid overflow-hidden rounded-xl border border-border lg:grid-cols-[280px_minmax(0,1fr)]">
+          <aside className={cn("border-border lg:border-r", selected ? "hidden lg:block" : "block")}>
+            {tab === "dm" ? (
             <div className="max-h-[calc(100dvh-260px)] min-h-[260px] overflow-y-auto lg:max-h-[560px]">
               {threads.length === 0 ? (
                 <p className="px-4 py-8 text-center text-xs text-muted-foreground">还没有私信，去个人主页发起对话。</p>
@@ -370,7 +403,8 @@ export function ChatPage() {
             <p className="mt-1 text-right text-[10px] text-muted-foreground">Shift + Enter 换行</p>
           </div>
         </section>
-      </div>
+        </div>
+      )}
     </div>
   )
 }
