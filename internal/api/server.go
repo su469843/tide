@@ -266,6 +266,8 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermSettings)).Put("/admin/security", s.adminUpdateSecurity)
 				adm.With(perm(store.PermSettings)).Get("/admin/settings", s.getSettings)
 				adm.With(perm(store.PermSettings)).Put("/admin/settings", s.updateSettings)
+				adm.With(perm(store.PermSettings)).Get("/admin/economy", s.getEconomy)
+				adm.With(perm(store.PermSettings)).Put("/admin/economy", s.updateEconomy)
 				adm.With(perm(store.PermSettings)).Post("/admin/settings/mail/test", s.testMail)
 				adm.With(perm(store.PermSettings)).Get("/admin/cache", s.adminGetCache)
 				adm.With(perm(store.PermSettings)).Put("/admin/cache", s.adminUpdateCache)

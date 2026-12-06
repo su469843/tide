@@ -342,10 +342,6 @@ func (s *Server) createRedPacket(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "主题不存在")
 		return
 	}
-	if topic.UserID != u.ID && !u.HasPermission(store.PermContent) {
-		fail(w, http.StatusForbidden, "只有主题作者可以发红包")
-		return
-	}
 	var req struct {
 		Coins   int    `json:"coins"`
 		Count   int    `json:"count"`

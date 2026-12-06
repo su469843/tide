@@ -46,7 +46,6 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
   const [celebrate, setCelebrate] = useState<number | null>(null)
 
   const isAuthor = !!user && user.id === authorId
-  const canManage = !!user && (user.id === authorId || user.permissions?.includes("*") || user.permissions?.includes("content.manage"))
 
   function load() {
     api<{ items: RedPacket[] }>(`/topics/${topicId}/redpackets`)
@@ -137,19 +136,26 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
     }
   }
 
-  if (packets.length === 0 && tips.length === 0 && !canManage) return null
+  if (packets.length === 0 && tips.length === 0 && !user) return null
 
   return (
     <section className="mt-6">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="inline-flex items-center gap-1.5 text-[13px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
           <Gift className="size-4" /> 金币红包
         </h2>
-        {canManage && (
-          <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setOpen(true)}>
-            <Plus className="size-3.5" /> 发红包
-          </Button>
-        )}
+        <div className="flex items-center gap-1.5">
+          {user && !isAuthor && (
+            <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setTipOpen(true)}>
+              <HandCoins className="size-3.5" /> 打赏
+            </Button>
+          )}
+          {user && (
+            <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setOpen(true)}>
+              <Plus className="size-3.5" /> {isAuthor ? "发红包" : "赞助红包"}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -201,17 +207,10 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
       </div>
 
       <div className="mt-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-            <HandCoins className="size-4" /> 打赏
-            {tipTotal > 0 && <span className="text-[11px] font-normal text-muted-foreground">共 {tipTotal} 金币</span>}
-          </h3>
-          {user && !isAuthor && (
-            <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setTipOpen(true)}>
-              <HandCoins className="size-3.5" /> 打赏作者
-            </Button>
-          )}
-        </div>
+        <h3 className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+          <HandCoins className="size-4" /> 打赏
+          {tipTotal > 0 && <span className="text-[11px] font-normal text-muted-foreground">共 {tipTotal} 金币</span>}
+        </h3>
         {tips.length > 0 ? (
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {tips.slice(0, 12).map((t) => (
@@ -230,8 +229,12 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>发金币红包</DialogTitle>
-            <DialogDescription>红包从钱包金币中扣除，24 小时内有效，每位成员限领一次。</DialogDescription>
+            <DialogTitle>{isAuthor ? "发金币红包" : "赞助金币红包"}</DialogTitle>
+            <DialogDescription>
+              {isAuthor
+                ? "红包从钱包金币中扣除，24 小时内有效，每位成员限领一次。"
+                : "赞助红包会从你的钱包金币中扣除，供其他成员领取，帮你把帖子推给更多人。"}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
