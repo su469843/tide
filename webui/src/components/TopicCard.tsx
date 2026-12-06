@@ -17,6 +17,7 @@ const feedItemStyle: CSSProperties = {
 export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
   const feedImages = useFeedImages()
   const excerpt = (topic.rawBody || "")
+    .replace(/\[toc\]/gi, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, " ")

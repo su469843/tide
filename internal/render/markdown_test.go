@@ -90,3 +90,21 @@ func TestImagesUseLazyLoading(t *testing.T) {
 		}
 	}
 }
+
+func TestPlainTextStripsTOCMarker(t *testing.T) {
+	cases := []string{
+		"Intro\n\n[toc]\n\n## First\n\nBody",
+		"[TOC]\nHello world",
+		"Before [ToC] after",
+	}
+	for _, src := range cases {
+		out := PlainText(src)
+		lower := strings.ToLower(out)
+		if strings.Contains(lower, "toc") {
+			t.Fatalf("PlainText should strip [toc] marker, got %q for src %q", out, src)
+		}
+	}
+	if out := PlainText("Intro\n\n[toc]\n\n## First\n\nBody"); !strings.Contains(out, "Intro") || !strings.Contains(out, "Body") {
+		t.Fatalf("PlainText should keep real content, got %q", out)
+	}
+}

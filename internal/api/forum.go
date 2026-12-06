@@ -3,6 +3,7 @@ package api
 import (
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -173,12 +174,15 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 
 const topicListBodyLimit = 320
 
+var tocMarkerRe = regexp.MustCompile(`(?i)\[toc\]`)
+
 func trimTopicForList(t *store.Topic, trimBody bool) {
 	if t.Cover == "" {
 		t.Cover = firstImageURL(t.RawBody)
 	}
 	if trimBody {
-		t.RawBody = truncateRunes(t.RawBody, topicListBodyLimit)
+		body := tocMarkerRe.ReplaceAllString(t.RawBody, " ")
+		t.RawBody = truncateRunes(body, topicListBodyLimit)
 	}
 	t.BodyHTML = ""
 }

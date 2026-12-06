@@ -195,6 +195,8 @@ func StripHidden(src string, o Options) string {
 
 func PlainText(src string) string {
 	src = StripHidden(src, Options{})
+	// 剔除 [toc] 目录短代码，避免摘要出现 toc 字样
+	src = tocRe.ReplaceAllString(src, " ")
 	src = mediaRe.ReplaceAllString(src, " ")
 	src = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`).ReplaceAllString(src, "")
 	src = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`).ReplaceAllString(src, "$1")
