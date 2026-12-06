@@ -18,6 +18,7 @@ import (
 
 	"github.com/hk0/tide/internal/api"
 	"github.com/hk0/tide/internal/config"
+	"github.com/hk0/tide/internal/jobs"
 	"github.com/hk0/tide/internal/store"
 )
 
@@ -47,6 +48,12 @@ func main() {
 	}
 
 	srv := api.New(cfg, db)
+
+	jobsCtx, cancelJobs := context.WithCancel(context.Background())
+	defer cancelJobs()
+	if cfg.Installed {
+		jobs.Start(jobsCtx, srv.DB())
+	}
 
 	if !cfg.Installed && os.Getenv("TIDE_AUTO_INSTALL") == "1" {
 		name := envOr("TIDE_SITE_NAME", "潮汐社区")
@@ -84,6 +91,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
+	cancelJobs()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = httpSrv.Shutdown(ctx)

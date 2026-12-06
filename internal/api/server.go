@@ -146,17 +146,20 @@ func (s *Server) Router() http.Handler {
 		"application/javascript", "application/json", "image/svg+xml",
 	))
 
+	r.Use(metricsMiddleware)
+
 	r.Route("/api", func(api chi.Router) {
 		api.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
 			ok(w, map[string]any{"status": "up"})
 		})
+		api.Get("/readyz", s.readyz)
 
 		api.Get("/install/status", s.installStatus)
 		api.Post("/install/test", s.installTest)
 		api.Post("/install/run", s.installRun)
 
 		api.Group(func(pub chi.Router) {
-			pub.Use(s.loadUser)
+			pub.Use(s.loadUser, s.opsGate)
 
 			pub.Get("/site", s.siteInfo)
 			pub.Handle("/plugins/{id}/*", http.HandlerFunc(s.servePlugin))
@@ -203,6 +206,8 @@ func (s *Server) Router() http.Handler {
 				auth.Post("/reports", s.createReport)
 				auth.Put("/auth/profile", s.updateProfile)
 				auth.Post("/auth/password", s.changePassword)
+				auth.Get("/account/export", s.exportAccount)
+				auth.Post("/account/delete", s.deleteAccount)
 			})
 
 			pub.Group(func(adm chi.Router) {
@@ -254,6 +259,7 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermReports)).Put("/admin/reports/{id}", s.adminUpdateReport)
 				adm.With(perm(store.PermReports)).Delete("/admin/reports/{id}", s.adminDeleteReport)
 				adm.With(perm(store.PermAudit)).Get("/admin/audit", s.adminAudit)
+				adm.With(s.requireAdminAccess).Get("/admin/metrics", s.metrics)
 				adm.With(perm(store.PermContent)).Get("/admin/moderation", s.adminGetModeration)
 				adm.With(perm(store.PermContent)).Put("/admin/moderation", s.adminUpdateModeration)
 				adm.With(perm(store.PermContent)).Post("/admin/moderation/test", s.adminTestModeration)
@@ -285,6 +291,7 @@ func (s *Server) Router() http.Handler {
 	r.Get("/llms.txt", s.llmsTxt)
 	r.Get("/feed.xml", s.rssFeed)
 	r.Get("/rss.xml", s.rssFeed)
+	r.Route("/api/admin/debug/pprof", s.mountPprof)
 	r.NotFound(s.serveSPA)
 	return r
 }

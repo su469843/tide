@@ -166,10 +166,21 @@ systemctl restart tide
 ## SQLite 备份
 
 ```bash
+# 一次性快照
 sqlite3 /opt/tide/data/tide.db ".backup '/opt/backup/tide-$(date +%F).db'"
+
+# 推荐：使用脚本，同时备份数据库与附件，并按份数自动清理
+./scripts/backup.sh /opt/tide /opt/backup 14
 ```
 
 在线备份请使用 `.backup`，不要直接复制正在写入的数据库文件。
+SQLite 默认已开启 WAL 与 busy_timeout，读写可并发，备份期间无需停站。
+
+crontab 每日 03:30 执行：
+
+```
+30 3 * * * /opt/tide/scripts/backup.sh /opt/tide /opt/backup 14 >> /var/log/tide-backup.log 2>&1
+```
 
 迁移到 MySQL/PostgreSQL 时，修改 `data/config.json` 的 `db.driver` 与 `db.dsn` 后重启，首次启动会建表，但历史数据需自行迁移。
 
@@ -195,7 +206,36 @@ journalctl -u tide -n 100 --no-pager
 ## 健康检查
 
 ```bash
+# 进程存活探针
 curl -fsS http://127.0.0.1:3910/api/health
+
+# 真实就绪探针：检查数据库连通性与上传目录可写
+curl -fsS http://127.0.0.1:3910/api/readyz
 ```
+
+`/api/readyz` 返回 503 时说明依赖异常，反向代理应摘除该节点流量。
+
+## 维护模式
+
+升级前可在「后台 - 系统设置」开启维护模式：非管理员 API 请求返回 503，站点信息与登录接口保持可用，便于安全替换二进制与数据库迁移。管理员账号不受影响。
+
+## 指标与性能剖析
+
+- `/api/admin/metrics`：管理员会话可访问，输出 Prometheus 文本格式（HTTP 状态码计数、进程运行时长、goroutine、堆内存）。
+- `/api/admin/debug/pprof`：管理员会话可访问的 Go 性能剖析端点。
+
+## 数据保留策略
+
+后台「系统设置」中可配置：
+- **软删除保留天数**：到期后自动物理清理，0 表示永久保留。
+- **审计日志保留天数**：默认 365 天。
+
+内置后台调度器每小时执行清理，同时清理过期会话与邮箱令牌。
+
+## 安全风控
+
+后台「系统设置」中可配置：
+- **IP 封禁列表**：逗号分隔，支持 `10.0.*` 通配段，封禁来源请求返回 403。
+- **邮箱域名黑名单**：注册时拦截，支持 `*.spam.ru` 通配后缀。
 
 返回 `{"ok":true,"data":{"status":"up"}}` 即正常。

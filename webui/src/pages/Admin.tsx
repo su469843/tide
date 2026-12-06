@@ -246,6 +246,12 @@ export function AdminPage() {
     avatarMode: "cartoon",
     avatarCustom: "",
     registrationOpen: true,
+    maintenance: false,
+    timezone: "Asia/Shanghai",
+    bannedIps: "",
+    blockedEmailDomains: "",
+    retentionDays: "0",
+    auditRetentionDays: "365",
     seoTitle: "",
     seoDescription: "",
     seoKeywords: "",
@@ -279,6 +285,12 @@ export function AdminPage() {
         avatarMode: "cartoon",
         avatarCustom: "",
         registrationOpen: true,
+        maintenance: false,
+        timezone: "Asia/Shanghai",
+        bannedIps: "",
+        blockedEmailDomains: "",
+        retentionDays: "0",
+        auditRetentionDays: "365",
         seoTitle: "",
         seoDescription: "",
         seoKeywords: "",
@@ -305,6 +317,12 @@ export function AdminPage() {
               avatarMode: string
               avatarCustom: string
               registrationOpen: boolean
+              maintenance: boolean
+              timezone: string
+              bannedIps: string
+              blockedEmailDomains: string
+              retentionDays: string
+              auditRetentionDays: string
               seoTitle: string
               seoDescription: string
               seoKeywords: string
@@ -2616,6 +2634,12 @@ function SettingsSection({
     avatarMode: string
     avatarCustom: string
     registrationOpen: boolean
+    maintenance: boolean
+    timezone: string
+    bannedIps: string
+    blockedEmailDomains: string
+    retentionDays: string
+    auditRetentionDays: string
     seoTitle: string
     seoDescription: string
     seoKeywords: string
@@ -2637,6 +2661,12 @@ function SettingsSection({
     avatarMode: string
     avatarCustom: string
     registrationOpen: boolean
+    maintenance: boolean
+    timezone: string
+    bannedIps: string
+    blockedEmailDomains: string
+    retentionDays: string
+    auditRetentionDays: string
     seoTitle: string
     seoDescription: string
     seoKeywords: string
@@ -3260,6 +3290,45 @@ function SettingsSection({
                   <span className="mt-0.5 block text-xs text-muted-foreground">关闭后，注册入口将提示站点暂停接受新成员。</span>
                 </span>
               </label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5">
+                <input
+                  type="checkbox"
+                  checked={settings.maintenance}
+                  onChange={(e) => setSettings({ ...settings, maintenance: e.target.checked })}
+                  className="mt-0.5 size-4 rounded border-border accent-[var(--primary)]"
+                />
+                <span>
+                  <span className="block text-sm font-medium">维护模式</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">开启后非管理员 API 请求返回 503，站点信息与登录保持可用，便于安全升级。</span>
+                </span>
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="timezone">站点时区</Label>
+                  <input id="timezone" value={settings.timezone} onChange={(e) => setSettings({ ...settings, timezone: e.target.value })} placeholder="Asia/Shanghai" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:outline-none" />
+                  <p className="text-xs text-muted-foreground">签到与统计按此时区计算，例如 Asia/Shanghai、UTC。</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="retentionDays">软删除保留天数</Label>
+                  <input id="retentionDays" value={settings.retentionDays} onChange={(e) => setSettings({ ...settings, retentionDays: e.target.value })} placeholder="0 = 永久保留" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:outline-none" />
+                  <p className="text-xs text-muted-foreground">到期自动物理清理，0 表示永久保留。</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bannedIps">IP 封禁列表</Label>
+                  <input id="bannedIps" value={settings.bannedIps} onChange={(e) => setSettings({ ...settings, bannedIps: e.target.value })} placeholder="1.2.3.4,10.0.*" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:outline-none" />
+                  <p className="text-xs text-muted-foreground">逗号分隔，支持 10.0.* 通配段。</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="blockedEmailDomains">邮箱域名黑名单</Label>
+                  <input id="blockedEmailDomains" value={settings.blockedEmailDomains} onChange={(e) => setSettings({ ...settings, blockedEmailDomains: e.target.value })} placeholder="tempmail.com,*.spam.ru" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:outline-none" />
+                  <p className="text-xs text-muted-foreground">注册时拦截，支持通配后缀。</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="auditRetentionDays">审计日志保留天数</Label>
+                  <input id="auditRetentionDays" value={settings.auditRetentionDays} onChange={(e) => setSettings({ ...settings, auditRetentionDays: e.target.value })} placeholder="365" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:outline-none" />
+                  <p className="text-xs text-muted-foreground">到期自动清理，默认 365 天。</p>
+                </div>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="avatarMode">新用户默认头像</Label>
                 <select

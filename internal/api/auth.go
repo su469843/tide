@@ -213,6 +213,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Username = trim(req.Username)
 	req.Email = strings.ToLower(trim(req.Email))
+	if blocked := s.blockedEmailDomain(req.Email); blocked != "" {
+		fail(w, http.StatusForbidden, "该邮箱域名已被管理员限制注册")
+		return
+	}
 	if !usernameRe.MatchString(req.Username) {
 		fail(w, http.StatusBadRequest, "用户名需为 2-24 位中英文、数字、下划线或短横线")
 		return

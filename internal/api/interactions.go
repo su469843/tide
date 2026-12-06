@@ -109,10 +109,10 @@ func claimedKey(task store.InteractionTask, day string) string {
 	return day
 }
 
-func buildCheckinTasks(db *gorm.DB, userID uint, cfg interactionSettings, day string) []checkinTask {
+func buildCheckinTasks(db *gorm.DB, userID uint, cfg interactionSettings, day string, loc *time.Location) []checkinTask {
 	var tasks []store.InteractionTask
 	db.Where("enabled = ?", true).Order("position asc, id asc").Find(&tasks)
-	startOfDay, _ := time.ParseInLocation(dateLayout, day, time.Local)
+	startOfDay, _ := time.ParseInLocation(dateLayout, day, loc)
 	out := make([]checkinTask, 0, len(tasks))
 	for _, t := range tasks {
 		since := startOfDay
@@ -149,10 +149,10 @@ func (s *Server) getCheckin(w http.ResponseWriter, r *http.Request) {
 	if u != nil {
 		userID = u.ID
 	}
-	day := time.Now().Format(dateLayout)
+	day := s.now().Format(dateLayout)
 	resp := checkinStatus{
 		Enabled: cfg.Enabled, Mode: cfg.Mode, CaptchaOn: cfg.CaptionOn, Points: cfg.Points,
-		Tasks:   buildCheckinTasks(db, userID, cfg, day),
+		Tasks:   buildCheckinTasks(db, userID, cfg, day, s.siteLoc()),
 		History: []store.CheckIn{},
 	}
 	if resp.Tasks == nil {
@@ -207,21 +207,21 @@ func (s *Server) createCheckin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) settleSessionCheckin(sess *store.Session, userID uint, cfg interactionSettings) (map[string]any, error) {
-	if sess == nil || !cfg.Enabled || cfg.Mode != "auto" || sess.CheckInDay == time.Now().Format(dateLayout) {
+	if sess == nil || !cfg.Enabled || cfg.Mode != "auto" || sess.CheckInDay == s.now().Format(dateLayout) {
 		return nil, nil
 	}
 	res, err := s.settleCheckin(userID, cfg)
 	if err != nil {
 		return nil, err
 	}
-	sess.CheckInDay = time.Now().Format(dateLayout)
+	sess.CheckInDay = s.now().Format(dateLayout)
 	s.DB().Model(&store.Session{}).Where("token = ?", sess.Token).UpdateColumn("check_in_day", sess.CheckInDay)
 	return res, nil
 }
 
 func (s *Server) settleCheckin(userID uint, cfg interactionSettings) (map[string]any, error) {
 	db := s.DB()
-	day := time.Now().Format(dateLayout)
+	day := s.now().Format(dateLayout)
 	var existing store.CheckIn
 	if err := db.Where("user_id = ? AND day = ?", userID, day).First(&existing).Error; err == nil {
 		var balance int
@@ -229,7 +229,7 @@ func (s *Server) settleCheckin(userID uint, cfg interactionSettings) (map[string
 		return map[string]any{"checkedIn": true, "streak": existing.Streak, "todayPoints": existing.Points, "balance": balance, "awarded": []checkinAward{}, "duplicate": true}, nil
 	}
 	streak := 1
-	yesterday := time.Now().AddDate(0, 0, -1).Format(dateLayout)
+	yesterday := s.now().AddDate(0, 0, -1).Format(dateLayout)
 	var prev store.CheckIn
 	if err := db.Where("user_id = ? AND day = ?", userID, yesterday).First(&prev).Error; err == nil {
 		streak = prev.Streak + 1
@@ -250,7 +250,7 @@ func (s *Server) settleCheckin(userID uint, cfg interactionSettings) (map[string
 	awarded := []checkinAward{}
 	var tasks []store.InteractionTask
 	db.Where("enabled = ?", true).Order("position asc, id asc").Find(&tasks)
-	startOfDay, _ := time.ParseInLocation(dateLayout, day, time.Local)
+	startOfDay, _ := time.ParseInLocation(dateLayout, day, s.siteLoc())
 	for _, t := range tasks {
 		since := startOfDay
 		if t.Period == "once" && t.CreatedAt.After(since) {
@@ -274,7 +274,7 @@ func (s *Server) settleCheckin(userID uint, cfg interactionSettings) (map[string
 	s.audit(userID, "interaction.checkin", "user", userID, "每日签到")
 	return map[string]any{
 		"checkedIn": true, "streak": streak, "todayPoints": points, "balance": balance,
-		"awarded": awarded, "tasks": buildCheckinTasks(db, userID, cfg, day),
+		"awarded": awarded, "tasks": buildCheckinTasks(db, userID, cfg, day, s.siteLoc()),
 	}, nil
 }
 
@@ -315,28 +315,28 @@ func (s *Server) adminGetInteractions(w http.ResponseWriter, r *http.Request) {
 	if resp.Recent == nil {
 		resp.Recent = []store.CheckIn{}
 	}
-	today := time.Now().Format(dateLayout)
+	today := s.now().Format(dateLayout)
 	db.Model(&store.CheckIn{}).Where("day = ?", today).Count(&resp.Today.Checkin)
-	db.Model(&store.Topic{}).Where("created_at >= ? AND deleted = ?", startOfDay(today), false).Count(&resp.Today.Topics)
-	db.Model(&store.Post{}).Where("created_at >= ?", startOfDay(today)).Count(&resp.Today.Posts)
+	db.Model(&store.Topic{}).Where("created_at >= ? AND deleted = ?", s.startOfDay(today), false).Count(&resp.Today.Topics)
+	db.Model(&store.Post{}).Where("created_at >= ?", s.startOfDay(today)).Count(&resp.Today.Posts)
 	db.Model(&store.CheckIn{}).Count(&resp.Total.Checkin)
 	db.Model(&store.Topic{}).Where("deleted = ?", false).Count(&resp.Total.Topics)
 	db.Model(&store.Post{}).Count(&resp.Total.Posts)
 	db.Model(&store.CheckIn{}).Distinct("user_id").Count(&resp.Total.Users)
 	db.Model(&store.User{}).Select("COALESCE(SUM(points),0)").Scan(&resp.Total.Points)
 	for i := days - 1; i >= 0; i-- {
-		d := time.Now().AddDate(0, 0, -i).Format(dateLayout)
+		d := s.now().AddDate(0, 0, -i).Format(dateLayout)
 		row := interactionDay{Day: d}
 		db.Model(&store.CheckIn{}).Where("day = ?", d).Count(&row.Checkin)
-		db.Model(&store.Topic{}).Where("created_at >= ? AND created_at < ? AND deleted = ?", startOfDay(d), startOfDay(d).AddDate(0, 0, 1), false).Count(&row.Topics)
-		db.Model(&store.Post{}).Where("created_at >= ? AND created_at < ?", startOfDay(d), startOfDay(d).AddDate(0, 0, 1)).Count(&row.Posts)
+		db.Model(&store.Topic{}).Where("created_at >= ? AND created_at < ? AND deleted = ?", s.startOfDay(d), s.startOfDay(d).AddDate(0, 0, 1), false).Count(&row.Topics)
+		db.Model(&store.Post{}).Where("created_at >= ? AND created_at < ?", s.startOfDay(d), s.startOfDay(d).AddDate(0, 0, 1)).Count(&row.Posts)
 		resp.Days = append(resp.Days, row)
 	}
 	ok(w, resp)
 }
 
-func startOfDay(day string) time.Time {
-	t, _ := time.ParseInLocation(dateLayout, day, time.Local)
+func (s *Server) startOfDay(day string) time.Time {
+	t, _ := time.ParseInLocation(dateLayout, day, s.siteLoc())
 	return t
 }
 

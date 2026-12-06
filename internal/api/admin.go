@@ -41,6 +41,12 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"seoGoogleVerify":  store.GetSetting(db, "site.seo_google_verify", ""),
 		"seoBingVerify":    store.GetSetting(db, "site.seo_bing_verify", ""),
 		"seoNoindex":       store.GetSetting(db, "site.seo_noindex", "false") == "true",
+		"maintenance":        store.GetSetting(db, "site.maintenance", "false") == "true",
+		"timezone":           store.GetSetting(db, "site.timezone", "Asia/Shanghai"),
+		"bannedIps":          store.GetSetting(db, "security.banned_ips", ""),
+		"blockedEmailDomains": store.GetSetting(db, "security.blocked_email_domains", ""),
+		"retentionDays":       store.GetSetting(db, "data.retention_days", "0"),
+		"auditRetentionDays":  store.GetSetting(db, "data.audit_retention_days", "365"),
 		"uploads":          readUploadSettings(db),
 		"visibility":       readContentVisibility(db),
 		"permalink":        readPermalink(db),
@@ -66,6 +72,12 @@ type settingsReq struct {
 	SeoNoindex       bool               `json:"seoNoindex"`
 	Visibility       string             `json:"visibility"`
 	Permalink        string             `json:"permalink"`
+	Maintenance       bool   `json:"maintenance"`
+	Timezone          string `json:"timezone"`
+	BannedIps         string `json:"bannedIps"`
+	BlockedEmailDomains string `json:"blockedEmailDomains"`
+	RetentionDays     string `json:"retentionDays"`
+	AuditRetentionDays string `json:"auditRetentionDays"`
 	Uploads          uploadSettings     `json:"uploads"`
 	SMTP             smtpSettings       `json:"smtp"`
 	EmailAuth        *emailAuthSettings `json:"emailAuth"`
@@ -200,6 +212,14 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "site.avatar_mode", avatarMode)
 	store.SetSetting(db, "site.avatar_custom", avatarCustom)
 	store.SetSetting(db, "site.registration_open", boolStr(req.RegistrationOpen))
+	store.SetSetting(db, "site.maintenance", boolStr(req.Maintenance))
+	if req.Timezone != "" {
+		store.SetSetting(db, "site.timezone", strings.TrimSpace(req.Timezone))
+	}
+	store.SetSetting(db, "security.banned_ips", strings.TrimSpace(req.BannedIps))
+	store.SetSetting(db, "security.blocked_email_domains", strings.ToLower(strings.TrimSpace(req.BlockedEmailDomains)))
+	store.SetSetting(db, "data.retention_days", normalizeRetention(req.RetentionDays, "0"))
+	store.SetSetting(db, "data.audit_retention_days", normalizeRetention(req.AuditRetentionDays, "365"))
 	store.SetSetting(db, "site.seo_title", seoTitle)
 	store.SetSetting(db, "site.seo_description", seoDesc)
 	store.SetSetting(db, "site.seo_keywords", seoKeywords)

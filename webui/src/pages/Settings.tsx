@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, Camera, ShieldCheck, UserRound } from "lucide-react"
+import { ArrowLeft, Camera, Download, ShieldCheck, UserRound, UserX } from "lucide-react"
 import { api } from "@/lib/api"
 import type { User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -23,6 +23,10 @@ export function SettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [cropFile, setCropFile] = useState<File | null>(null)
+
+  const [deletePassword, setDeletePassword] = useState("")
+  const [deleting, setDeleting] = useState(false)
+  const [deleteErr, setDeleteErr] = useState("")
 
   const [oldPassword, setOldPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
@@ -77,6 +81,32 @@ export function SettingsPage() {
       toast.error(err instanceof Error ? err.message : "保存失败")
     } finally {
       setSavingProfile(false)
+    }
+  }
+
+  function exportAccount() {
+    window.location.href = "/api/account/export"
+  }
+
+  async function deleteAccount() {
+    setDeleteErr("")
+    if (!deletePassword) {
+      setDeleteErr("请输入密码确认注销")
+      return
+    }
+    if (!window.confirm("确定注销账号吗？注销后无法恢复，你的昵称与资料将被匿名化，发布的内容保留但归属「已注销用户」。")) {
+      return
+    }
+    setDeleting(true)
+    try {
+      await api("/account/delete", { method: "POST", json: { password: deletePassword } })
+      toast.success("账号已注销")
+      setUser(null)
+      window.location.href = "/"
+    } catch (err) {
+      setDeleteErr(err instanceof Error ? err.message : "注销失败")
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -235,6 +265,44 @@ export function SettingsPage() {
                   {savingPass ? "更新中…" : "更新密码"}
                 </Button>
               </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Download className="size-4 text-muted-foreground" />
+                数据导出
+              </CardTitle>
+              <CardDescription>下载你的资料、主题、回复与收藏（JSON 文件）。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button type="button" variant="outline" className="w-full" onClick={exportAccount}>
+                <Download className="size-4" />
+                导出我的数据
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-destructive/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base text-destructive">
+                <UserX className="size-4" />
+                注销账号
+              </CardTitle>
+              <CardDescription>注销后无法恢复：身份匿名化、全部登录吊销，内容保留并归属「已注销用户」。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="deletePass">登录密码</Label>
+                  <Input id="deletePass" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" />
+                </div>
+                {deleteErr && <p className="text-sm text-destructive">{deleteErr}</p>}
+                <Button type="button" variant="outline" className="w-full border-destructive/50 text-destructive hover:bg-destructive/10" disabled={deleting} onClick={deleteAccount}>
+                  {deleting ? "注销中…" : "注销账号"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>

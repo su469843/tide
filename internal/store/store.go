@@ -2,9 +2,11 @@ package store
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/driver/mysql"
@@ -16,7 +18,11 @@ import (
 )
 
 func Open(c config.DBConfig) (*gorm.DB, error) {
-	gcfg := &gorm.Config{Logger: logger.Default.LogMode(logger.Warn)}
+	gcfg := &gorm.Config{Logger: logger.New(log.New(os.Stderr, "", log.LstdFlags), logger.Config{
+		SlowThreshold:             500 * time.Millisecond,
+		LogLevel:                  logger.Warn,
+		IgnoreRecordNotFoundError: true,
+	})}
 	switch c.Driver {
 	case "sqlite":
 		if dir := filepath.Dir(c.DSN); dir != "" && dir != "." {
@@ -24,7 +30,22 @@ func Open(c config.DBConfig) (*gorm.DB, error) {
 				return nil, err
 			}
 		}
-		return gorm.Open(sqlite.Open(c.DSN), gcfg)
+		// WAL + busy_timeout：允许读写并发，避免并发写入时 SQLITE_BUSY。
+		dsn := c.DSN
+		if !strings.Contains(dsn, "?") {
+			dsn += "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)"
+		}
+		db, err := gorm.Open(sqlite.Open(dsn), gcfg)
+		if err != nil {
+			return nil, err
+		}
+		if sqlDB, err := db.DB(); err == nil {
+			// 多连接下 WAL 读并发安全；busy_timeout 兜底写锁竞争。
+			sqlDB.SetMaxOpenConns(4)
+			sqlDB.SetMaxIdleConns(4)
+			sqlDB.SetConnMaxLifetime(time.Hour)
+		}
+		return db, nil
 	case "mysql":
 		return gorm.Open(mysql.Open(c.DSN), gcfg)
 	case "postgres":
