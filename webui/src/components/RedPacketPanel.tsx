@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
+import type { CSSProperties } from "react"
 import { Link } from "react-router-dom"
-import { Coins, Gift, Loader2, Plus } from "lucide-react"
+import { Coins, Gift, HandCoins, Loader2, Plus } from "lucide-react"
 import { api } from "@/lib/api"
-import type { RedPacket } from "@/lib/types"
+import type { RedPacket, Tip } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -36,12 +37,26 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
   const [claiming, setClaiming] = useState<number | null>(null)
+  const [tips, setTips] = useState<Tip[]>([])
+  const [tipTotal, setTipTotal] = useState(0)
+  const [tipOpen, setTipOpen] = useState(false)
+  const [tipCoins, setTipCoins] = useState("")
+  const [tipMessage, setTipMessage] = useState("")
+  const [tipping, setTipping] = useState(false)
+  const [celebrate, setCelebrate] = useState<number | null>(null)
 
+  const isAuthor = !!user && user.id === authorId
   const canManage = !!user && (user.id === authorId || user.permissions?.includes("*") || user.permissions?.includes("content.manage"))
 
   function load() {
     api<{ items: RedPacket[] }>(`/topics/${topicId}/redpackets`)
       .then((d) => setPackets(d.items || []))
+      .catch(() => {})
+    api<{ items: Tip[]; total: number }>(`/topics/${topicId}/tips`)
+      .then((d) => {
+        setTips(d.items || [])
+        setTipTotal(d.total || 0)
+      })
       .catch(() => {})
   }
 
@@ -88,6 +103,8 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
       const res = await api<{ coins: number }>(`/redpackets/${packet.id}/claim`, { method: "POST" })
       load()
       await refreshUser()
+      setCelebrate(res.coins)
+      window.setTimeout(() => setCelebrate(null), 1900)
       toast.success(`领取成功，获得 ${res.coins} 金币`)
     } catch (e: any) {
       toast.error(e?.message || "领取失败")
@@ -96,7 +113,31 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
     }
   }
 
-  if (packets.length === 0 && !canManage) return null
+  async function createTip() {
+    const amount = Number(tipCoins)
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+      toast.error("打赏金额需为 1-100000 金币")
+      return
+    }
+    setTipping(true)
+    try {
+      await api(`/topics/${topicId}/tips`, {
+        json: { coins: amount, message: tipMessage.trim() },
+      })
+      setTipOpen(false)
+      setTipCoins("")
+      setTipMessage("")
+      load()
+      await refreshUser()
+      toast.success("打赏成功")
+    } catch (e: any) {
+      toast.error(e?.message || "打赏失败")
+    } finally {
+      setTipping(false)
+    }
+  }
+
+  if (packets.length === 0 && tips.length === 0 && !canManage) return null
 
   return (
     <section className="mt-6">
@@ -159,6 +200,33 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
         {packets.length === 0 && <p className="rounded-lg border border-dashed border-border px-4 py-4 text-center text-xs text-muted-foreground">还没有红包</p>}
       </div>
 
+      <div className="mt-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+            <HandCoins className="size-4" /> 打赏
+            {tipTotal > 0 && <span className="text-[11px] font-normal text-muted-foreground">共 {tipTotal} 金币</span>}
+          </h3>
+          {user && !isAuthor && (
+            <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setTipOpen(true)}>
+              <HandCoins className="size-3.5" /> 打赏作者
+            </Button>
+          )}
+        </div>
+        {tips.length > 0 ? (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {tips.slice(0, 12).map((t) => (
+              <span key={t.id} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                <UserAvatar user={t.from} className="size-4" />
+                {displayName(t.from)} {t.coins}
+              </span>
+            ))}
+            {tips.length > 12 && <span className="text-[11px] text-muted-foreground">等 {tips.length} 人</span>}
+          </div>
+        ) : (
+          <p className="mt-1.5 text-[11px] text-muted-foreground">还没有打赏，喜欢这篇内容就支持一下作者。</p>
+        )}
+      </div>
+
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
@@ -192,6 +260,83 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={tipOpen} onOpenChange={setTipOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>打赏作者</DialogTitle>
+            <DialogDescription>打赏会从你的钱包金币中扣除，直接送给作者。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="tip-coins" className="text-xs">打赏金币</Label>
+              <Input
+                id="tip-coins"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={tipCoins}
+                onChange={(e) => setTipCoins(e.target.value)}
+                className="mt-1"
+              />
+              <div className="mt-2 flex gap-2">
+                {[5, 10, 20, 50].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setTipCoins(String(n))}
+                    className="rounded-lg border border-border px-2.5 py-1 text-xs transition-colors hover:bg-secondary"
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="tip-msg" className="text-xs">附言（可选）</Label>
+              <Input
+                id="tip-msg"
+                value={tipMessage}
+                maxLength={120}
+                onChange={(e) => setTipMessage(e.target.value)}
+                placeholder="写点什么鼓励一下"
+                className="mt-1"
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              金币不足？可在 <Link to="/wallet" className="underline underline-offset-2">积分钱包</Link> 用积分兑换。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTipOpen(false)} disabled={tipping}>取消</Button>
+            <Button onClick={createTip} disabled={tipping || !tipCoins}>
+              {tipping && <Loader2 className="size-4 animate-spin" />} 打赏
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {celebrate !== null && (
+        <div className="coin-burst" aria-hidden="true">
+          <div className="coin-burst__card">
+            <Coins className="size-7" />
+            <strong>+{celebrate}</strong>
+            <span className="text-xs opacity-90">金币已到账</span>
+            {Array.from({ length: 8 }).map((_, i) => {
+              const angle = (i / 8) * Math.PI * 2
+              const dx = Math.round(Math.cos(angle) * 64)
+              const dy = Math.round(Math.sin(angle) * 64)
+              return (
+                <span
+                  key={i}
+                  className="coin-burst__spark"
+                  style={{ "--dx": `${dx}px`, "--dy": `${dy}px`, animationDelay: `${i * 30}ms` } as CSSProperties}
+                />
+              )
+            })}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

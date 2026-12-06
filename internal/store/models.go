@@ -453,3 +453,16 @@ type RedPacketClaim struct {
 	CreatedAt time.Time `json:"createdAt"`
 	User      *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
 }
+
+// Tip 记录读者对主题作者的打赏，与「发红包」区分：打赏是给他人内容的馈赠。
+type Tip struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	TopicID   uint      `gorm:"index;not null" json:"topicId"`
+	FromID    uint      `gorm:"index;not null" json:"fromId"`
+	ToID      uint      `gorm:"index;not null" json:"toId"`
+	Coins     int       `gorm:"not null" json:"coins"`
+	Message   string    `gorm:"size:120" json:"message"`
+	CreatedAt time.Time `gorm:"index" json:"createdAt"`
+	From      *User     `gorm:"foreignKey:FromID" json:"from,omitempty"`
+	To        *User     `gorm:"foreignKey:ToID" json:"to,omitempty"`
+}

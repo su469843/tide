@@ -520,3 +520,15 @@ export interface RedPacket {
   sender?: User
   claims?: RedPacketClaim[]
 }
+
+export interface Tip {
+  id: number
+  topicId: number
+  fromId: number
+  toId: number
+  coins: number
+  message: string
+  createdAt: string
+  from?: User
+  to?: User
+}

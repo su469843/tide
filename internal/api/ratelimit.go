@@ -3,6 +3,8 @@ package api
 import (
 	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -56,11 +58,33 @@ func (l *rateLimiter) allow(key string) bool {
 }
 
 func clientKey(r *http.Request) string {
+	if ip := forwardedClientIP(r); ip != "" {
+		return ip
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// forwardedClientIP reads the original client address from the reverse proxy
+// headers. Tide is normally served behind nginx, where RemoteAddr is always
+// the loopback address; without this every visitor would share one bucket.
+func forwardedClientIP(r *http.Request) string {
+	if ip := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); ip != "" {
+		return ip
+	}
+	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
+		return ip
+	}
+	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+		if first, _, ok := strings.Cut(forwarded, ","); ok {
+			return strings.TrimSpace(first)
+		}
+		return strings.TrimSpace(forwarded)
+	}
+	return ""
 }
 
 // rateLimit returns middleware rejecting requests above limit per window,
@@ -70,6 +94,27 @@ func (s *Server) rateLimit(scene string, window time.Duration, limit int) func(h
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !limiter.allow(scene + "|" + clientKey(r)) {
+				w.Header().Set("Retry-After", strconv.Itoa(int(window.Seconds())))
+				fail(w, http.StatusTooManyRequests, "操作过于频繁，请稍后再试")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// rateLimitUser keys authenticated writes by user ID so visitors behind the
+// same proxy or NAT do not exhaust a shared bucket.
+func (s *Server) rateLimitUser(scene string, window time.Duration, limit int) func(http.Handler) http.Handler {
+	limiter := newRateLimiter(window, limit)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			key := clientKey(r)
+			if u := currentUser(r); u != nil {
+				key = "u:" + strconv.FormatUint(uint64(u.ID), 10)
+			}
+			if !limiter.allow(scene + "|" + key) {
+				w.Header().Set("Retry-After", strconv.Itoa(int(window.Seconds())))
 				fail(w, http.StatusTooManyRequests, "操作过于频繁，请稍后再试")
 				return
 			}

@@ -10,6 +10,10 @@ import { UserAvatar } from "@/components/UserAvatar"
 import { Empty } from "@/components/Empty"
 import { Spinner } from "@/components/Spinner"
 import { NotificationsPanel } from "@/components/NotificationsPanel"
+import { EmojiPicker } from "@/components/EmojiPicker"
+import { EmojiText } from "@/components/EmojiText"
+import { loadEmojiPacks } from "@/lib/emoji"
+import { useToast } from "@/components/Toast"
 import { displayName, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +21,7 @@ type Tab = "notice" | "hall" | "dm"
 
 export function ChatPage() {
   const { user } = useApp()
+  const toast = useToast()
   const [params, setParams] = useSearchParams()
   const selectedParam = Number(params.get("dm") || 0)
   const selected = Number.isFinite(selectedParam) && selectedParam > 0 ? selectedParam : 0
@@ -33,6 +38,18 @@ export function ChatPage() {
   const [sending, setSending] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const [emojiMap, setEmojiMap] = useState<Map<string, string>>(new Map())
+
+  useEffect(() => {
+    loadEmojiPacks().then((packs) => {
+      const map = new Map<string, string>()
+      for (const pack of packs) {
+        for (const item of pack.items || []) map.set(item.code, item.src)
+      }
+      setEmojiMap(map)
+    })
+  }, [])
 
   const activeUser = useMemo(
     () => threads.find((t) => t.user.id === selected)?.user || target,
@@ -110,6 +127,11 @@ export function ChatPage() {
   }, [activeMessages.length, tab, selected])
 
   useEffect(() => {
+    if (tab === "notice") return
+    requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ block: "end" }))
+  }, [tab, selected])
+
+  useEffect(() => {
     if (!msgParam) return
     setTab("hall")
   }, [msgParam])
@@ -156,8 +178,24 @@ export function ChatPage() {
     if (changed) setParams(nextParams, { replace: true })
   }
 
-  async function send() {
-    const body = input.trim()
+  function insertEmoji(code: string) {
+    const el = inputRef.current
+    if (!el) {
+      setInput((value) => value + code)
+      return
+    }
+    const start = el.selectionStart ?? input.length
+    const end = el.selectionEnd ?? input.length
+    const next = input.slice(0, start) + code + input.slice(end)
+    setInput(next)
+    requestAnimationFrame(() => {
+      el.focus()
+      const pos = start + code.length
+      el.setSelectionRange(pos, pos)
+    })
+  }
+
+  async function send() {    const body = input.trim()
     if (!body || sending) return
     if (tab === "dm" && !selected) return
     setSending(true)
@@ -174,7 +212,7 @@ export function ChatPage() {
       setInput("")
       requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ block: "end" }))
     } catch (e: any) {
-      alert(e?.message || "发送失败")
+      toast.error(e?.message || "发送失败")
     } finally {
       setSending(false)
     }
@@ -241,8 +279,8 @@ export function ChatPage() {
       {tab === "notice" ? (
         <NotificationsPanel compact />
       ) : (
-        <div className="mt-4 grid overflow-hidden rounded-xl border border-border lg:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className={cn("border-border lg:border-r", selected ? "hidden lg:block" : "block")}>
+        <div className={cn("mt-4 grid overflow-hidden rounded-xl border border-border", tab === "dm" && "lg:grid-cols-[280px_minmax(0,1fr)]")}>
+          <aside className={cn("border-border lg:border-r", tab === "dm" ? (selected ? "hidden lg:block" : "block") : "hidden")}>
             {tab === "dm" ? (
             <div className="max-h-[calc(100dvh-260px)] min-h-[260px] overflow-y-auto lg:max-h-[560px]">
               {threads.length === 0 ? (
@@ -346,7 +384,10 @@ export function ChatPage() {
                             {displayName((m as ChatMessage).replyTo?.user)}：{(m as ChatMessage).replyTo?.body}
                           </span>
                         )}
-                        {tab === "hall" ? (m as ChatMessage).body : (m as DirectMessage).body}
+                        <EmojiText
+                          text={tab === "hall" ? (m as ChatMessage).body : (m as DirectMessage).body}
+                          map={emojiMap}
+                        />
                       </div>
                       {tab === "hall" && (
                         <div className={cn("mt-1", mine && "text-right")}>
@@ -382,7 +423,9 @@ export function ChatPage() {
               </div>
             )}
             <div className="flex items-end gap-2">
+              <EmojiPicker onPick={insertEmoji} align="left" className="mb-0.5 shrink-0" />
               <Textarea
+                ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {

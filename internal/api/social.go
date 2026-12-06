@@ -480,6 +480,104 @@ func (s *Server) claimRedPacket(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"coins": got, "remaining": packet.Remaining - got, "remainingCount": packet.RemainingCount - 1})
 }
 
+// ---------- 主题打赏 ----------
+
+func (s *Server) listTips(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	topicID, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid || topicID == 0 {
+		fail(w, http.StatusBadRequest, "无效的主题编号")
+		return
+	}
+	var tips []store.Tip
+	if err := db.Where("topic_id = ?", topicID).
+		Preload("From").Order("id desc").Limit(20).Find(&tips).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "读取打赏失败")
+		return
+	}
+	var total int64
+	db.Model(&store.Tip{}).Where("topic_id = ?", topicID).
+		Select("COALESCE(SUM(coins),0)").Scan(&total)
+	ok(w, map[string]any{"items": tips, "total": total})
+}
+
+func (s *Server) createTip(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	db := s.DB()
+	topicID, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid || topicID == 0 {
+		fail(w, http.StatusBadRequest, "无效的主题编号")
+		return
+	}
+	var topic store.Topic
+	if err := db.First(&topic, topicID).Error; err != nil || topic.Deleted {
+		fail(w, http.StatusNotFound, "主题不存在")
+		return
+	}
+	if topic.UserID == u.ID {
+		fail(w, http.StatusBadRequest, "不能给自己的帖子打赏")
+		return
+	}
+	var req struct {
+		Coins   int    `json:"coins"`
+		Message string `json:"message"`
+	}
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if req.Coins < 1 || req.Coins > 100000 {
+		fail(w, http.StatusBadRequest, "打赏金额需为 1-100000 金币")
+		return
+	}
+	msg := trim(req.Message)
+	if len([]rune(msg)) > 120 {
+		fail(w, http.StatusBadRequest, "附言最多 120 字")
+		return
+	}
+	now := s.now()
+	tip := store.Tip{
+		TopicID: topic.ID, FromID: u.ID, ToID: topic.UserID,
+		Coins: req.Coins, Message: msg, CreatedAt: now,
+	}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&store.User{}).Where("id = ? AND coins >= ?", u.ID, req.Coins).
+			UpdateColumn("coins", gorm.Expr("coins - ?", req.Coins))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return errors.New("金币不足")
+		}
+		var senderBalance int
+		tx.Model(&store.User{}).Where("id = ?", u.ID).Select("coins").Scan(&senderBalance)
+		if err := tx.Create(&store.CoinLedger{
+			UserID: u.ID, Delta: -req.Coins, Balance: senderBalance,
+			Reason: "打赏", CreatedAt: now,
+		}).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&store.User{}).Where("id = ?", topic.UserID).
+			UpdateColumn("coins", gorm.Expr("coins + ?", req.Coins)).Error; err != nil {
+			return err
+		}
+		var authorBalance int
+		tx.Model(&store.User{}).Where("id = ?", topic.UserID).Select("coins").Scan(&authorBalance)
+		if err := tx.Create(&store.CoinLedger{
+			UserID: topic.UserID, Delta: req.Coins, Balance: authorBalance,
+			Reason: "收到打赏", CreatedAt: now,
+		}).Error; err != nil {
+			return err
+		}
+		return tx.Create(&tip).Error
+	})
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ok(w, map[string]any{"tip": tip, "coins": req.Coins})
+}
+
 // randomCoin 在剩余金额中随机分配，保证每份至少 1 金币且不过度偏向最大值。
 func randomCoin(remaining, count int) int {
 	max := remaining - (count - 1)
