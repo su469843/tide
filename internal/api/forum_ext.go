@@ -142,6 +142,7 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 		s.audit(u.ID, "topic.update", "topic", topic.ID, topic.Title)
 	}
 	db.Preload("Category").Preload("User").Preload("Tags").First(&topic, topic.ID)
+	ftsIndex(db, topic.ID, topic.Title, topic.RawBody)
 	s.bumpFeed()
 	s.invalidateSite()
 	ok(w, topic)
@@ -176,6 +177,7 @@ func (s *Server) deleteTopic(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) removeTopic(topic *store.Topic) error {
+	ftsDelete(s.DB(), topic.ID)
 	return s.DB().Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(topic).Update("deleted", true).Error; err != nil {
 			return err

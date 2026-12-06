@@ -15,7 +15,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.9.15"
+const appVersion = "0.9.16"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -140,8 +140,18 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 			Where("tags.slug = ?", tag)
 	}
 	if q != "" {
-		like := "%" + q + "%"
-		tx = tx.Where("topics.title LIKE ? OR topics.raw_body LIKE ?", like, like)
+		if ids := ftsSearchIDs(db, q); ids != nil {
+			if len(ids) == 0 {
+				// FTS 命中为空，直接返回空结果
+				tx = tx.Where("1 = 0")
+			} else {
+				tx = tx.Where("topics.id IN ?", ids)
+			}
+		} else {
+			// FTS 不可用时回退 LIKE 全表扫描
+			like := "%" + q + "%"
+			tx = tx.Where("topics.title LIKE ? OR topics.raw_body LIKE ?", like, like)
+		}
 	}
 	var total int64
 	tx.Count(&total)
@@ -377,6 +387,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "发布失败")
 		return
 	}
+	ftsIndex(db, topic.ID, topic.Title, topic.RawBody)
 	db.Model(&store.Category{}).Where("id = ?", cat.ID).UpdateColumn("topic_count", gorm.Expr("topic_count + 1"))
 	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("topic_count", gorm.Expr("topic_count + 1"))
 	if len(req.Tags) > 0 {

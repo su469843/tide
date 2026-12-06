@@ -183,6 +183,7 @@ func (s *Server) performInstall(req *installReq) error {
 	if err := store.Migrate(db); err != nil {
 		return fmt.Errorf("数据表初始化失败: %w", err)
 	}
+	EnsureFTS(db)
 	if err := store.Seed(db, req.Site.Name); err != nil {
 		return fmt.Errorf("初始数据写入失败: %w", err)
 	}

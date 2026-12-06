@@ -43,6 +43,7 @@ func main() {
 		if err := store.Migrate(opened); err != nil {
 			log.Fatalf("数据表检查失败: %v", err)
 		}
+		api.EnsureFTS(opened)
 		_ = store.Seed(opened, cfg.SiteName)
 		db = opened
 	}
