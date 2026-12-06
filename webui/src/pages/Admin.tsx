@@ -30,6 +30,7 @@ import {
   ExternalLink,
   CalendarCheck,
   Puzzle,
+  UserX,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AppCenterMeta, AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
@@ -172,6 +173,7 @@ type Section =
   | "tags"
   | "emojis"
   | "members"
+  | "deletions"
   | "reports"
   | "audit"
   | "security"
@@ -196,6 +198,7 @@ const sections: SectionMeta[] = [
   { key: "emojis", label: "表情管理", desc: "回复可用的表情包与图片", icon: Smile, perm: "emoji.manage" },
   { key: "members", label: "成员管理", desc: "用户、分组与账号状态", icon: Users, perm: "members.manage" },
   { key: "groups", label: "用户组", desc: "权限组合与默认注册组", icon: KeyRound, perm: "members.manage" },
+  { key: "deletions", label: "注销审核", desc: "审批用户的账号注销申请", icon: UserX, perm: "members.manage" },
   { key: "reports", label: "举报处理", desc: "处理用户举报", icon: Flag, perm: "reports.manage" },
   { key: "audit", label: "操作审计", desc: "管理员操作日志", icon: ScrollText, perm: "audit.view" },
   { key: "security", label: "安全管理", desc: "本地行为验证与登录注册防护", icon: Shield, perm: "settings.manage" },
@@ -209,7 +212,7 @@ const sections: SectionMeta[] = [
 const sectionGroups: { label: string; keys: Section[] }[] = [
   { label: "概览", keys: ["overview"] },
   { label: "内容", keys: ["content", "categories", "tags", "emojis", "media", "moderation"] },
-  { label: "社区", keys: ["interactions", "members", "groups", "reports"] },
+  { label: "社区", keys: ["interactions", "members", "groups", "deletions", "reports"] },
   { label: "站点", keys: ["links", "theme"] },
   { label: "系统", keys: ["apps", "security", "cache", "audit", "settings"] },
 ]
@@ -247,6 +250,7 @@ export function AdminPage() {
     avatarCustom: "",
     registrationOpen: true,
     maintenance: false,
+    deletionOpen: false,
     timezone: "Asia/Shanghai",
     bannedIps: "",
     blockedEmailDomains: "",
@@ -286,6 +290,7 @@ export function AdminPage() {
         avatarCustom: "",
         registrationOpen: true,
         maintenance: false,
+        deletionOpen: false,
         timezone: "Asia/Shanghai",
         bannedIps: "",
         blockedEmailDomains: "",
@@ -318,6 +323,7 @@ export function AdminPage() {
               avatarCustom: string
               registrationOpen: boolean
               maintenance: boolean
+              deletionOpen: boolean
               timezone: string
               bannedIps: string
               blockedEmailDomains: string
@@ -585,6 +591,8 @@ export function AdminPage() {
             <MembersSection users={users} me={user} onUpdate={updateUser} onReload={loadAll} />
           ) : section === "groups" ? (
             <GroupsSection />
+          ) : section === "deletions" ? (
+            <DeletionRequestsSection />
           ) : section === "reports" ? (
             <ReportsSection />
           ) : section === "audit" ? (
@@ -2635,6 +2643,7 @@ function SettingsSection({
     avatarCustom: string
     registrationOpen: boolean
     maintenance: boolean
+    deletionOpen: boolean
     timezone: string
     bannedIps: string
     blockedEmailDomains: string
@@ -2662,6 +2671,7 @@ function SettingsSection({
     avatarCustom: string
     registrationOpen: boolean
     maintenance: boolean
+    deletionOpen: boolean
     timezone: string
     bannedIps: string
     blockedEmailDomains: string
@@ -3302,6 +3312,18 @@ function SettingsSection({
                   <span className="mt-0.5 block text-xs text-muted-foreground">开启后非管理员 API 请求返回 503，站点信息与登录保持可用，便于安全升级。</span>
                 </span>
               </label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5">
+                <input
+                  type="checkbox"
+                  checked={settings.deletionOpen}
+                  onChange={(e) => setSettings({ ...settings, deletionOpen: e.target.checked })}
+                  className="mt-0.5 size-4 rounded border-border accent-[var(--primary)]"
+                />
+                <span>
+                  <span className="block text-sm font-medium">开放自助注销申请</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">开启后用户可在「设置」提交注销申请，由管理员在「社区 - 注销审核」审批后执行。</span>
+                </span>
+              </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="timezone">站点时区</Label>
@@ -3410,6 +3432,120 @@ function SettingsSection({
             保存设置
           </Button>
         </form>
+      )}
+    </div>
+  )
+}
+
+type DeletionRequest = {
+  id: number
+  userId: number
+  reason: string
+  status: string
+  createdAt: string
+  handledAt?: string
+  user?: { id: number; nickname: string; username?: string; avatar: string }
+}
+
+function DeletionRequestsSection() {
+  const toast = useToast()
+  const [items, setItems] = useState<DeletionRequest[]>([])
+  const [loading, setLoading] = useState(true)
+  const [acting, setActing] = useState<number | null>(null)
+
+  async function load() {
+    setLoading(true)
+    try {
+      const res = await api<{ items: DeletionRequest[] }>("/admin/deletion-requests")
+      setItems(res.items || [])
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "加载失败")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [])
+
+  async function act(id: number, action: "approve" | "reject") {
+    if (action === "approve" && !window.confirm("确定批准注销吗？该用户身份将被匿名化，全部登录被吊销，此操作不可恢复。")) {
+      return
+    }
+    setActing(id)
+    try {
+      await api(`/admin/deletion-requests/${id}`, { method: "POST", json: { action } })
+      toast.success(action === "approve" ? "已批准并执行注销" : "已驳回申请")
+      await load()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "操作失败")
+    } finally {
+      setActing(null)
+    }
+  }
+
+  if (loading) return <Spinner />
+
+  const pending = items.filter((i) => i.status === "open")
+  const handled = items.filter((i) => i.status !== "open")
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">注销审核</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">共 {items.length} 条申请，{pending.length} 条待审批。</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={load}>刷新</Button>
+      </div>
+
+      {pending.length > 0 ? (
+        <div className="space-y-3">
+          {pending.map((r) => (
+            <div key={r.id} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <UserAvatar user={r.user} className="size-7" />
+                    <span className="font-medium">{r.user?.nickname || `UID ${r.userId}`}</span>
+                    <Badge variant="outline" className="text-amber-600">待审批</Badge>
+                  </div>
+                  {r.reason && <p className="mt-2 text-sm text-muted-foreground">理由：{r.reason}</p>}
+                  <p className="mt-1 text-xs text-muted-foreground">提交于 {new Date(r.createdAt).toLocaleString()}</p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button size="sm" variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive/10" disabled={acting === r.id} onClick={() => act(r.id, "approve")}>
+                    批准注销
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={acting === r.id} onClick={() => act(r.id, "reject")}>
+                    驳回
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">暂无待审批的注销申请。</p>
+      )}
+
+      {handled.length > 0 && (
+        <div>
+          <h3 className="mb-2 text-sm font-medium text-muted-foreground">历史记录</h3>
+          <div className="space-y-2">
+            {handled.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+                <div className="flex items-center gap-2">
+                  <UserAvatar user={r.user} className="size-6" />
+                  <span>{r.user?.nickname || `UID ${r.userId}`}</span>
+                  <Badge variant={r.status === "approved" ? "secondary" : "outline"}>{r.status === "approved" ? "已注销" : "已驳回"}</Badge>
+                </div>
+                <span className="text-xs text-muted-foreground">{r.handledAt ? new Date(r.handledAt).toLocaleString() : ""}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   )

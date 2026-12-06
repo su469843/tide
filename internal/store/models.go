@@ -381,3 +381,15 @@ type Redirect struct {
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
+
+// AccountDeletionRequest 记录用户的注销申请，待管理员审批后执行匿名化。
+type AccountDeletionRequest struct {
+	ID        uint       `gorm:"primaryKey" json:"id"`
+	UserID    uint       `gorm:"uniqueIndex;not null" json:"userId"`
+	Reason    string     `gorm:"size:500" json:"reason"`
+	Status    string     `gorm:"size:16;default:open;index" json:"status"`
+	HandledBy uint       `json:"handledBy"`
+	HandledAt *time.Time `json:"handledAt,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
+	User      *User      `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}

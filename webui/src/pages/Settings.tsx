@@ -25,8 +25,10 @@ export function SettingsPage() {
   const [cropFile, setCropFile] = useState<File | null>(null)
 
   const [deletePassword, setDeletePassword] = useState("")
+  const [deleteReason, setDeleteReason] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [deleteErr, setDeleteErr] = useState("")
+  const [deletionInfo, setDeletionInfo] = useState<{ open: boolean; status: string }>({ open: false, status: "none" })
 
   const [oldPassword, setOldPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
@@ -35,6 +37,19 @@ export function SettingsPage() {
   const [passErr, setPassErr] = useState("")
 
   const fileRef = useRef<HTMLInputElement>(null)
+
+  async function loadDeletionStatus() {
+    try {
+      const info = await api<{ open: boolean; status: string }>("/account/deletion")
+      setDeletionInfo(info)
+    } catch {
+      // 忽略加载失败，保持默认
+    }
+  }
+
+  useEffect(() => {
+    loadDeletionStatus()
+  }, [])
 
   useEffect(() => {
     setNickname(user?.nickname ?? "")
@@ -88,23 +103,24 @@ export function SettingsPage() {
     window.location.href = "/api/account/export"
   }
 
-  async function deleteAccount() {
+  async function submitDeletion() {
     setDeleteErr("")
     if (!deletePassword) {
-      setDeleteErr("请输入密码确认注销")
+      setDeleteErr("请输入密码确认申请")
       return
     }
-    if (!window.confirm("确定注销账号吗？注销后无法恢复，你的昵称与资料将被匿名化，发布的内容保留但归属「已注销用户」。")) {
+    if (!window.confirm("确定提交注销申请吗？提交后需管理员审批，审批通过后账号将被匿名化且无法恢复。")) {
       return
     }
     setDeleting(true)
     try {
-      await api("/account/delete", { method: "POST", json: { password: deletePassword } })
-      toast.success("账号已注销")
-      setUser(null)
-      window.location.href = "/"
+      await api("/account/deletion", { method: "POST", json: { password: deletePassword, reason: deleteReason } })
+      toast.success("注销申请已提交，等待管理员审批")
+      setDeletePassword("")
+      setDeleteReason("")
+      await loadDeletionStatus()
     } catch (err) {
-      setDeleteErr(err instanceof Error ? err.message : "注销失败")
+      setDeleteErr(err instanceof Error ? err.message : "申请失败")
     } finally {
       setDeleting(false)
     }
@@ -290,19 +306,34 @@ export function SettingsPage() {
                 <UserX className="size-4" />
                 注销账号
               </CardTitle>
-              <CardDescription>注销后无法恢复：身份匿名化、全部登录吊销，内容保留并归属「已注销用户」。</CardDescription>
+              <CardDescription>提交注销申请后需管理员审批；审批通过后身份匿名化、全部登录吊销，内容保留并归属「已注销用户」。</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="deletePass">登录密码</Label>
-                  <Input id="deletePass" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" />
+              {!deletionInfo.open ? (
+                <p className="text-sm text-muted-foreground">站点当前未开放自助注销申请，如需注销请联系管理员。</p>
+              ) : deletionInfo.status === "open" ? (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                  你的注销申请正在等待管理员审批，请耐心等待。
                 </div>
-                {deleteErr && <p className="text-sm text-destructive">{deleteErr}</p>}
-                <Button type="button" variant="outline" className="w-full border-destructive/50 text-destructive hover:bg-destructive/10" disabled={deleting} onClick={deleteAccount}>
-                  {deleting ? "注销中…" : "注销账号"}
-                </Button>
-              </div>
+              ) : (
+                <div className="space-y-4">
+                  {deletionInfo.status === "rejected" && (
+                    <p className="rounded-lg border border-border bg-secondary/50 p-2 text-xs text-muted-foreground">上一次申请已被管理员驳回，你可以修改理由后重新提交。</p>
+                  )}
+                  <div className="space-y-2">
+                    <Label htmlFor="deleteReason">申请理由（选填）</Label>
+                    <Textarea id="deleteReason" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} maxLength={500} rows={3} placeholder="简单说明注销原因，便于管理员审核" className="resize-none" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="deletePass">登录密码</Label>
+                    <Input id="deletePass" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" />
+                  </div>
+                  {deleteErr && <p className="text-sm text-destructive">{deleteErr}</p>}
+                  <Button type="button" variant="outline" className="w-full border-destructive/50 text-destructive hover:bg-destructive/10" disabled={deleting} onClick={submitDeletion}>
+                    {deleting ? "提交中…" : "提交注销申请"}
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

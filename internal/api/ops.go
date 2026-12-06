@@ -313,15 +313,37 @@ func (s *Server) exportAccount(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
-// deleteAccount 校验密码后注销账号：匿名化身份、吊销全部会话，保留内容归属为「已注销用户」。
-func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
+// deletionSettings 返回注销入口是否开放。
+func (s *Server) deletionOpen() bool {
+	db := s.DB()
+	return db != nil && store.GetSetting(db, "account.deletion_open", "false") == "true"
+}
+
+// deletionStatus 查询当前用户注销申请状态。
+func (s *Server) deletionStatus(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var req store.AccountDeletionRequest
+	status := "none"
+	if err := s.DB().Where("user_id = ?", u.ID).Order("id desc").First(&req).Error; err == nil {
+		status = req.Status
+	}
+	ok(w, map[string]any{"open": s.deletionOpen(), "status": status})
+}
+
+// requestDeletion 提交注销申请，需要密码确认，待管理员审批。
+func (s *Server) requestDeletion(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	db := s.DB()
+	if !s.deletionOpen() {
+		fail(w, http.StatusForbidden, "站点未开放自助注销申请")
+		return
+	}
 	var req struct {
 		Password string `json:"password"`
+		Reason   string `json:"reason"`
 	}
 	if err := decode(r, &req); err != nil || req.Password == "" {
-		fail(w, http.StatusBadRequest, "请输入密码确认注销")
+		fail(w, http.StatusBadRequest, "请输入密码确认申请")
 		return
 	}
 	var fresh store.User
@@ -333,15 +355,87 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "密码不正确")
 		return
 	}
-	anonPass := randomToken()
-	hash, err := bcrypt.GenerateFromPassword([]byte(anonPass), bcrypt.DefaultCost)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "注销失败，请稍后再试")
+	var pending int64
+	db.Model(&store.AccountDeletionRequest{}).Where("user_id = ? AND status = ?", u.ID, "open").Count(&pending)
+	if pending > 0 {
+		fail(w, http.StatusConflict, "已有待审批的注销申请，请耐心等待")
 		return
 	}
+	reason := strings.TrimSpace(req.Reason)
+	if len([]rune(reason)) > 500 {
+		fail(w, http.StatusBadRequest, "申请理由不能超过 500 字")
+		return
+	}
+	rec := store.AccountDeletionRequest{UserID: u.ID, Reason: reason, Status: "open"}
+	if err := db.Create(&rec).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "申请失败，请稍后再试")
+		return
+	}
+	s.audit(u.ID, "account.deletion_request", "user", u.ID, "提交注销申请")
+	ok(w, map[string]any{"status": "open"})
+}
+
+// adminListDeletionRequests 返回全部注销申请。
+func (s *Server) adminListDeletionRequests(w http.ResponseWriter, _ *http.Request) {
+	var items []store.AccountDeletionRequest
+	s.DB().Preload("User").Order("status asc, id desc").Limit(200).Find(&items)
+	if items == nil {
+		items = []store.AccountDeletionRequest{}
+	}
+	ok(w, map[string]any{"items": items})
+}
+
+// adminHandleDeletionRequest 审批注销申请：approved 执行匿名化，rejected 关闭申请。
+func (s *Server) adminHandleDeletionRequest(w http.ResponseWriter, r *http.Request) {
+	admin := currentUser(r)
+	id, valid := strconvUint(chi.URLParam(r, "id"))
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的申请编号")
+		return
+	}
+	var req struct {
+		Action string `json:"action"`
+	}
+	if err := decode(r, &req); err != nil || (req.Action != "approve" && req.Action != "reject") {
+		fail(w, http.StatusBadRequest, "操作需为 approve 或 reject")
+		return
+	}
+	db := s.DB()
+	var rec store.AccountDeletionRequest
+	if err := db.First(&rec, id).Error; err != nil {
+		fail(w, http.StatusNotFound, "申请不存在")
+		return
+	}
+	if rec.Status != "open" {
+		fail(w, http.StatusConflict, "该申请已处理")
+		return
+	}
+	now := time.Now()
+	if req.Action == "reject" {
+		rec.Status = "rejected"
+	} else {
+		if err := s.anonymizeAccount(rec.UserID); err != nil {
+			fail(w, http.StatusInternalServerError, "注销执行失败："+err.Error())
+			return
+		}
+		rec.Status = "approved"
+	}
+	rec.HandledBy, rec.HandledAt = admin.ID, &now
+	db.Save(&rec)
+	s.audit(admin.ID, "account.deletion_"+rec.Status, "user", rec.UserID, "审批注销申请")
+	ok(w, map[string]any{"status": rec.Status})
+}
+
+// anonymizeAccount 执行账号注销：身份匿名化、吊销全部会话，内容归属「已注销用户」。
+func (s *Server) anonymizeAccount(userID uint) error {
+	db := s.DB()
+	hash, err := bcrypt.GenerateFromPassword([]byte(randomToken()), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
 	updates := map[string]any{
-		"username":       fmt.Sprintf("deleted_%d", u.ID),
-		"email":          fmt.Sprintf("deleted_%d@invalid.local", u.ID),
+		"username":       fmt.Sprintf("deleted_%d", userID),
+		"email":          fmt.Sprintf("deleted_%d@invalid.local", userID),
 		"nickname":       "已注销用户",
 		"qq":             "",
 		"bio":            "",
@@ -350,14 +444,12 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		"status":         "deleted",
 		"email_verified": false,
 	}
-	if err := db.Model(&store.User{}).Where("id = ?", u.ID).Updates(updates).Error; err != nil {
-		fail(w, http.StatusInternalServerError, "注销失败，请稍后再试")
-		return
+	if err := db.Model(&store.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+		return err
 	}
-	db.Where("user_id = ?", u.ID).Delete(&store.Session{})
-	db.Where("user_id = ?", u.ID).Delete(&store.EmailToken{})
-	s.audit(u.ID, "account.delete", "user", u.ID, "用户自行注销")
-	ok(w, map[string]any{"deleted": true})
+	db.Where("user_id = ?", userID).Delete(&store.Session{})
+	db.Where("user_id = ?", userID).Delete(&store.EmailToken{})
+	return nil
 }
 
 // blockedEmailDomain 判断邮箱域名是否被禁用（支持通配后缀写法）。

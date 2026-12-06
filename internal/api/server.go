@@ -207,7 +207,8 @@ func (s *Server) Router() http.Handler {
 				auth.Put("/auth/profile", s.updateProfile)
 				auth.Post("/auth/password", s.changePassword)
 				auth.Get("/account/export", s.exportAccount)
-				auth.Post("/account/delete", s.deleteAccount)
+				auth.Get("/account/deletion", s.deletionStatus)
+				auth.Post("/account/deletion", s.requestDeletion)
 			})
 
 			pub.Group(func(adm chi.Router) {
@@ -277,6 +278,8 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermEmoji)).Post("/admin/emoji/items", s.createEmojiItem)
 				adm.With(perm(store.PermEmoji)).Put("/admin/emoji/items/{id}", s.updateEmojiItem)
 				adm.With(perm(store.PermEmoji)).Delete("/admin/emoji/items/{id}", s.deleteEmojiItem)
+				adm.With(perm(store.PermMembers)).Get("/admin/deletion-requests", s.adminListDeletionRequests)
+				adm.With(perm(store.PermMembers)).Post("/admin/deletion-requests/{id}", s.adminHandleDeletionRequest)
 				adm.With(perm(store.PermMembers)).Get("/admin/groups", s.adminGroups)
 				adm.With(perm(store.PermMembers)).Post("/admin/groups", s.adminCreateGroup)
 				adm.With(perm(store.PermMembers)).Put("/admin/groups/{id}", s.adminUpdateGroup)

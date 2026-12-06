@@ -42,6 +42,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"seoBingVerify":    store.GetSetting(db, "site.seo_bing_verify", ""),
 		"seoNoindex":       store.GetSetting(db, "site.seo_noindex", "false") == "true",
 		"maintenance":        store.GetSetting(db, "site.maintenance", "false") == "true",
+		"deletionOpen":       store.GetSetting(db, "account.deletion_open", "false") == "true",
 		"timezone":           store.GetSetting(db, "site.timezone", "Asia/Shanghai"),
 		"bannedIps":          store.GetSetting(db, "security.banned_ips", ""),
 		"blockedEmailDomains": store.GetSetting(db, "security.blocked_email_domains", ""),
@@ -73,6 +74,7 @@ type settingsReq struct {
 	Visibility       string             `json:"visibility"`
 	Permalink        string             `json:"permalink"`
 	Maintenance       bool   `json:"maintenance"`
+	DeletionOpen      bool   `json:"deletionOpen"`
 	Timezone          string `json:"timezone"`
 	BannedIps         string `json:"bannedIps"`
 	BlockedEmailDomains string `json:"blockedEmailDomains"`
@@ -213,6 +215,7 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "site.avatar_custom", avatarCustom)
 	store.SetSetting(db, "site.registration_open", boolStr(req.RegistrationOpen))
 	store.SetSetting(db, "site.maintenance", boolStr(req.Maintenance))
+	store.SetSetting(db, "account.deletion_open", boolStr(req.DeletionOpen))
 	if req.Timezone != "" {
 		store.SetSetting(db, "site.timezone", strings.TrimSpace(req.Timezone))
 	}
