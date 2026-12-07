@@ -9,7 +9,6 @@ require (
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/redis/go-redis/v9 v9.7.0
-	github.com/tetratelabs/wazero v1.12.0
 	github.com/yuin/goldmark v1.7.4
 	golang.org/x/crypto v0.31.0
 	golang.org/x/image v0.24.0
