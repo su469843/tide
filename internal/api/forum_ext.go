@@ -29,6 +29,7 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 		PinScope   *string   `json:"pinScope"`
 		Locked     *bool     `json:"locked"`
 		Visibility *string   `json:"visibility"`
+		PayCoins   *int      `json:"payCoins"`
 	}
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
@@ -79,6 +80,18 @@ func (s *Server) updateTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Visibility != nil {
 		updates["visibility"] = normalizeVisibility(*req.Visibility)
+	}
+	if req.PayCoins != nil {
+		payCoins := *req.PayCoins
+		if payCoins < 0 || payCoins > 1000000 {
+			fail(w, http.StatusBadRequest, "付费金额需为 0-1000000")
+			return
+		}
+		if payCoins > 0 && !paywallEnabled(db) {
+			fail(w, http.StatusBadRequest, "站点已关闭付费可见功能")
+			return
+		}
+		updates["pay_coins"] = payCoins
 	}
 	if req.Pinned != nil || req.PinScope != nil {
 		if !canManage {

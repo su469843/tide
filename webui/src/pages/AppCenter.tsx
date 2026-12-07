@@ -259,15 +259,17 @@ export function AppDetailPage() {
   const { slug = "" } = useParams()
   const meta = useMeta()
   const toast = useToast()
-  const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string } | null>(null)
+  const { user, coinName } = useApp()
+  const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string; purchased?: boolean } | null>(null)
   const [error, setError] = useState("")
   const [installing, setInstalling] = useState(false)
+  const [purchasing, setPurchasing] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   usePageSEO(data ? { title: data.app.name, description: data.app.summary } : { title: "应用详情" })
 
   function load() {
     setError("")
-    return api<{ app: AppCenterAppDetail; mode: string; hubUrl: string }>(`${BASE}/apps/${encodeURIComponent(slug)}`)
+    return api<{ app: AppCenterAppDetail; mode: string; hubUrl: string; purchased?: boolean }>(`${BASE}/apps/${encodeURIComponent(slug)}`)
       .then(setData)
       .catch((reason) => setError(reason.message || "应用不存在"))
   }
@@ -302,6 +304,22 @@ export function AppDetailPage() {
   if (!data) return <Spinner />
 
   const app = data.app
+  const locked = (app.priceCoins ?? 0) > 0 && !data.purchased
+
+  async function buy() {
+    setPurchasing(true)
+    try {
+      await api(`${BASE}/apps/${encodeURIComponent(app.slug)}/purchase`, { method: "POST" })
+      toast.success("购买成功，开始下载")
+      await load()
+      window.location.href = `/api${BASE}/apps/${app.slug}/download`
+    } catch (reason: any) {
+      toast.error(reason?.message || "购买失败")
+    } finally {
+      setPurchasing(false)
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-[720px]">
       <Link to="/apps" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
@@ -321,6 +339,7 @@ export function AppDetailPage() {
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{app.summary}</p>
             <p className="mt-2 text-[11px] text-muted-foreground">
               {app.ownerName} · v{app.versions[0]?.version} · {numberShort(app.downloads)} 次下载
+              {app.priceCoins ? ` · ${app.priceCoins} ${coinName}` : " · 免费"}
               {app.license ? ` · ${app.license}` : ""}
             </p>
           </div>
@@ -337,11 +356,30 @@ export function AppDetailPage() {
               <Settings /> 设置
             </Button>
           )}
-          <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
-            <a href={`/api${BASE}/apps/${app.slug}/download`}>
-              <Download /> 下载最新版
-            </a>
-          </Button>
+          {locked ? (
+            !user ? (
+              <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
+                <Link to={`/login?next=${encodeURIComponent(`/apps/${app.slug}`)}`}>
+                  <Download /> 登录后购买
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                onClick={buy}
+                disabled={purchasing}
+                variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}
+              >
+                {purchasing ? <Loader2 className="animate-spin" /> : <Download />}
+                支付 {app.priceCoins} {coinName} 下载
+              </Button>
+            )
+          ) : (
+            <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
+              <a href={`/api${BASE}/apps/${app.slug}/download`}>
+                <Download /> 下载最新版
+              </a>
+            </Button>
+          )}
           {app.homepage && (
             <Button asChild variant="outline">
               <a href={app.homepage} target="_blank" rel="noopener noreferrer">
@@ -376,11 +414,17 @@ export function AppDetailPage() {
                     <span className="text-sm font-medium">v{release.version}</span>
                     {release.publishedAt && <span className="text-[11px] text-muted-foreground">{timeAgo(release.publishedAt)}</span>}
                   </div>
-                  <Button asChild size="sm" variant="outline">
-                    <a href={`/api${BASE}/apps/${app.slug}/download?version=${encodeURIComponent(release.version)}`}>
-                      <Download /> 下载
-                    </a>
-                  </Button>
+                  {locked ? (
+                    <Button size="sm" variant="outline" onClick={buy} disabled={purchasing}>
+                      {purchasing ? <Loader2 className="animate-spin" /> : <Download />} 购买后下载
+                    </Button>
+                  ) : (
+                    <Button asChild size="sm" variant="outline">
+                      <a href={`/api${BASE}/apps/${app.slug}/download?version=${encodeURIComponent(release.version)}`}>
+                        <Download /> 下载
+                      </a>
+                    </Button>
+                  )}
                 </div>
                 {release.changelog && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{release.changelog}</p>}
                 <dl className="mt-2 grid gap-1 text-[11px] text-muted-foreground sm:grid-cols-[72px_minmax(0,1fr)]">
@@ -637,11 +681,13 @@ const EMPTY_APP = {
   downloadUrl: "",
   sha256: "",
   changelog: "",
+  priceCoins: "",
   draft: false,
 }
 
 function AppForm({ onDone }: { onDone: () => void }) {
   const toast = useToast()
+  const { coinName } = useApp()
   const [form, setForm] = useState(EMPTY_APP)
   const [saving, setSaving] = useState(false)
   const set = (key: keyof typeof EMPTY_APP) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -651,7 +697,7 @@ function AppForm({ onDone }: { onDone: () => void }) {
     event.preventDefault()
     setSaving(true)
     try {
-      await api(`${BASE}/apps`, { json: { ...form, draft } })
+      await api(`${BASE}/apps`, { json: { ...form, priceCoins: form.priceCoins ? Number(form.priceCoins) : 0, draft } })
       setForm(EMPTY_APP)
       onDone()
     } catch (reason: any) {
@@ -696,6 +742,17 @@ function AppForm({ onDone }: { onDone: () => void }) {
           <Input value={form.repoUrl} onChange={set("repoUrl")} placeholder="https://..." />
         </Field>
       </div>
+      <Field label={`下载价格（${coinName}）`} hint="0 表示免费。付费应用下载时按后台设置的抽成比例分成，其余归作者。">
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={1000000}
+          value={form.priceCoins}
+          onChange={set("priceCoins")}
+          placeholder="0"
+        />
+      </Field>
       <div className="rounded-xl border border-border bg-secondary/30 p-4">
         <p className="text-xs font-medium">首个版本</p>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">

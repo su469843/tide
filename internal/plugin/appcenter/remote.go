@@ -34,6 +34,7 @@ type CatalogItem struct {
 	SHA256         string     `json:"sha256"`
 	Downloads      int64      `json:"downloads"`
 	Featured       bool       `json:"featured"`
+	PriceCoins     int        `json:"priceCoins"`
 	PublishedAt    *time.Time `json:"publishedAt,omitempty"`
 	Compiled       bool       `json:"compiled"`
 	Installed      bool       `json:"installed"`
@@ -65,6 +66,7 @@ type AppDetail struct {
 	OwnerName       string           `json:"ownerName"`
 	Downloads       int64            `json:"downloads"`
 	Featured        bool             `json:"featured"`
+	PriceCoins      int              `json:"priceCoins"`
 	PublishedAt     *time.Time       `json:"publishedAt,omitempty"`
 	Versions        []CatalogVersion `json:"versions"`
 	Compiled        bool             `json:"compiled"`

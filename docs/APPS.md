@@ -1,5 +1,7 @@
 # 应用中心
 
+> 文档索引：[全部文档](README.md) · [API](API.md) · [插件](PLUGINS.md)
+
 应用中心是 Tide 编译期官方系统插件 `app-center`，用于浏览、下载、发布和审核社区主题与插件。插件 ID 为 `app-center`，前台入口为 `/apps`，接口前缀为 `/api/plugins/app-center`。
 
 ## 运行模式

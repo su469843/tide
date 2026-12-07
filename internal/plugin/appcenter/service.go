@@ -23,12 +23,14 @@ const (
 	Version        = "0.1.0"
 	NavigationPath = "/apps"
 
-	ConfigMode         = "mode"
-	ConfigHubURL       = "hubUrl"
-	ConfigCacheMinutes = "cacheMinutes"
+	ConfigMode              = "mode"
+	ConfigHubURL            = "hubUrl"
+	ConfigCacheMinutes      = "cacheMinutes"
+	ConfigCommissionPercent = "commissionPercent"
 
-	defaultHubURL       = "https://bbs.hk0.cc"
-	defaultCacheMinutes = 10
+	defaultHubURL            = "https://bbs.hk0.cc"
+	defaultCacheMinutes      = 10
+	defaultCommissionPercent = 20
 )
 
 type service struct {
@@ -54,9 +56,10 @@ func New() plugin.Plugin {
 			Official:    true,
 			System:      true,
 			Defaults: plugin.Config{
-				ConfigMode:         ModeClient,
-				ConfigHubURL:       defaultHubURL,
-				ConfigCacheMinutes: defaultCacheMinutes,
+				ConfigMode:              ModeClient,
+				ConfigHubURL:            defaultHubURL,
+				ConfigCacheMinutes:      defaultCacheMinutes,
+				ConfigCommissionPercent: defaultCommissionPercent,
 			},
 			Navigation: &plugin.Navigation{
 				Label: "应用中心",
@@ -96,6 +99,7 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	r.Get("/catalog", func(w http.ResponseWriter, req *http.Request) { s.catalog(w, req, runtime) })
 	r.Get("/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.appDetail(w, req, runtime) })
 	r.Get("/apps/{slug}/download", func(w http.ResponseWriter, req *http.Request) { s.download(w, req, runtime) })
+	r.With(s.memberWriteOnly(runtime)).Post("/apps/{slug}/purchase", func(w http.ResponseWriter, req *http.Request) { s.purchase(w, req, runtime) })
 	r.Post("/apps/{slug}/install", s.manageOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.installApp(w, req, runtime, true) }))
 	r.Post("/apps/{slug}/uninstall", s.manageOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.installApp(w, req, runtime, false) }))
 	r.Get("/hub/catalog", func(w http.ResponseWriter, req *http.Request) { s.hubCatalog(w, req, runtime) })
@@ -146,7 +150,7 @@ func (s *service) ensureSchema(db *gorm.DB) error {
 	if s.migratedDB == db {
 		return nil
 	}
-	if err := db.AutoMigrate(&Developer{}, &App{}, &AppVersion{}); err != nil {
+	if err := db.AutoMigrate(&Developer{}, &App{}, &AppVersion{}, &AppPurchase{}); err != nil {
 		return err
 	}
 	s.migratedDB = db
@@ -200,11 +204,38 @@ func normalizeConfig(raw plugin.Config) (plugin.Config, error) {
 		cacheMinutes = parsed
 	}
 
+	commission := defaultCommissionPercent
+	if value, ok := raw[ConfigCommissionPercent]; ok {
+		parsed, err := intValue(value)
+		if err != nil || parsed < 0 || parsed > 50 {
+			return nil, fmt.Errorf("commissionPercent must be an integer from 0 to 50")
+		}
+		commission = parsed
+	}
+
 	return plugin.Config{
-		ConfigMode:         mode,
-		ConfigHubURL:       hubURL,
-		ConfigCacheMinutes: cacheMinutes,
+		ConfigMode:              mode,
+		ConfigHubURL:            hubURL,
+		ConfigCacheMinutes:      cacheMinutes,
+		ConfigCommissionPercent: commission,
 	}, nil
+}
+
+// commissionPercent returns the configured platform cut for paid downloads,
+// clamped to a sane range.
+func commissionPercent(settings plugin.Config) int {
+	value, ok := settings[ConfigCommissionPercent]
+	if !ok {
+		return defaultCommissionPercent
+	}
+	parsed, err := intValue(value)
+	if err != nil || parsed < 0 {
+		return defaultCommissionPercent
+	}
+	if parsed > 50 {
+		parsed = 50
+	}
+	return parsed
 }
 
 func intValue(value any) (int, error) {

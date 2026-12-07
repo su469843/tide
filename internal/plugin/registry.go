@@ -125,7 +125,7 @@ func (r *Registry) Catalog() []CatalogEntry {
 	plugins := r.registered()
 	entries := make([]CatalogEntry, 0, len(plugins))
 	for _, p := range plugins {
-		if !p.Definition.Official {
+		if !p.Definition.Official && !p.Definition.Runtime {
 			continue
 		}
 		entries = append(entries, CatalogEntry{
@@ -186,7 +186,7 @@ func (r *Registry) SetEnabled(id string, enabled bool) error {
 	if !exists {
 		return fmt.Errorf("%w: %s", ErrUnknownPlugin, id)
 	}
-	if !p.Definition.Official {
+	if !p.Definition.Official && !p.Definition.Runtime {
 		return fmt.Errorf("%w: %s", ErrNotOfficial, id)
 	}
 	if p.Definition.System {
@@ -206,7 +206,7 @@ func (r *Registry) Navigation() []Navigation {
 	plugins := r.registered()
 	items := make([]Navigation, 0, len(plugins))
 	for _, p := range plugins {
-		if !p.Definition.Official || p.Definition.Navigation == nil || !r.enabled(p) {
+		if (!p.Definition.Official && !p.Definition.Runtime) || p.Definition.Navigation == nil || !r.enabled(p) {
 			continue
 		}
 		nav := *p.Definition.Navigation

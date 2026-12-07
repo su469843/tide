@@ -1,5 +1,7 @@
 # API 说明
 
+> 文档索引：[全部文档](README.md) · [安装](INSTALL.md) · [部署](DEPLOYMENT.md) · [插件](PLUGINS.md) · [应用中心](APPS.md)
+
 所有接口位于 `/api` 下，返回 JSON。
 
 ## 约定
@@ -126,8 +128,11 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | POST | `/api/topics/{id}/posts` | 回复，body：`body`，可选 `parentId` 回复指定楼层，启用行为验证时带 `captchaToken` |
 | POST | `/api/topics/{id}/like` | 主题点赞切换，返回 `liked`、`likeCount` |
 | POST | `/api/posts/{id}/like` | 回复点赞切换 |
+| POST | `/api/topics/{id}/unlock` | 解锁付费可见主题，扣除作者设定的 `payCoins` 给作者；已解锁或作者本人直接返回 `unlocked:true` |
 
 约束：标题 2-120 字，正文与回复 1-20000 字；锁定主题不可回复。`visibility` 省略时使用站点默认值。
+
+付费可见：发帖时可用 `payCoins`（0 表示免费）开启付费墙，站点开关为 `economy.paywall_enabled`（后台「虚拟货币」页）。未解锁的非作者、非管理员访问 `GET /api/topics/{id}` 时返回 `gated:true` 与 `gatedReason`，正文不下发；解锁收入通过 `TransferCoins` 归作者，并写入 `topic_unlocks` 防重复扣费。
 
 上传：`POST /api/uploads`（multipart `file`，可选 `kind=post|reply`），返回 `url`、`name`、`isImage` 与 `kind`（`image` / `audio` / `video` / `file`）。音频、视频需在后台启用对应扩展名。
 
@@ -197,9 +202,12 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力与分类 |
 | GET | `/api/plugins/app-center/catalog` | 应用目录，支持 `kind`、`q`、`page`、`size` |
 | GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
-| GET | `/api/plugins/app-center/apps/{slug}/download` | 跳转到 HTTPS 包地址并累加下载数，可带 `version` |
+| GET | `/api/plugins/app-center/apps/{slug}/download` | 下载应用包并累加下载数，可带 `version`；Hub 模式下需登录，付费应用需先购买，否则 402 |
+| POST | `/api/plugins/app-center/apps/{slug}/purchase` | 购买付费应用，body 可带 `version`；作者得款，平台按后台抽成比例扣留 |
 
 登录用户接口：`GET /me`、`POST /developers/apply`、`POST /apps`、`PUT /apps/{id}`、`POST /apps/{id}/versions`、`POST /apps/{id}/submit`、`POST /apps/{id}/archive`。
+
+付费应用：开发者创建/更新应用时可用 `priceCoins`（0-1000000）定价。后台在应用中心设置 `commissionPercent`（0-50，默认 20）。购买时从买家金币扣除 `priceCoins`，作者获得 `priceCoins - 抽成`，平台抽成记入 `plugin.app-center.commission_earned`，并写入 `appcenter_purchases` 防重复扣费；已购买用户重复下载不再扣费。
 
 管理接口位于 `/api/plugins/app-center/admin`，需要 `apps.manage` 或 `apps.review`。原 `/api/admin/apps` 已移除，内置扩展启停迁移至 `/admin/extensions`，分发设置迁移至 `/admin/settings`。
 
@@ -207,8 +215,9 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 - 主题是编译进二进制的 Go 注册表，内置 `tide`、`warm`；公共主题只下发当前主题，不暴露其他主题令牌。
 - `PUT /api/admin/themes` body：`{ "activeId": "warm", "configs": { "warm": { "radius": "0.75rem" } } }`。未知主题回退 `tide`，非法圆角值会被拒绝。
-- 插件只支持编译期注册的官方 Go 扩展，不接受远程 JavaScript 或运行时安装。
-- 插件接口统一为 `/api/plugins/{id}/*`，响应仍包裹 `{ok,data}` 或 `{ok,error}`；停用插件后路由直接返回 404。
+- 插件分两类：随二进制编译的官方 Go 插件，以及运行时热安装的 JS 插件（`manifest.json` + `main.js`）。两类接口统一为 `/api/plugins/{id}/*`，响应仍包裹 `{ok,data}` 或 `{ok,error}`；停用插件后路由直接返回 404。详见 `docs/PLUGINS.md`。
+- 运行时插件管理（需 `apps.manage`）：`GET /api/admin/plugins/runtime` 列表，`POST /api/admin/plugins/runtime` 单字段 `file` 上传 ZIP 包并热安装，`DELETE /api/admin/plugins/runtime/{id}` 停用。
+- `GET /api/site` 返回的 `plugins` 字段列出已启用插件 ID，前端据此决定是否展示插件入口（例如 `red-packet`）。
 - 示例「社区脉搏」提供 `GET /api/plugins/community-pulse/summary`，并在启停后动态加入 `pluginNav`。
 
 ## 静态资源

@@ -7,6 +7,8 @@ import { setPermalinkMode } from "@/lib/topic-link"
 interface AppState {
   site: SiteInfo | null
   user: User | null
+  coinName: string
+  redPacketPlugin: boolean
   loading: boolean
   dark: boolean
   toggleDark: (event?: { clientX: number; clientY: number }) => void
@@ -143,6 +145,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       site,
       user,
+      coinName: site?.coinName || "金币",
+      redPacketPlugin: !!site?.plugins?.includes("red-packet"),
       loading,
       dark,
       toggleDark,

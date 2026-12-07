@@ -1,0 +1,179 @@
+package jsengine
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/hk0/tide/internal/plugin"
+)
+
+// Manifest describes a JS plugin stored as manifest.json + an entry script.
+type Manifest struct {
+	ID          string             `json:"id"`
+	Name        string             `json:"name"`
+	Version     string             `json:"version"`
+	Description string             `json:"description,omitempty"`
+	Entry       string             `json:"entry,omitempty"`
+	Navigation  *plugin.Navigation `json:"navigation,omitempty"`
+	Permissions []string           `json:"permissions,omitempty"`
+	Limits      Limits             `json:"limits,omitempty"`
+}
+
+// Limits bounds a single invocation.
+type Limits struct {
+	TimeoutMs   int `json:"timeoutMs,omitempty"`
+	MaxRequest  int `json:"maxRequestBytes,omitempty"`
+	MaxResponse int `json:"maxResponseBytes,omitempty"`
+	Concurrency int `json:"concurrency,omitempty"`
+}
+
+// Capability permissions granted to a plugin through its manifest.
+const (
+	PermUserRead       = "user.read"
+	PermCoinsRead      = "coins.read"
+	PermCoinsTransfer  = "coins.transfer"
+	PermKV             = "kv"
+	PermRedPacketFund  = "redpacket.fund"
+	PermRedPacketClaim = "redpacket.claim"
+	PermRedPacketRead  = "redpacket.read"
+)
+
+const (
+	DefaultEntry       = "main.js"
+	DefaultTimeoutMs   = 2000
+	DefaultMaxRequest  = 1 << 20
+	DefaultMaxResponse = 1 << 20
+	DefaultConcurrency = 4
+	MaxTimeoutMs       = 5000
+	MaxConcurrency     = 16
+	maxManifestBytes   = 64 << 10
+	maxEntryBytes      = 512 << 10
+	maxZipBytes        = 8 << 20
+	maxZipFiles        = 128
+	maxZipTotal        = 8 << 20
+	manifestFileName   = "manifest.json"
+)
+
+var manifestIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+// Normalize validates and fills defaults, returning a safe copy.
+func (m Manifest) Normalize() (Manifest, error) {
+	m.ID = strings.TrimSpace(m.ID)
+	m.Name = strings.TrimSpace(m.Name)
+	m.Version = strings.TrimSpace(m.Version)
+	m.Entry = strings.TrimSpace(m.Entry)
+	if !manifestIDPattern.MatchString(m.ID) {
+		return m, errors.New("插件标识无效，仅允许小写字母、数字与短横线")
+	}
+	if m.Name == "" {
+		return m, errors.New("插件名称不能为空")
+	}
+	if m.Version == "" {
+		return m, errors.New("插件版本不能为空")
+	}
+	if m.Entry == "" {
+		m.Entry = DefaultEntry
+	}
+	if !validEntry(m.Entry) {
+		return m, errors.New("入口脚本文件名无效")
+	}
+	if m.Navigation != nil {
+		nav := *m.Navigation
+		nav.PluginID = ""
+		if strings.TrimSpace(nav.Label) == "" || !strings.HasPrefix(nav.Path, "/") || strings.HasPrefix(nav.Path, "//") {
+			return m, errors.New("插件导航配置无效")
+		}
+		m.Navigation = &nav
+	}
+	seen := make(map[string]bool, len(m.Permissions))
+	perms := make([]string, 0, len(m.Permissions))
+	for _, perm := range m.Permissions {
+		perm = strings.TrimSpace(perm)
+		if perm == "" || seen[perm] {
+			continue
+		}
+		seen[perm] = true
+		perms = append(perms, perm)
+	}
+	m.Permissions = perms
+	if m.Limits.TimeoutMs <= 0 {
+		m.Limits.TimeoutMs = DefaultTimeoutMs
+	}
+	if m.Limits.TimeoutMs > MaxTimeoutMs {
+		return m, errors.New("插件超时上限过大")
+	}
+	if m.Limits.MaxRequest <= 0 {
+		m.Limits.MaxRequest = DefaultMaxRequest
+	}
+	if m.Limits.MaxResponse <= 0 {
+		m.Limits.MaxResponse = DefaultMaxResponse
+	}
+	if m.Limits.Concurrency <= 0 {
+		m.Limits.Concurrency = DefaultConcurrency
+	}
+	if m.Limits.Concurrency > MaxConcurrency {
+		m.Limits.Concurrency = MaxConcurrency
+	}
+	return m, nil
+}
+
+func validEntry(name string) bool {
+	if name == "" || strings.ContainsAny(name, `/\`) {
+		return false
+	}
+	if name == "." || name == ".." {
+		return false
+	}
+	return strings.HasSuffix(strings.ToLower(name), ".js")
+}
+
+func ParseManifest(raw []byte) (Manifest, error) {
+	if len(raw) == 0 || len(raw) > maxManifestBytes {
+		return Manifest{}, errors.New("manifest 内容无效")
+	}
+	var m Manifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return Manifest{}, fmt.Errorf("manifest 解析失败: %w", err)
+	}
+	return m.Normalize()
+}
+
+func LoadManifest(path string) (Manifest, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if info.Size() > maxManifestBytes {
+		return Manifest{}, errors.New("manifest 文件过大")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Manifest{}, err
+	}
+	return ParseManifest(raw)
+}
+
+// ReadPluginDir loads manifest and entry script from a directory.
+func ReadPluginDir(dir string) (Manifest, []byte, error) {
+	m, err := LoadManifest(filepath.Join(dir, manifestFileName))
+	if err != nil {
+		return Manifest{}, nil, err
+	}
+	info, err := os.Stat(filepath.Join(dir, m.Entry))
+	if err != nil {
+		return Manifest{}, nil, err
+	}
+	if info.Size() > maxEntryBytes {
+		return Manifest{}, nil, errors.New("脚本文件过大")
+	}
+	src, err := os.ReadFile(filepath.Join(dir, m.Entry))
+	if err != nil {
+		return Manifest{}, nil, err
+	}
+	return m, src, nil
+}

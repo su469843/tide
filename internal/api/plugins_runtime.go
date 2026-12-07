@@ -8,7 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/hk0/tide/internal/plugin"
-	"github.com/hk0/tide/internal/plugin/wasmrt"
+	"github.com/hk0/tide/internal/plugin/jsengine"
 )
 
 const maxRuntimeUpload = 9 << 20
@@ -31,12 +31,12 @@ func (s *Server) listRuntimePlugins(w http.ResponseWriter, r *http.Request) {
 	ok(w, items)
 }
 
-// installRuntimePlugin accepts a multipart upload with `manifest` and
-// `module` parts, validates and compiles the module, persists it under
+// installRuntimePlugin accepts a single ZIP package containing manifest.json
+// and the entry script, validates and compiles it, persists it under
 // data/plugins, and hot-registers it without restarting Tide.
 func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
-	if s.wasm == nil {
-		fail(w, http.StatusServiceUnavailable, "WASM 运行时不可用")
+	if s.pluginDir == "" {
+		fail(w, http.StatusServiceUnavailable, "插件目录不可用")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRuntimeUpload)
@@ -47,17 +47,12 @@ func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
 	if r.MultipartForm != nil {
 		defer r.MultipartForm.RemoveAll()
 	}
-	manifestBytes, err := readUploadedFile(r, "manifest", 256<<10)
+	data, err := readUploadedFile(r, "file", maxRuntimeUpload)
 	if err != nil {
-		fail(w, http.StatusBadRequest, "读取 manifest 失败")
+		fail(w, http.StatusBadRequest, "读取插件包失败")
 		return
 	}
-	module, err := readUploadedFile(r, "module", maxRuntimeUpload)
-	if err != nil {
-		fail(w, http.StatusBadRequest, "读取插件模块失败")
-		return
-	}
-	p, err := wasmrt.Install(r.Context(), s.wasm, s.pluginDir, manifestBytes, module)
+	p, err := jsengine.InstallZip(s.pluginDir, data)
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return

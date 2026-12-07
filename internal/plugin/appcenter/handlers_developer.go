@@ -35,6 +35,7 @@ type appRequest struct {
 	DownloadURL    string `json:"downloadUrl"`
 	SHA256         string `json:"sha256"`
 	Changelog      string `json:"changelog"`
+	PriceCoins     int    `json:"priceCoins"`
 	Draft          bool   `json:"draft"`
 }
 
@@ -173,6 +174,11 @@ func (s *service) createApp(w http.ResponseWriter, req *http.Request, runtime *p
 		plugin.Fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if input.PriceCoins < 0 || input.PriceCoins > 1000000 {
+		plugin.Fail(w, http.StatusBadRequest, "下载价格需为 0-1000000")
+		return
+	}
+	app.PriceCoins = input.PriceCoins
 	db := s.DB(runtime)
 	var count int64
 	db.Model(&App{}).Where("slug = ?", app.Slug).Count(&count)
@@ -231,6 +237,10 @@ func (s *service) updateApp(w http.ResponseWriter, req *http.Request, runtime *p
 		plugin.Fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if input.PriceCoins < 0 || input.PriceCoins > 1000000 {
+		plugin.Fail(w, http.StatusBadRequest, "下载价格需为 0-1000000")
+		return
+	}
 	db := s.DB(runtime)
 	var count int64
 	db.Model(&App{}).Where("slug = ? AND id <> ?", fields.Slug, app.ID).Count(&count)
@@ -242,6 +252,7 @@ func (s *service) updateApp(w http.ResponseWriter, req *http.Request, runtime *p
 		"name": fields.Name, "slug": fields.Slug, "kind": fields.Kind,
 		"summary": fields.Summary, "description": fields.Description,
 		"homepage": fields.Homepage, "repo_url": fields.RepoURL, "license": fields.License,
+		"price_coins": input.PriceCoins,
 	}).Error; err != nil {
 		plugin.Fail(w, http.StatusInternalServerError, "应用保存失败")
 		return

@@ -23,10 +23,10 @@ func TestFTSSearchFindsChinese(t *testing.T) {
 	}
 
 	cases := map[string]int{
-		"钓鱼":   1,
-		"路亚":   1,
+		"钓鱼":     1,
+		"路亚":     1,
 		"golang": 1,
-		"并发":   1,
+		"并发":     1,
 		"不存在xyz": 0,
 	}
 	for q, want := range cases {

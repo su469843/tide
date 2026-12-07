@@ -1,9 +1,7 @@
 package api
 
 import (
-	"crypto/rand"
 	"errors"
-	"math/big"
 	"net/http"
 	"strconv"
 	"time"
@@ -319,10 +317,8 @@ func (s *Server) listRedPackets(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "无效的主题编号")
 		return
 	}
-	var packets []store.RedPacket
-	if err := db.Where("topic_id = ?", topicID).
-		Preload("Sender").Preload("Claims.User").
-		Order("id desc").Limit(10).Find(&packets).Error; err != nil {
+	packets, err := store.ListTopicRedPackets(db, topicID)
+	if err != nil {
 		fail(w, http.StatusInternalServerError, "读取红包失败")
 		return
 	}
@@ -332,19 +328,10 @@ func (s *Server) listRedPackets(w http.ResponseWriter, r *http.Request) {
 func (s *Server) listActiveRedPackets(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
 	now := s.now()
-	var packets []store.RedPacket
-	if err := db.Where("remaining_count > 0 AND remaining > 0 AND expires_at > ?", now).
-		Preload("Sender").Preload("Topic").
-		Order("id desc").Limit(30).Find(&packets).Error; err != nil {
+	items, err := store.ListActiveRedPackets(db, now)
+	if err != nil {
 		fail(w, http.StatusInternalServerError, "读取红包失败")
 		return
-	}
-	items := make([]store.RedPacket, 0, len(packets))
-	for _, p := range packets {
-		if p.Topic == nil || p.Topic.Deleted {
-			continue
-		}
-		items = append(items, p)
 	}
 	ok(w, map[string]any{"items": items})
 }
@@ -363,9 +350,10 @@ func (s *Server) createRedPacket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Coins   int    `json:"coins"`
-		Count   int    `json:"count"`
-		Message string `json:"message"`
+		Coins         int    `json:"coins"`
+		Count         int    `json:"count"`
+		Message       string `json:"message"`
+		ReplyRequired bool   `json:"replyRequired"`
 	}
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式错误")
@@ -389,30 +377,7 @@ func (s *Server) createRedPacket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	packet := store.RedPacket{
-		TopicID: topic.ID, SenderID: u.ID, Total: req.Coins, Count: req.Count,
-		Remaining: req.Coins, RemainingCount: req.Count, Message: msg,
-		ExpiresAt: now.Add(24 * time.Hour), CreatedAt: now,
-	}
-	err := db.Transaction(func(tx *gorm.DB) error {
-		res := tx.Model(&store.User{}).Where("id = ? AND coins >= ?", u.ID, req.Coins).
-			UpdateColumn("coins", gorm.Expr("coins - ?", req.Coins))
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return errors.New("金币不足")
-		}
-		if err := tx.Create(&packet).Error; err != nil {
-			return err
-		}
-		var balance int
-		tx.Model(&store.User{}).Where("id = ?", u.ID).Select("coins").Scan(&balance)
-		return tx.Create(&store.CoinLedger{
-			UserID: u.ID, Delta: -req.Coins, Balance: balance,
-			Reason: "发红包", CreatedAt: now,
-		}).Error
-	})
+	packet, err := store.FundRedPacket(db, u.ID, topic.ID, req.Coins, req.Count, msg, req.ReplyRequired, now)
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
@@ -430,71 +395,16 @@ func (s *Server) claimRedPacket(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "无效的红包编号")
 		return
 	}
-	var packet store.RedPacket
-	if err := db.First(&packet, packetID).Error; err != nil {
-		fail(w, http.StatusNotFound, "红包不存在")
-		return
-	}
-	if packet.SenderID == u.ID {
-		fail(w, http.StatusBadRequest, "不能领取自己发的红包")
-		return
-	}
-	if s.now().After(packet.ExpiresAt) {
-		fail(w, http.StatusBadRequest, "红包已过期")
-		return
-	}
-	if packet.RemainingCount <= 0 || packet.Remaining <= 0 {
-		fail(w, http.StatusBadRequest, "红包已被领完")
-		return
-	}
-	var got int
-	err := db.Transaction(func(tx *gorm.DB) error {
-		var existing int64
-		tx.Model(&store.RedPacketClaim{}).Where("packet_id = ? AND user_id = ?", packet.ID, u.ID).Count(&existing)
-		if existing > 0 {
-			return errors.New("你已经领过这个红包")
-		}
-		amount := packet.Remaining
-		if packet.RemainingCount > 1 {
-			amount = randomCoin(packet.Remaining, packet.RemainingCount)
-		}
-		res := tx.Model(&store.RedPacket{}).
-			Where("id = ? AND remaining_count > 0 AND remaining >= ?", packet.ID, amount).
-			Updates(map[string]any{
-				"remaining":       gorm.Expr("remaining - ?", amount),
-				"remaining_count": gorm.Expr("remaining_count - 1"),
-			})
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return errors.New("红包已被领完")
-		}
-		if err := tx.Create(&store.RedPacketClaim{
-			PacketID: packet.ID, UserID: u.ID, Coins: amount, CreatedAt: s.now(),
-		}).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&store.User{}).Where("id = ?", u.ID).
-			UpdateColumn("coins", gorm.Expr("coins + ?", amount)).Error; err != nil {
-			return err
-		}
-		var balance int
-		tx.Model(&store.User{}).Where("id = ?", u.ID).Select("coins").Scan(&balance)
-		if err := tx.Create(&store.CoinLedger{
-			UserID: u.ID, Delta: amount, Balance: balance,
-			Reason: "领取红包", CreatedAt: s.now(),
-		}).Error; err != nil {
-			return err
-		}
-		got = amount
-		return nil
-	})
+	packet, got, err := store.ClaimRedPacket(db, u.ID, packetID, s.now())
 	if err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+		status := http.StatusBadRequest
+		if errors.Is(err, store.ErrRedPacketNotFound) {
+			status = http.StatusNotFound
+		}
+		fail(w, status, err.Error())
 		return
 	}
-	ok(w, map[string]any{"coins": got, "remaining": packet.Remaining - got, "remainingCount": packet.RemainingCount - 1})
+	ok(w, map[string]any{"coins": got, "remaining": packet.Remaining, "remainingCount": packet.RemainingCount})
 }
 
 // ---------- 主题打赏 ----------
@@ -596,19 +506,52 @@ func (s *Server) createTip(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"tip": tip, "coins": req.Coins})
 }
 
-// randomCoin 在剩余金额中随机分配，保证每份至少 1 金币且不过度偏向最大值。
-func randomCoin(remaining, count int) int {
-	max := remaining - (count - 1)
-	avg := remaining / count
-	if cap := avg * 2; cap < max && cap >= 1 {
-		max = cap
+// unlockTopic charges the viewer and records a purchase so a paywalled topic
+// becomes readable. Authors, moderators and free topics short-circuit.
+func (s *Server) unlockTopic(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	u := currentUser(r)
+	id, valid := topicIDParam(r)
+	if !valid {
+		fail(w, http.StatusBadRequest, "无效的主题编号")
+		return
 	}
-	if max < 1 {
-		max = 1
+	var topic store.Topic
+	if err := db.First(&topic, id).Error; err != nil || topic.Deleted {
+		fail(w, http.StatusNotFound, "主题不存在")
+		return
 	}
-	n, err := rand.Int(rand.Reader, big.NewInt(int64(max)))
+	if !paywallEnabled(db) {
+		fail(w, http.StatusBadRequest, "站点已关闭付费可见功能")
+		return
+	}
+	if topic.PayCoins <= 0 || topic.UserID == u.ID || u.HasPermission(store.PermContent) {
+		ok(w, map[string]any{"unlocked": true})
+		return
+	}
+	var existing int64
+	db.Model(&store.TopicUnlock{}).Where("topic_id = ? AND user_id = ?", topic.ID, u.ID).Count(&existing)
+	if existing > 0 {
+		ok(w, map[string]any{"unlocked": true, "already": true})
+		return
+	}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := store.TransferCoins(tx, u.ID, topic.UserID, topic.PayCoins,
+			"解锁主题："+topic.Title, "主题付费收入："+topic.Title, s.now()); err != nil {
+			return err
+		}
+		return tx.Create(&store.TopicUnlock{
+			TopicID: topic.ID, UserID: u.ID, Coins: topic.PayCoins, CreatedAt: s.now(),
+		}).Error
+	})
 	if err != nil {
-		return 1
+		if errors.Is(err, store.ErrInsufficientCoins) {
+			fail(w, http.StatusBadRequest, "余额不足，无法解锁")
+			return
+		}
+		fail(w, http.StatusInternalServerError, "解锁失败")
+		return
 	}
-	return int(n.Int64()) + 1
+	s.notify(topic.UserID, u.ID, "topic_unlock", topic.ID, 0)
+	ok(w, map[string]any{"unlocked": true})
 }

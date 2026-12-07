@@ -18,7 +18,7 @@ import { topicHashPath } from "@/lib/topic-link"
 export function ProfilePage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
-  const { user: me, site } = useApp()
+  const { user: me, site, coinName } = useApp()
   const [user, setUser] = useState<User | null>(null)
   const [topics, setTopics] = useState<Topic[]>([])
   const [replies, setReplies] = useState<Post[]>([])
@@ -160,7 +160,7 @@ export function ProfilePage() {
               <span className="font-mono text-foreground">{user.points ?? 0}</span> 积分
             </span>
             <span>
-              <span className="font-mono text-foreground">{user.coins ?? 0}</span> 金币
+              <span className="font-mono text-foreground">{user.coins ?? 0}</span> {coinName}
             </span>
           </span>
         </Link>

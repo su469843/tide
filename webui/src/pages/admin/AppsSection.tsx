@@ -443,6 +443,17 @@ export function AppsSection() {
                   onChange={(event) => setSettings({ ...settings, cacheMinutes: Number(event.target.value) })}
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label>付费应用抽成（%）</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={settings.commissionPercent ?? 20}
+                  onChange={(event) => setSettings({ ...settings, commissionPercent: Number(event.target.value) })}
+                />
+                <p className="text-[11px] text-muted-foreground">0-50%。付费应用下载时平台按此比例抽成，其余归作者。</p>
+              </div>
               <div className="flex justify-end">
                 <Button type="submit" disabled={saving === "settings"} className="w-full sm:w-auto">
                   <Save /> 保存设置

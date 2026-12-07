@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, Bookmark, Eye, Flag, Hash, Heart, Lock, MessageSquare, MoreHorizontal, Pencil, Pin, Send, Trash2, Unlock, X } from "lucide-react"
+import { ArrowLeft, Bookmark, Eye, Flag, Hash, Heart, Loader2, Lock, MessageSquare, MoreHorizontal, Pencil, Pin, Send, Trash2, Unlock, X } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Category, Post, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -53,7 +53,7 @@ export function TopicPage() {
   const id = rawId.replace(/\.html$/i, "")
   const navigate = useNavigate()
   const { hash } = useLocation()
-  const { user, site, refreshSite } = useApp()
+  const { user, site, coinName, refreshSite } = useApp()
   const toast = useToast()
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const [data, setData] = useState<TopicData | null>(null)
@@ -76,6 +76,7 @@ export function TopicPage() {
   const [editTitle, setEditTitle] = useState("")
   const [editBody, setEditBody] = useState("")
   const [saving, setSaving] = useState(false)
+  const [unlocking, setUnlocking] = useState(false)
   const [editPost, setEditPost] = useState<Post | null>(null)
   const [reportTarget, setReportTarget] = useState<{ type: "topic" | "post"; id: number } | null>(null)
   const [reportReason, setReportReason] = useState("")
@@ -107,6 +108,19 @@ export function TopicPage() {
   }, [id])
 
   useEffect(() => load(), [load])
+
+  async function unlockTopic() {
+    setUnlocking(true)
+    try {
+      await api(`/topics/${id}/unlock`, { method: "POST" })
+      toast.success("已解锁")
+      load()
+    } catch (e: any) {
+      toast.error(e?.message || "解锁失败")
+    } finally {
+      setUnlocking(false)
+    }
+  }
 
   useEffect(() => {
     Promise.all([api<{ items: Category[] }>("/categories"), api<{ items: { id: number; name: string; count: number }[] }>("/tags")])
@@ -586,7 +600,29 @@ export function TopicPage() {
         )}
 
         <div className="mt-6 border-t border-border pt-6">
-          {topic.gated ? (
+          {(topic.payCoins ?? 0) > 0 && topic.unlocked === false ? (
+            <div className="rounded-xl border border-dashed border-border bg-secondary/30 px-5 py-8 text-center">
+              <Lock className="mx-auto size-5 text-muted-foreground" />
+              <p className="mt-2 text-sm font-medium">{topic.gatedReason || `付费 ${topic.payCoins} ${coinName} 后可见`}</p>
+              <p className="mt-1 text-xs text-muted-foreground">解锁后可查看完整正文与全部回复，收入归作者。</p>
+              {!user ? (
+                <Button asChild size="sm" className="mt-4 h-8 rounded-lg px-3 text-[13px]">
+                  <Link to={`/login?next=${encodeURIComponent(topicPath(topic.id))}`}>登录购买</Link>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-4 h-8 rounded-lg px-3 text-[13px]"
+                  disabled={unlocking}
+                  onClick={unlockTopic}
+                >
+                  {unlocking ? <Loader2 className="size-4 animate-spin" /> : <Unlock className="size-4" />}
+                  支付 {topic.payCoins} {coinName} 解锁
+                </Button>
+              )}
+            </div>
+          ) : topic.gated ? (
             <div className="rounded-xl border border-dashed border-border bg-secondary/30 px-5 py-8 text-center">
               <Lock className="mx-auto size-5 text-muted-foreground" />
               <p className="mt-2 text-sm font-medium">{topic.gatedReason || "登录后可见全部内容"}</p>

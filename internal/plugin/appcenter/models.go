@@ -61,6 +61,7 @@ type App struct {
 	License     string       `gorm:"size:40" json:"license"`
 	Status      string       `gorm:"size:16;index;default:draft" json:"status"`
 	Featured    bool         `json:"featured"`
+	PriceCoins  int          `gorm:"default:0" json:"priceCoins"`
 	Downloads   int64        `gorm:"default:0" json:"downloads"`
 	ReviewNote  string       `gorm:"size:500" json:"reviewNote"`
 	ReviewedBy  uint         `json:"reviewedBy"`
@@ -93,6 +94,19 @@ type AppVersion struct {
 }
 
 func (AppVersion) TableName() string { return "appcenter_app_versions" }
+
+// AppPurchase records that a member paid the coin price of a paid app. It
+// makes repeat downloads free and prevents double charging.
+type AppPurchase struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	AppID      uint      `gorm:"uniqueIndex:idx_appcenter_purchase;not null" json:"appId"`
+	UserID     uint      `gorm:"uniqueIndex:idx_appcenter_purchase;not null" json:"userId"`
+	Coins      int       `json:"coins"`
+	Commission int       `json:"commission"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+func (AppPurchase) TableName() string { return "appcenter_purchases" }
 
 func IsKind(value string) bool {
 	return value == KindPlugin || value == KindTheme

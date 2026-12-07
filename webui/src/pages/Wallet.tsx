@@ -13,7 +13,7 @@ import { useToast } from "@/components/Toast"
 import { timeAgo } from "@/lib/format"
 
 export function WalletPage() {
-  const { user, refreshUser } = useApp()
+  const { user, refreshUser, coinName } = useApp()
   const toast = useToast()
   const [data, setData] = useState<WalletData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -47,7 +47,7 @@ export function WalletPage() {
       setData(next)
       setPoints("")
       await refreshUser()
-      toast.success(`兑换成功，获得 ${amount / data.rate} 金币`)
+      toast.success(`兑换成功，获得 ${amount / data.rate} ${coinName}`)
     } catch (e: any) {
       toast.error(e?.message || "兑换失败")
     } finally {
@@ -59,7 +59,7 @@ export function WalletPage() {
     return (
       <Empty
         title="登录后查看钱包"
-        description="签到与互动获得积分，积分可兑换金币，用于在主题下发送红包。"
+        description={`签到与互动获得积分，积分可兑换${coinName}，用于在主题下发送红包。`}
         action={
           <Button asChild size="sm">
             <Link to={`/login?next=${encodeURIComponent("/wallet")}`}>登录</Link>
@@ -77,7 +77,7 @@ export function WalletPage() {
       <div className="flex items-end justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-semibold tracking-tight">积分钱包</h1>
-          <p className="mt-1 text-xs text-muted-foreground">积分来自签到与社区互动，金币用于发送红包</p>
+          <p className="mt-1 text-xs text-muted-foreground">积分来自签到与社区互动，{coinName}用于发送红包</p>
         </div>
         <Button variant="ghost" size="sm" asChild className="-mr-2">
           <Link to="/">
@@ -96,11 +96,11 @@ export function WalletPage() {
         </div>
         <div className="rounded-xl border border-border p-4">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Coins className="size-4" /> 我的金币
+            <Coins className="size-4" /> 我的{coinName}
           </div>
           <p className="mt-2 text-3xl font-semibold tabular-nums text-coral">{data.coins}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {data.rate} 积分兑换 1 金币 · 已发 {data.stats.sentPackets} 个红包
+            {data.rate} 积分兑换 1 {coinName} · 已发 {data.stats.sentPackets} 个红包
           </p>
         </div>
       </div>
@@ -121,7 +121,7 @@ export function WalletPage() {
 
       <section className="mt-4 rounded-xl border border-border p-4">
         <h2 className="inline-flex items-center gap-2 text-sm font-medium">
-          <ArrowLeftRight className="size-4" /> 积分兑换金币
+          <ArrowLeftRight className="size-4" /> 积分兑换{coinName}
         </h2>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1">
@@ -143,16 +143,16 @@ export function WalletPage() {
           </Button>
         </div>
         {points && Number(points) >= data.rate && Number(points) % data.rate === 0 && (
-          <p className="mt-2 text-xs text-muted-foreground">将获得 {Number(points) / data.rate} 金币</p>
+          <p className="mt-2 text-xs text-muted-foreground">将获得 {Number(points) / data.rate} {coinName}</p>
         )}
       </section>
 
       <section className="mt-4 rounded-xl border border-border">
         <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium">
-          <Gift className="size-4" /> 金币明细
+          <Gift className="size-4" /> {coinName}明细
         </div>
         {data.ledger.length === 0 ? (
-          <p className="px-4 py-8 text-center text-xs text-muted-foreground">暂无金币记录</p>
+          <p className="px-4 py-8 text-center text-xs text-muted-foreground">暂无{coinName}记录</p>
         ) : (
           <div className="divide-y divide-border">
             {data.ledger.map((item) => (

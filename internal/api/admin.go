@@ -27,62 +27,62 @@ func (s *Server) adminStats(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
 	ok(w, map[string]any{
-		"name":             store.GetSetting(db, "site.name", s.cfg.SiteName),
-		"tagline":          store.GetSetting(db, "site.tagline", s.cfg.Tagline),
-		"domain":           store.GetSetting(db, "site.domain", ""),
-		"avatarMode":       store.GetSetting(db, "site.avatar_mode", "cartoon"),
-		"avatarCustom":     store.GetSetting(db, "site.avatar_custom", ""),
-		"registrationOpen": store.GetSetting(db, "site.registration_open", "true") == "true",
-		"seoTitle":         store.GetSetting(db, "site.seo_title", ""),
-		"seoDescription":   store.GetSetting(db, "site.seo_description", ""),
-		"seoKeywords":      store.GetSetting(db, "site.seo_keywords", ""),
-		"seoImage":         store.GetSetting(db, "site.seo_image", ""),
-		"seoTwitter":       store.GetSetting(db, "site.seo_twitter", ""),
-		"seoGoogleVerify":  store.GetSetting(db, "site.seo_google_verify", ""),
-		"seoBingVerify":    store.GetSetting(db, "site.seo_bing_verify", ""),
-		"seoNoindex":       store.GetSetting(db, "site.seo_noindex", "false") == "true",
-		"maintenance":        store.GetSetting(db, "site.maintenance", "false") == "true",
-		"deletionOpen":       store.GetSetting(db, "account.deletion_open", "false") == "true",
-		"timezone":           store.GetSetting(db, "site.timezone", "Asia/Shanghai"),
-		"bannedIps":          store.GetSetting(db, "security.banned_ips", ""),
+		"name":                store.GetSetting(db, "site.name", s.cfg.SiteName),
+		"tagline":             store.GetSetting(db, "site.tagline", s.cfg.Tagline),
+		"domain":              store.GetSetting(db, "site.domain", ""),
+		"avatarMode":          store.GetSetting(db, "site.avatar_mode", "cartoon"),
+		"avatarCustom":        store.GetSetting(db, "site.avatar_custom", ""),
+		"registrationOpen":    store.GetSetting(db, "site.registration_open", "true") == "true",
+		"seoTitle":            store.GetSetting(db, "site.seo_title", ""),
+		"seoDescription":      store.GetSetting(db, "site.seo_description", ""),
+		"seoKeywords":         store.GetSetting(db, "site.seo_keywords", ""),
+		"seoImage":            store.GetSetting(db, "site.seo_image", ""),
+		"seoTwitter":          store.GetSetting(db, "site.seo_twitter", ""),
+		"seoGoogleVerify":     store.GetSetting(db, "site.seo_google_verify", ""),
+		"seoBingVerify":       store.GetSetting(db, "site.seo_bing_verify", ""),
+		"seoNoindex":          store.GetSetting(db, "site.seo_noindex", "false") == "true",
+		"maintenance":         store.GetSetting(db, "site.maintenance", "false") == "true",
+		"deletionOpen":        store.GetSetting(db, "account.deletion_open", "false") == "true",
+		"timezone":            store.GetSetting(db, "site.timezone", "Asia/Shanghai"),
+		"bannedIps":           store.GetSetting(db, "security.banned_ips", ""),
 		"blockedEmailDomains": store.GetSetting(db, "security.blocked_email_domains", ""),
 		"retentionDays":       store.GetSetting(db, "data.retention_days", "0"),
 		"auditRetentionDays":  store.GetSetting(db, "data.audit_retention_days", "365"),
-		"uploads":          readUploadSettings(db),
-		"visibility":       readContentVisibility(db),
-		"permalink":        readPermalink(db),
-		"smtp":             publicSMTP(db),
-		"emailAuth":        readEmailAuthSettings(db),
+		"uploads":             readUploadSettings(db),
+		"visibility":          readContentVisibility(db),
+		"permalink":           readPermalink(db),
+		"smtp":                publicSMTP(db),
+		"emailAuth":           readEmailAuthSettings(db),
 	})
 }
 
 type settingsReq struct {
-	Name             string             `json:"name"`
-	Tagline          string             `json:"tagline"`
-	Domain           string             `json:"domain"`
-	AvatarMode       string             `json:"avatarMode"`
-	AvatarCustom     string             `json:"avatarCustom"`
-	RegistrationOpen bool               `json:"registrationOpen"`
-	SeoTitle         string             `json:"seoTitle"`
-	SeoDescription   string             `json:"seoDescription"`
-	SeoKeywords      string             `json:"seoKeywords"`
-	SeoImage         string             `json:"seoImage"`
-	SeoTwitter       string             `json:"seoTwitter"`
-	SeoGoogleVerify  string             `json:"seoGoogleVerify"`
-	SeoBingVerify    string             `json:"seoBingVerify"`
-	SeoNoindex       bool               `json:"seoNoindex"`
-	Visibility       string             `json:"visibility"`
-	Permalink        string             `json:"permalink"`
-	Maintenance       bool   `json:"maintenance"`
-	DeletionOpen      bool   `json:"deletionOpen"`
-	Timezone          string `json:"timezone"`
-	BannedIps         string `json:"bannedIps"`
-	BlockedEmailDomains string `json:"blockedEmailDomains"`
-	RetentionDays     string `json:"retentionDays"`
-	AuditRetentionDays string `json:"auditRetentionDays"`
-	Uploads          uploadSettings     `json:"uploads"`
-	SMTP             smtpSettings       `json:"smtp"`
-	EmailAuth        *emailAuthSettings `json:"emailAuth"`
+	Name                string             `json:"name"`
+	Tagline             string             `json:"tagline"`
+	Domain              string             `json:"domain"`
+	AvatarMode          string             `json:"avatarMode"`
+	AvatarCustom        string             `json:"avatarCustom"`
+	RegistrationOpen    bool               `json:"registrationOpen"`
+	SeoTitle            string             `json:"seoTitle"`
+	SeoDescription      string             `json:"seoDescription"`
+	SeoKeywords         string             `json:"seoKeywords"`
+	SeoImage            string             `json:"seoImage"`
+	SeoTwitter          string             `json:"seoTwitter"`
+	SeoGoogleVerify     string             `json:"seoGoogleVerify"`
+	SeoBingVerify       string             `json:"seoBingVerify"`
+	SeoNoindex          bool               `json:"seoNoindex"`
+	Visibility          string             `json:"visibility"`
+	Permalink           string             `json:"permalink"`
+	Maintenance         bool               `json:"maintenance"`
+	DeletionOpen        bool               `json:"deletionOpen"`
+	Timezone            string             `json:"timezone"`
+	BannedIps           string             `json:"bannedIps"`
+	BlockedEmailDomains string             `json:"blockedEmailDomains"`
+	RetentionDays       string             `json:"retentionDays"`
+	AuditRetentionDays  string             `json:"auditRetentionDays"`
+	Uploads             uploadSettings     `json:"uploads"`
+	SMTP                smtpSettings       `json:"smtp"`
+	EmailAuth           *emailAuthSettings `json:"emailAuth"`
 }
 
 func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {

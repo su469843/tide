@@ -1,5 +1,5 @@
 GO ?= go
-# Standard builds stay lean: only core + WASM plugin runtime.
+# Standard builds stay lean: only core + JS plugin runtime.
 # Legacy compiled plugins (music, whois, mail template, image optimize) require
 # the opt-in `official` tag via `make build-official`.
 TAGS ?=

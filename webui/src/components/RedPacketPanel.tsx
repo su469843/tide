@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
 import { Link } from "react-router-dom"
-import { Coins, Gift, HandCoins, Loader2, Plus } from "lucide-react"
+import { Coins, HandCoins, Loader2, Plus } from "lucide-react"
 import { api } from "@/lib/api"
 import type { RedPacket, Tip } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -28,13 +28,15 @@ interface Props {
 }
 
 export function RedPacketPanel({ topicId, authorId }: Props) {
-  const { user, refreshUser } = useApp()
+  const { user, refreshUser, coinName, redPacketPlugin } = useApp()
   const toast = useToast()
+  const rpBase = redPacketPlugin ? "/plugins/red-packet" : ""
   const [packets, setPackets] = useState<RedPacket[]>([])
   const [open, setOpen] = useState(false)
   const [coins, setCoins] = useState("")
   const [count, setCount] = useState("")
   const [message, setMessage] = useState("")
+  const [replyRequired, setReplyRequired] = useState(false)
   const [busy, setBusy] = useState(false)
   const [claiming, setClaiming] = useState<number | null>(null)
   const [tips, setTips] = useState<Tip[]>([])
@@ -48,9 +50,11 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
   const isAuthor = !!user && user.id === authorId
 
   function load() {
-    api<{ items: RedPacket[] }>(`/topics/${topicId}/redpackets`)
-      .then((d) => setPackets(d.items || []))
-      .catch(() => {})
+    if (redPacketPlugin) {
+      api<{ items: RedPacket[] }>(`${rpBase}/topics/${topicId}/redpackets`)
+        .then((d) => setPackets(d.items || []))
+        .catch(() => {})
+    }
     api<{ items: Tip[]; total: number }>(`/topics/${topicId}/tips`)
       .then((d) => {
         setTips(d.items || [])
@@ -59,13 +63,13 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
       .catch(() => {})
   }
 
-  useEffect(load, [topicId])
+  useEffect(load, [topicId, redPacketPlugin])
 
   async function create() {
     const amount = Number(coins)
     const total = Number(count)
     if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
-      toast.error("红包金额需为 1-100000 金币")
+      toast.error(`红包金额需为 1-100000 ${coinName}`)
       return
     }
     if (!Number.isInteger(total) || total < 1 || total > 100) {
@@ -73,18 +77,19 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
       return
     }
     if (amount < total) {
-      toast.error("每个红包至少 1 金币")
+      toast.error(`每个红包至少 1 ${coinName}`)
       return
     }
     setBusy(true)
     try {
-      await api(`/topics/${topicId}/redpackets`, {
-        json: { coins: amount, count: total, message: message.trim() },
+      await api(`${rpBase}/topics/${topicId}/redpackets`, {
+        json: { coins: amount, count: total, message: message.trim(), replyRequired },
       })
       setOpen(false)
       setCoins("")
       setCount("")
       setMessage("")
+      setReplyRequired(false)
       load()
       await refreshUser()
       toast.success("红包已发送")
@@ -99,12 +104,12 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
     if (claiming) return
     setClaiming(packet.id)
     try {
-      const res = await api<{ coins: number }>(`/redpackets/${packet.id}/claim`, { method: "POST" })
+      const res = await api<{ coins: number }>(`${rpBase}/redpackets/${packet.id}/claim`, { method: "POST" })
       load()
       await refreshUser()
       setCelebrate(res.coins)
       window.setTimeout(() => setCelebrate(null), 1900)
-      toast.success(`领取成功，获得 ${res.coins} 金币`)
+      toast.success(`领取成功，获得 ${res.coins} ${coinName}`)
     } catch (e: any) {
       toast.error(e?.message || "领取失败")
     } finally {
@@ -115,7 +120,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
   async function createTip() {
     const amount = Number(tipCoins)
     if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
-      toast.error("打赏金额需为 1-100000 金币")
+      toast.error(`打赏金额需为 1-100000 ${coinName}`)
       return
     }
     setTipping(true)
@@ -140,17 +145,14 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
 
   return (
     <section className="mt-6">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="inline-flex items-center gap-1.5 text-[13px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-          <Gift className="size-4" /> 金币红包
-        </h2>
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
         <div className="flex items-center gap-1.5">
           {user && !isAuthor && (
             <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setTipOpen(true)}>
               <HandCoins className="size-3.5" /> 打赏
             </Button>
           )}
-          {user && (
+          {redPacketPlugin && user && (
             <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setOpen(true)}>
               <Plus className="size-3.5" /> {isAuthor ? "发红包" : "赞助红包"}
             </Button>
@@ -182,8 +184,9 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
                     <span>
                       来自 {displayName(packet.sender)} · 已领 {packet.count - packet.remainingCount}/{packet.count}
-                      {expired ? " · 已过期" : empty ? " · 已领完" : ` · 剩余 ${packet.remaining} 金币`}
+                      {expired ? " · 已过期" : empty ? " · 已领完" : ` · 剩余 ${packet.remaining} ${coinName}`}
                     </span>
+                    {packet.replyRequired && <span className="rounded-full bg-secondary px-1.5 py-px">回复可领</span>}
                     {soonEmpty && <span className="rounded-full bg-coral/15 px-1.5 py-px text-coral">手快有</span>}
                     {soonExpire && <span className="rounded-full bg-secondary px-1.5 py-px">即将过期</span>}
                   </p>
@@ -222,7 +225,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
         <div className="mt-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
           <h3 className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
             <HandCoins className="size-4" /> 打赏
-            {tipTotal > 0 && <span className="text-[11px] font-normal text-muted-foreground">共 {tipTotal} 金币</span>}
+            {tipTotal > 0 && <span className="text-[11px] font-normal text-muted-foreground">共 {tipTotal} {coinName}</span>}
           </h3>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {tips.slice(0, 12).map((t) => (
@@ -239,17 +242,17 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>{isAuthor ? "发金币红包" : "赞助金币红包"}</DialogTitle>
+            <DialogTitle>{isAuthor ? `发${coinName}红包` : `赞助${coinName}红包`}</DialogTitle>
             <DialogDescription>
               {isAuthor
-                ? "红包从钱包金币中扣除，24 小时内有效，每位成员限领一次。"
-                : "赞助红包会从你的钱包金币中扣除，供其他成员领取，帮你把帖子推给更多人。"}
+                ? `红包从钱包${coinName}中扣除，24 小时内有效，每位成员限领一次。`
+                : `赞助红包会从你的钱包${coinName}中扣除，供其他成员领取，帮你把帖子推给更多人。`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="rp-coins" className="text-xs">总金币</Label>
+                <Label htmlFor="rp-coins" className="text-xs">总{coinName}</Label>
                 <Input id="rp-coins" type="number" inputMode="numeric" min={1} value={coins} onChange={(e) => setCoins(e.target.value)} className="mt-1" />
               </div>
               <div>
@@ -261,8 +264,12 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
               <Label htmlFor="rp-msg" className="text-xs">祝福语</Label>
               <Textarea id="rp-msg" value={message} maxLength={120} onChange={(e) => setMessage(e.target.value)} placeholder="恭喜发财，大吉大利" rows={2} className="mt-1 resize-none" />
             </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={replyRequired} onChange={(e) => setReplyRequired(e.target.checked)} className="size-4 rounded border-border" />
+              仅回复过本帖的成员可领取
+            </label>
             <p className={cn("text-[11px] text-muted-foreground")}>
-              金币不足？可在 <Link to="/wallet" className="underline underline-offset-2">积分钱包</Link> 用积分兑换。
+              {coinName}不足？可在 <Link to="/wallet" className="underline underline-offset-2">积分钱包</Link> 用积分兑换。
             </p>
           </div>
           <DialogFooter>
@@ -278,11 +285,11 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
             <DialogTitle>打赏作者</DialogTitle>
-            <DialogDescription>打赏会从你的钱包金币中扣除，直接送给作者。</DialogDescription>
+            <DialogDescription>打赏会从你的钱包{coinName}中扣除，直接送给作者。</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <Label htmlFor="tip-coins" className="text-xs">打赏金币</Label>
+              <Label htmlFor="tip-coins" className="text-xs">打赏{coinName}</Label>
               <Input
                 id="tip-coins"
                 type="number"
@@ -317,7 +324,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
               />
             </div>
             <p className="text-[11px] text-muted-foreground">
-              金币不足？可在 <Link to="/wallet" className="underline underline-offset-2">积分钱包</Link> 用积分兑换。
+              {coinName}不足？可在 <Link to="/wallet" className="underline underline-offset-2">积分钱包</Link> 用积分兑换。
             </p>
           </div>
           <DialogFooter>
@@ -334,7 +341,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
           <div className="coin-burst__card">
             <Coins className="size-7" />
             <strong>+{celebrate}</strong>
-            <span className="text-xs opacity-90">金币已到账</span>
+            <span className="text-xs opacity-90">{coinName}已到账</span>
             {Array.from({ length: 8 }).map((_, i) => {
               const angle = (i / 8) * Math.PI * 2
               const dx = Math.round(Math.cos(angle) * 64)

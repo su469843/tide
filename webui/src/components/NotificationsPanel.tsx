@@ -25,6 +25,7 @@ const LABEL: Record<string, string> = {
   chat_reply: "回复了你的群聊消息",
   tip: "打赏了你的主题",
   redpacket: "在你的主题赞助了红包",
+  topic_unlock: "付费解锁了你的主题",
 }
 
 function notificationTarget(n: Notification) {

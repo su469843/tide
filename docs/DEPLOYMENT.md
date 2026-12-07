@@ -1,5 +1,7 @@
 # 部署与运维
 
+> 文档索引：[全部文档](README.md) · [安装](INSTALL.md) · [更新说明](RELEASE_NOTES.md)
+
 ## 环境要求
 
 - 构建机：Go 1.23+、Node.js 20+、npm

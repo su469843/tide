@@ -46,7 +46,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
   )
 
 export function Layout() {
-  const { site, user, dark, toggleDark, setUser } = useApp()
+  const { site, user, coinName, dark, toggleDark, setUser } = useApp()
   const navigate = useNavigate()
   const { pathname } = useLocation()
 	const isAuthPage = ["/login", "/register", "/verify-email", "/forgot-password", "/reset-password"].includes(pathname)
@@ -169,7 +169,7 @@ export function Layout() {
               <DropdownMenuContent align="end" sideOffset={6} className="max-h-[70dvh] w-56 overflow-y-auto">
                 <DropdownMenuLabel className="font-normal">
                   <p className="text-sm font-medium">{displayName(user)}</p>
-                  <p className="truncate text-xs text-muted-foreground">UID {user.id} · {user.points ?? 0} 积分 · {user.coins ?? 0} 金币</p>
+                  <p className="truncate text-xs text-muted-foreground">UID {user.id} · {user.points ?? 0} 积分 · {user.coins ?? 0} {coinName}</p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>

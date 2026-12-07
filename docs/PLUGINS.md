@@ -1,15 +1,17 @@
 # 扩展与插件
 
-潮汐 Tide 的定位是单二进制社区。扩展遵循一个原则：通用能力进核心，场景能力走 WASM 沙盒插件，视觉差异交给主题。编译期 Go 插件仅作为遗留路径保留，不再新增。
+> 文档索引：[全部文档](README.md) · [API](API.md) · [应用中心](APPS.md) · [主题](THEMES.md)
+
+潮汐 Tide 的定位是单二进制社区。扩展遵循一个原则：通用能力进核心，场景能力走 JS 运行时插件，视觉差异交给主题。编译期 Go 插件仅作为遗留路径保留，不再新增。
 
 ## 安全边界
 
-- 插件分两种形态：官方 Go 插件随 Tide 源码编译进二进制；第三方代码插件以 WASM 模块在沙盒内运行，可通过应用中心在运行时安装，无需重编译。
-- 不加载远程 JavaScript、动态库或本机原生进程；WASM 模块由 wazero 纯 Go 解释执行，宿主仅暴露受控的 JSON 调用约定。
+- 插件分两种形态：官方 Go 插件随 Tide 源码编译进二进制；第三方代码插件以受控 JS 脚本在运行时安装，无需重编译或重启。
+- 不加载远程 JavaScript、动态库或本机原生进程；JS 由 goja 纯 Go 解释执行，只能访问宿主显式注入的 `tide` 能力对象。
 - 插件停用后，其 `/api/plugins/{id}/*` 路由统一返回 JSON 404，核心论坛仍可完整使用。
-- 插件不得改写核心表结构；需要存储时使用独立表并以 `plugin_` 前缀命名，或写入 `settings`。
+- 插件不得改写核心表结构；需要存储时使用插件专属键值 `tide.kv` 或 `settings`。
 - 插件失败不得中断核心写操作；强一致校验应显式返回错误。
-- WASM 插件受运行时内存上限（16MiB）、单次调用超时、请求/响应体积与并发数限制；超限直接返回错误，不影响宿主进程。
+- JS 插件受单次调用超时、请求/响应体积与并发数限制；超限直接返回错误，不影响宿主进程。
 
 ## 当前实现
 
@@ -22,6 +24,7 @@
 | `respond.go` | 插件统一 `{ok,data}` / `{ok,error}` 响应 |
 | `communitypulse/` | 官方示例「社区脉搏」 |
 | `contentreview/` | 官方内置插件「第三方内容审核」 |
+| `jsengine/` | JS 运行时插件引擎（清单、宿主能力、单 ZIP 安装） |
 
 插件元数据包含 `id`、`name`、`version`、`description`、`official`、`system`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。`system=true` 的插件始终启用，且不会写入启停状态。
 
@@ -132,54 +135,71 @@ make build-official
 
 官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明，用于审阅与二进制的 `-tags official` 构建。一键安装只翻转已编译插件的启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
 
-## WASM 运行时插件
+## JS 运行时插件
 
-除编译期 Go 插件外，Tide 支持上传 WASM 模块热安装，运行在基于 wazero 的纯 Go 沙盒中，不需要重启或重新编译。相关实现位于 `internal/plugin/wasmrt`，安装目录为 `data/plugins/<id>/`。
+除编译期 Go 插件外，Tide 支持上传一个 ZIP 包热安装 JS 插件，运行在 goja 纯 Go 引擎中，不需要重启或重新编译。作者只写 JavaScript，不需要了解 WASM 或任何编译流程。相关实现位于 `internal/plugin/jsengine`，安装目录为 `data/plugins/<id>/`。
 
 磁盘结构：
 
 ```text
 data/plugins/<id>/
   manifest.json   插件清单
-  plugin.wasm     模块（文件名由 manifest.entry 指定，必须位于同目录且以 .wasm 结尾）
+  main.js         入口脚本（文件名由 manifest.entry 指定，必须位于包内且以 .js 结尾）
+  assets/...      可选静态资源
 ```
 
 清单示例：
 
 ```json
 {
-  "id": "hello-wasm",
-  "name": "Hello WASM",
+  "id": "hello-js",
+  "name": "Hello JS",
   "version": "1.0.0",
   "description": "示例插件",
-  "entry": "plugin.wasm",
-  "navigation": { "label": "示例", "path": "/hello-wasm" },
-  "hooks": ["topic.created"],
-  "limits": { "timeoutMs": 100, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 2 }
+  "entry": "main.js",
+  "navigation": { "label": "示例", "path": "/hello-js" },
+  "permissions": ["user.read"],
+  "limits": { "timeoutMs": 2000, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 4 }
 }
 ```
 
-`id` 仅允许小写字母、数字与短横线。内存上限为运行时全局 16MiB，清单中的 `memoryPages` 不得高于该上限；`timeoutMs` 最大 5000，并发数最大 16。
+`id` 仅允许小写字母、数字与短横线。`timeoutMs` 最大 5000，并发数最大 16，单包解压上限 8MB、文件数上限 128。
 
-宿主 ABI（固定导出）：
+入口脚本导出全局函数 `handle(req)`，返回 `{ status, body }`，`body` 为字符串（通常是 `JSON.stringify` 的结果）：
 
-| 导出 | 签名 | 说明 |
+```js
+function handle(req) {
+  // req: { method, path, query, body }
+  if (req.method === "GET" && req.path === "/ping") {
+    return { status: 200, body: JSON.stringify({ ok: true, data: { pong: true } }) };
+  }
+  return { status: 404, body: JSON.stringify({ ok: false, error: "未知路由" }) };
+}
+```
+
+宿主注入的 `tide` 能力对象（按 `permissions` 细粒度授权，未声明的调用抛错）：
+
+| 能力 | 权限 | 说明 |
 | --- | --- | --- |
-| `memory` | 线性内存 | 请求与响应缓冲区 |
-| `tide_alloc` | `(i32 size) -> i32` | 在内存中分配 `size` 字节并返回偏移 |
-| `tide_handle` | `(i32 ptr, i32 len) -> i32` | 处理一次调用，返回响应缓冲区偏移 |
+| `tide.user()` | `user.read` | 当前登录用户 `{id,name,role}` |
+| `tide.balance()` | `coins.read` | `{coins,points,rate}` |
+| `tide.transfer(toUserId, coins, memo)` | `coins.transfer` | 调用者向他人转账，事务内双笔记账 |
+| `tide.kv.get/set/del(key[,value])` | `kv` | 插件专属键值存储，按插件 ID 隔离 |
+| `tide.redpacket.fund(topicId,coins,count,message,replyRequired)` | `redpacket.fund` | 发红包，宿主原子托管资金 |
+| `tide.redpacket.claim(packetId)` | `redpacket.claim` | 领取一个红包份额 |
+| `tide.redpacket.list(topicId)` / `tide.redpacket.active()` | `redpacket.read` | 查询主题红包 / 广场红包 |
 
-每次调用都是全新模块实例。宿主把 JSON 请求写入 `tide_alloc` 返回的偏移，调用 `tide_handle`；返回值指向一个缓冲区，前 4 字节为小端 `u32` 响应长度，随后是 JSON 响应。请求信封字段：`kind`（`http`/`hook`/`health`）、`method`、`path`、`query`、`headers`、`body`、`name`、`payload`。响应信封字段：`status`、`headers`、`body`、`bodyBase64`、`result`、`error`、`ok`。插件返回非空 `error` 时，HTTP 路由响应 502，钩子调用返回错误。
+除 `tide.log(msg)` 外，涉及数据的能力返回 JSON 字符串，脚本用 `JSON.parse` 读取。金币等资金操作全部在宿主事务内完成，插件无法直接改写余额。
 
-管理接口（需要 `apps.manage` 权限）：
+安装：管理接口（需要 `apps.manage` 权限）只保留一个上传入口。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/api/admin/plugins/runtime` | 列出运行时插件及启用状态 |
-| `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，字段 `manifest` 与 `module`，安装或覆盖同名插件并立即启用 |
+| `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，单个字段 `file` 为 ZIP 包；校验清单、防路径穿越、编译脚本后落盘并立即启用 |
 | `DELETE` | `/api/admin/plugins/runtime/{id}` | 停用并注销运行时插件，保留磁盘文件以便恢复 |
 
-管理员也可在「应用管理 → 内置扩展」底部直接上传安装与卸载。
+ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员也可在「应用管理 → 内置扩展」底部直接上传安装与卸载。
 
 ## 官方应用「社区脉搏」
 
@@ -194,6 +214,6 @@ data/plugins/<id>/
 - 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
 - 插件按形态分层扩展，避免随数量增长反复重编核心二进制：
   - 声明式插件（主题、邮件模板、WHOIS 链接规则等）用清单 + 模板/规则描述，运行时安装，覆盖增长主力。
-  - 代码插件走 WASM 沙盒运行时（版本化宿主 API、资源限制），已支持运行时上传安装；后续补充更完整的宿主能力与签名校验。
+  - 代码插件走 JS 运行时（版本化宿主 API、资源限制），已支持单 ZIP 上传安装；后续补充更完整的宿主能力与签名校验。
   - 依赖重库的官方插件（如图片压缩）保留 `official` 构建或转 WASM 模块，数量受控。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

@@ -1,0 +1,22 @@
+{
+  "id": "red-packet",
+  "name": "红包",
+  "version": "1.0.0",
+  "description": "帖子红包：发红包、回复可领、红包广场。该插件只负责路由与展示，金币由宿主原子记账。",
+  "entry": "main.js",
+  "navigation": {
+    "label": "红包广场",
+    "path": "/redpackets"
+  },
+  "permissions": [
+    "redpacket.fund",
+    "redpacket.claim",
+    "redpacket.read"
+  ],
+  "limits": {
+    "timeoutMs": 2000,
+    "maxRequestBytes": 1048576,
+    "maxResponseBytes": 1048576,
+    "concurrency": 4
+  }
+}

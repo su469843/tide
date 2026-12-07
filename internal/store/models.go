@@ -148,6 +148,8 @@ type Topic struct {
 	PinScope       string    `gorm:"size:16;default:none;index" json:"pinScope"`
 	Locked         bool      `json:"locked"`
 	Visibility     string    `gorm:"size:16;default:public" json:"visibility"`
+	PayCoins       int       `gorm:"default:0" json:"payCoins"`
+	Unlocked       bool      `gorm:"-" json:"unlocked,omitempty"`
 	Gated          bool      `gorm:"-" json:"gated,omitempty"`
 	GatedReason    string    `gorm:"-" json:"gatedReason,omitempty"`
 	Deleted        bool      `gorm:"index;index:idx_topics_cat_feed,priority:2" json:"-"`
@@ -224,6 +226,17 @@ type PollVote struct {
 	UserID    uint      `gorm:"index:idx_poll_vote_option_user,unique;index;not null" json:"userId"`
 	CreatedAt time.Time `json:"createdAt"`
 }
+
+// TopicUnlock records that a member paid to reveal a paywalled topic.
+type TopicUnlock struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	TopicID   uint      `gorm:"uniqueIndex:idx_topic_unlock;not null" json:"topicId"`
+	UserID    uint      `gorm:"uniqueIndex:idx_topic_unlock;not null" json:"userId"`
+	Coins     int       `json:"coins"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+func (TopicUnlock) TableName() string { return "topic_unlocks" }
 
 type Post struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
@@ -448,6 +461,7 @@ type RedPacket struct {
 	Remaining      int              `gorm:"not null" json:"remaining"`
 	RemainingCount int              `gorm:"not null" json:"remainingCount"`
 	Message        string           `gorm:"size:120" json:"message"`
+	ReplyRequired  bool             `gorm:"not null;default:false" json:"replyRequired"`
 	ExpiresAt      time.Time        `gorm:"index" json:"expiresAt"`
 	CreatedAt      time.Time        `json:"createdAt"`
 	Sender         *User            `gorm:"foreignKey:SenderID" json:"sender,omitempty"`

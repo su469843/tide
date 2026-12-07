@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.11.0"
+const appVersion = "0.12.0"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -31,8 +32,11 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 			"theme":            defaultTheme(),
 			"activeTheme":      readActiveTheme(nil),
 			"pluginNav":        []any{},
+			"plugins":          []string{},
 			"uploads":          defaultUploadSettings(),
 			"security":         map[string]any{"enabled": false, "login": false, "register": false},
+			"coinName":         defaultCoinName,
+			"paywall":          map[string]any{"enabled": false},
 			"version":          appVersion,
 		})
 		return
@@ -64,6 +68,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"theme":            readTheme(db),
 		"activeTheme":      readActiveTheme(db),
 		"pluginNav":        s.plugins.Navigation(),
+		"plugins":          s.enabledPlugins(),
 		"uploads":          readUploadSettings(db),
 		"security":         securityPublic(db),
 		"seo": map[string]any{
@@ -77,6 +82,8 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"content":   map[string]any{"visibility": readContentVisibility(db)},
 		"permalink": readPermalink(db),
 		"links":     links,
+		"coinName":  coinName(db),
+		"paywall":   map[string]any{"enabled": paywallEnabled(db)},
 		"version":   appVersion,
 	}
 	s.cacheSetJSON(r.Context(), "site:info", data, 15*time.Second)
@@ -241,6 +248,17 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	topic.Visibility = visibility
 	gated := (visibility == "login" && u == nil) || (visibility == "reply" && !owner && !admin && !replied)
+	paywalled := false
+	if topic.PayCoins > 0 && paywallEnabled(db) && !owner && !admin {
+		if u == nil {
+			paywalled = true
+		} else {
+			var unlocks int64
+			db.Model(&store.TopicUnlock{}).Where("topic_id = ? AND user_id = ?", topic.ID, u.ID).Count(&unlocks)
+			paywalled = unlocks == 0
+		}
+	}
+	topic.Unlocked = !paywalled
 	opts := render.Options{LoggedIn: u != nil, CanViewReply: replied || owner || admin, Owner: owner, Admin: admin, TopTOC: true}
 	host := s.siteHost(r.Host)
 	if gated {
@@ -251,6 +269,12 @@ func (s *Server) getTopic(w http.ResponseWriter, r *http.Request) {
 			topic.GatedReason = "回复后可见全部内容"
 		}
 		topic.BodyHTML = `<div class="tide-gate tide-gate-large"><span class="tide-gate-icon">◈</span><div><strong>` + topic.GatedReason + `</strong><p>参与讨论后，这里的内容会完整呈现。</p></div></div>`
+		topic.RawBody = ""
+		posts = []store.Post{}
+	} else if paywalled {
+		topic.Gated = true
+		topic.GatedReason = "付费 " + strconv.Itoa(topic.PayCoins) + " " + coinName(db) + " 后可见"
+		topic.BodyHTML = `<div class="tide-gate tide-gate-large"><span class="tide-gate-icon">◈</span><div><strong>` + topic.GatedReason + `</strong><p>解锁后即可查看完整正文与全部回复。</p></div></div>`
 		topic.RawBody = ""
 		posts = []store.Post{}
 	} else {
@@ -331,6 +355,7 @@ type createTopicReq struct {
 	Body         string       `json:"body"`
 	Tags         []string     `json:"tags"`
 	Visibility   string       `json:"visibility"`
+	PayCoins     int          `json:"payCoins"`
 	CaptchaToken string       `json:"captchaToken"`
 	Poll         *pollRequest `json:"poll"`
 }
@@ -370,6 +395,15 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	payCoins := req.PayCoins
+	if payCoins < 0 || payCoins > 1000000 {
+		fail(w, http.StatusBadRequest, "付费金额需为 0-1000000")
+		return
+	}
+	if payCoins > 0 && !paywallEnabled(db) {
+		fail(w, http.StatusBadRequest, "站点已关闭付费可见功能")
+		return
+	}
 	now := time.Now()
 	topic := store.Topic{
 		CategoryID:     cat.ID,
@@ -378,6 +412,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 		RawBody:        req.Body,
 		BodyHTML:       s.renderBody(req.Body),
 		Visibility:     normalizeVisibility(req.Visibility),
+		PayCoins:       payCoins,
 		LastPostAt:     now,
 		LastPostUserID: u.ID,
 		CreatedAt:      now,

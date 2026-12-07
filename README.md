@@ -86,16 +86,18 @@ export TIDE_ADMIN_PASSWORD='请替换为强密码'
 
 ## 文档
 
-- `docs/INSTALL.md` 带真实截图的可视化安装教程
-- `docs/ARCHITECTURE.md` 架构与数据模型
-- `docs/API.md` HTTP 接口说明
-- `docs/DEPLOYMENT.md` 部署、反向代理与升级
-- `docs/THEMES.md` 主题与设计令牌
-- `docs/PLUGINS.md` 编译期插件与官方应用开发
-- `docs/APPS.md` 应用中心、开发者认证、发布审核与分发设置
-- `docs/MIGRATION.md` 旧社区账号、内容与链接迁移
-- `docs/ROADMAP.md` 路线图
-- `docs/ADMIN_PLAN.md` 管理后台信息架构与建设计划
+- [文档索引](docs/README.md) 按场景查找全部文档
+- [安装教程](docs/INSTALL.md) 带真实截图的可视化安装
+- [架构说明](docs/ARCHITECTURE.md) 架构与数据模型
+- [API 说明](docs/API.md) HTTP 接口
+- [部署运维](docs/DEPLOYMENT.md) 部署、反向代理与升级
+- [主题开发](docs/THEMES.md) 主题与设计令牌
+- [扩展与插件](docs/PLUGINS.md) JS 运行时插件与官方应用开发
+- [应用中心](docs/APPS.md) 开发者认证、发布审核与分发设置
+- [迁移指南](docs/MIGRATION.md) 旧社区账号、内容与链接迁移
+- [路线图](docs/ROADMAP.md) 版本节奏与方向
+- [管理后台规划](docs/ADMIN_PLAN.md) 信息架构与建设计划
+- [更新说明](docs/RELEASE_NOTES.md) 各版本变更
 
 ## 许可证
 

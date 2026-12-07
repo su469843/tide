@@ -58,6 +58,8 @@ export interface Topic {
   bodyHtml: string
   cover?: string
   visibility?: "public" | "login" | "reply"
+  payCoins?: number
+  unlocked?: boolean
   gated?: boolean
   gatedReason?: string
   pinned: boolean
@@ -212,11 +214,14 @@ export interface SiteInfo {
   theme?: ThemeSettings
   activeTheme?: ActiveTheme
   pluginNav?: PluginNavigation[]
+  plugins?: string[]
   uploads?: UploadSettings
   security?: { enabled: boolean; login: boolean; register: boolean; topic?: boolean; post?: boolean }
   seo?: SiteSEO
   links?: FriendLink[]
   content?: { visibility: "public" | "login" | "reply" }
+  coinName?: string
+  paywall?: { enabled: boolean }
   stats: { users: number; topics: number; posts: number; categories: number }
 }
 
@@ -332,6 +337,7 @@ export interface AppCenterCatalogItem {
   sha256: string
   downloads: number
   featured: boolean
+  priceCoins?: number
   publishedAt?: string
   compiled?: boolean
   installed?: boolean
@@ -372,6 +378,7 @@ export interface AppCenterAppDetail {
   ownerName: string
   downloads: number
   featured: boolean
+  priceCoins?: number
   publishedAt?: string
   versions: AppCenterVersion[]
   compiled?: boolean
@@ -426,6 +433,7 @@ export interface AppCenterAppRecord {
   license: string
   status: "draft" | "pending" | "published" | "rejected" | "archived"
   featured: boolean
+  priceCoins?: number
   downloads: number
   reviewNote: string
   reviewedAt?: string
@@ -440,6 +448,7 @@ export interface AppCenterSettings {
   mode: "client" | "hub"
   hubUrl: string
   cacheMinutes: number
+  commissionPercent?: number
 }
 
 export interface AppCenterOverview {
@@ -515,6 +524,7 @@ export interface RedPacket {
   remaining: number
   remainingCount: number
   message: string
+  replyRequired?: boolean
   expiresAt: string
   createdAt: string
   sender?: User

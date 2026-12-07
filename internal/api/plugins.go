@@ -23,6 +23,21 @@ func (s *Server) pluginRuntime(id string, user *store.User) *plugin.Context {
 	}
 }
 
+// enabledPlugins returns the IDs of enabled plugins so the web client can adapt
+// its UI (for example, routing red-packet calls through the plugin).
+func (s *Server) enabledPlugins() []string {
+	out := []string{}
+	if s.plugins == nil {
+		return out
+	}
+	for _, entry := range s.plugins.Catalog() {
+		if entry.Enabled {
+			out = append(out, entry.Definition.ID)
+		}
+	}
+	return out
+}
+
 func (s *Server) servePlugin(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if rctx := chi.RouteContext(r.Context()); rctx != nil {

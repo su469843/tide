@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"io/fs"
 	"log/slog"
@@ -23,8 +22,8 @@ import (
 	"github.com/hk0/tide/internal/plugin/appcenter"
 	"github.com/hk0/tide/internal/plugin/communitypulse"
 	"github.com/hk0/tide/internal/plugin/contentreview"
+	"github.com/hk0/tide/internal/plugin/jsengine"
 	"github.com/hk0/tide/internal/plugin/official"
-	"github.com/hk0/tide/internal/plugin/wasmrt"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 	"github.com/hk0/tide/webui"
@@ -51,7 +50,6 @@ type Server struct {
 	cache   *cache.Cache
 	plugins *plugin.Registry
 
-	wasm      *wasmrt.Runtime
 	pluginDir string
 
 	redirectMu  sync.RWMutex
@@ -129,18 +127,11 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 	return s
 }
 
-// loadRuntimePlugins boots the WASM runtime and registers plugins that were
-// installed at runtime under data/plugins. Failures are logged so a broken
-// plugin never blocks theme, comment, or other core functionality.
+// loadRuntimePlugins registers JS plugins installed under data/plugins.
+// Failures are logged so a broken plugin never blocks core functionality.
 func (s *Server) loadRuntimePlugins() {
-	rt, err := wasmrt.NewRuntime(context.Background())
-	if err != nil {
-		slog.Error("WASM 运行时初始化失败", "err", err)
-		return
-	}
-	s.wasm = rt
 	s.pluginDir = filepath.Join(config.Dir, "plugins")
-	loaded, errs := wasmrt.LoadAll(context.Background(), rt, s.pluginDir)
+	loaded, errs := jsengine.LoadAll(s.pluginDir)
 	for _, loadErr := range errs {
 		slog.Error("运行时插件加载失败", "err", loadErr)
 	}
@@ -230,6 +221,7 @@ func (s *Server) Router() http.Handler {
 				auth.Put("/posts/{id}", s.updatePost)
 				auth.Delete("/posts/{id}", s.deletePost)
 				auth.Post("/topics/{id}/like", s.likeTopic)
+				auth.Post("/topics/{id}/unlock", s.unlockTopic)
 				auth.With(s.rateLimitUser("poll-vote", time.Minute, 60)).Post("/topics/{id}/poll/vote", s.votePoll)
 				auth.Post("/posts/{id}/like", s.likePost)
 				auth.Post("/topics/{id}/bookmark", s.toggleBookmark)

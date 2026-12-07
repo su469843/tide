@@ -113,7 +113,14 @@ func (s *service) appDetail(w http.ResponseWriter, req *http.Request, runtime *p
 	if viewerCanManage(runtime) {
 		s.enrichDetail(runtime, detail)
 	}
-	plugin.OK(w, map[string]any{"app": detail, "mode": modeOf(settings), "hubUrl": hubURL(settings)})
+	purchased := detail.PriceCoins <= 0
+	if isHub(settings) && runtime != nil && runtime.DB != nil {
+		var app App
+		if err := s.DB(runtime).Where("slug = ?", slug).First(&app).Error; err == nil {
+			purchased = s.purchasedFor(runtime, &app)
+		}
+	}
+	plugin.OK(w, map[string]any{"app": detail, "mode": modeOf(settings), "hubUrl": hubURL(settings), "purchased": purchased})
 }
 
 func (s *service) download(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {
@@ -133,6 +140,13 @@ func (s *service) download(w http.ResponseWriter, req *http.Request, runtime *pl
 		return
 	}
 
+	// The official Hub requires a signed-in member to download; self-hosted
+	// client instances keep the open redirect behavior above.
+	if runtime == nil || runtime.User == nil {
+		plugin.Fail(w, http.StatusUnauthorized, "登录后才能下载")
+		return
+	}
+
 	db, err := s.database(runtime)
 	if err != nil {
 		plugin.Fail(w, http.StatusServiceUnavailable, "应用中心暂不可用")
@@ -141,6 +155,10 @@ func (s *service) download(w http.ResponseWriter, req *http.Request, runtime *pl
 	var app App
 	if err := db.Where("slug = ? AND status = ?", slug, AppPublished).First(&app).Error; err != nil {
 		plugin.Fail(w, http.StatusNotFound, "应用不存在")
+		return
+	}
+	if !s.purchasedFor(runtime, &app) {
+		plugin.Fail(w, http.StatusPaymentRequired, "请先购买该应用")
 		return
 	}
 	version := strings.TrimSpace(req.URL.Query().Get("version"))
@@ -252,7 +270,7 @@ func (s *service) localAppDetail(runtime *plugin.Context, slug string) (*AppDeta
 		Description: app.Description, DescriptionHTML: render.New().HTML(app.Description),
 		Homepage: app.Homepage, RepoURL: app.RepoURL,
 		License: app.License, OwnerName: displayName(app.Owner), Downloads: app.Downloads,
-		Featured: app.Featured, PublishedAt: app.PublishedAt,
+		Featured: app.Featured, PriceCoins: app.PriceCoins, PublishedAt: app.PublishedAt,
 		Versions: make([]CatalogVersion, 0, len(versions)),
 	}
 	for _, release := range versions {
@@ -290,7 +308,7 @@ func catalogItem(app App, release AppVersion) CatalogItem {
 		OwnerName: displayName(app.Owner), LatestVersion: release.Version,
 		MinTideVersion: release.MinTideVersion, MaxTideVersion: release.MaxTideVersion,
 		DownloadURL: downloadPath(app.Slug, release.Version), SHA256: release.SHA256,
-		Downloads: app.Downloads, Featured: app.Featured, PublishedAt: app.PublishedAt,
+		Downloads: app.Downloads, Featured: app.Featured, PriceCoins: app.PriceCoins, PublishedAt: app.PublishedAt,
 	}
 }
 

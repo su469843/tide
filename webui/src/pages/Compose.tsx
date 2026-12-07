@@ -23,13 +23,14 @@ interface TagRow {
 }
 
 export function ComposePage() {
-  const { user, site, refreshSite } = useApp()
+  const { user, site, coinName, refreshSite } = useApp()
   const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [cats, setCats] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState("")
   const [visibility, setVisibility] = useState<"public" | "login" | "reply">("public")
+  const [payCoins, setPayCoins] = useState("")
   const [title, setTitle] = useState("")
   const bodyRef = useRef("")
   const [selectedTags, setSelectedTags] = useState<string[]>([])
@@ -127,7 +128,7 @@ export function ComposePage() {
     setSubmitting(true)
     try {
       const topic = await api<Topic>("/topics", {
-        json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility, captchaToken: token, poll: pollPayload() },
+        json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility, payCoins: payCoins ? Number(payCoins) : 0, captchaToken: token, poll: pollPayload() },
       })
       await refreshSite()
       toast.success("主题已发布")
@@ -369,6 +370,36 @@ export function ComposePage() {
               </p>
             </div>
           </details>
+
+          {site?.paywall?.enabled && (
+            <details className="group rounded-lg border border-border">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  付费可见
+                  <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[11px] text-foreground">
+                    {payCoins && Number(payCoins) > 0 ? `${payCoins} ${coinName}` : "关闭"}
+                  </span>
+                </span>
+                <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-2 px-3 pb-3 pt-1">
+                <Label htmlFor="pay-coins" className="text-xs">解锁价格（{coinName}）</Label>
+                <Input
+                  id="pay-coins"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={1000000}
+                  value={payCoins}
+                  onChange={(e) => setPayCoins(e.target.value)}
+                  placeholder="0 表示免费"
+                />
+                <p className="text-xs text-muted-foreground">
+                  设置后，其他成员需支付该金额才能查看正文与回复；你与管理员始终可看，收入归你。
+                </p>
+              </div>
+            </details>
+          )}
 
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
