@@ -87,6 +87,7 @@ export TIDE_ADMIN_PASSWORD='请替换为强密码'
 ## 文档
 
 - [文档索引](docs/README.md) 按场景查找全部文档
+- [开发流程](docs/DEVELOPMENT.md) 环境、命令与发布流程
 - [安装教程](docs/INSTALL.md) 带真实截图的可视化安装
 - [架构说明](docs/ARCHITECTURE.md) 架构与数据模型
 - [API 说明](docs/API.md) HTTP 接口

@@ -6,7 +6,7 @@ TAGS ?=
 BIN ?= tide
 LDFLAGS ?= -s -w
 
-.PHONY: all build build-official web test vet fmt clean
+.PHONY: all build build-official web test vet fmt check clean
 
 all: web build
 
@@ -27,6 +27,12 @@ vet:
 
 fmt:
 	gofmt -w $$(find . -name '*.go' -not -path './webui/*')
+
+# 前后端统一校验：Go 静态检查 + 测试 + 前端类型检查
+check:
+	$(GO) vet $(if $(TAGS),-tags $(TAGS),) ./...
+	$(GO) test $(if $(TAGS),-tags $(TAGS),) ./...
+	cd webui && npx tsc -b
 
 clean:
 	$(GO) clean
