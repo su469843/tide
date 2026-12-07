@@ -216,15 +216,14 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
             </div>
           )
         })}
-        {packets.length === 0 && <p className="rounded-lg border border-dashed border-border px-4 py-4 text-center text-xs text-muted-foreground">还没有红包</p>}
       </div>
 
-      <div className="mt-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
-        <h3 className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-          <HandCoins className="size-4" /> 打赏
-          {tipTotal > 0 && <span className="text-[11px] font-normal text-muted-foreground">共 {tipTotal} 金币</span>}
-        </h3>
-        {tips.length > 0 ? (
+      {tips.length > 0 && (
+        <div className="mt-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
+          <h3 className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+            <HandCoins className="size-4" /> 打赏
+            {tipTotal > 0 && <span className="text-[11px] font-normal text-muted-foreground">共 {tipTotal} 金币</span>}
+          </h3>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {tips.slice(0, 12).map((t) => (
               <span key={t.id} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -234,10 +233,8 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
             ))}
             {tips.length > 12 && <span className="text-[11px] text-muted-foreground">等 {tips.length} 人</span>}
           </div>
-        ) : (
-          <p className="mt-1.5 text-[11px] text-muted-foreground">还没有打赏，喜欢这篇内容就支持一下作者。</p>
-        )}
-      </div>
+        </div>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[420px]">
