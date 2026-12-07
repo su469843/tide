@@ -165,17 +165,27 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
           const mine = packet.claims?.find((c) => c.userId === user?.id)
           const isSender = packet.senderId === user?.id
           const disabled = !user || isSender || empty || expired || !!mine || claiming === packet.id
+          const luckiestId =
+            packet.claims && packet.claims.length > 0
+              ? packet.claims.reduce((a, b) => (b.coins > a.coins ? b : a)).id
+              : 0
+          const soonEmpty = !empty && !expired && packet.remainingCount <= 2
+          const soonExpire = !expired && !empty && new Date(packet.expiresAt).getTime() - Date.now() < 3600000
           return (
             <div key={packet.id} className="overflow-hidden rounded-xl border border-coral/25 bg-coral/[0.06]">
-              <div className="flex items-center gap-3 px-4 py-3">
+              <div className="flex items-center gap-3 px-3.5 py-2.5">
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-coral text-white">
                   <Coins className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{packet.message || "恭喜发财，大吉大利"}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    来自 {displayName(packet.sender)} · 已领 {packet.count - packet.remainingCount}/{packet.count}
-                    {expired ? " · 已过期" : empty ? " · 已领完" : ` · 剩余 ${packet.remaining} 金币`}
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                    <span>
+                      来自 {displayName(packet.sender)} · 已领 {packet.count - packet.remainingCount}/{packet.count}
+                      {expired ? " · 已过期" : empty ? " · 已领完" : ` · 剩余 ${packet.remaining} 金币`}
+                    </span>
+                    {soonEmpty && <span className="rounded-full bg-coral/15 px-1.5 py-px text-coral">手快有</span>}
+                    {soonExpire && <span className="rounded-full bg-secondary px-1.5 py-px">即将过期</span>}
                   </p>
                 </div>
                 <Button
@@ -190,11 +200,14 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
                 </Button>
               </div>
               {packet.claims && packet.claims.length > 0 && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-coral/15 px-4 py-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-coral/15 px-3.5 py-2">
                   {packet.claims.slice(0, 8).map((c) => (
                     <span key={c.id} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                       <UserAvatar user={c.user} className="size-4" />
                       {displayName(c.user)} {c.coins}
+                      {c.id === luckiestId && (
+                        <span className="rounded-full bg-coral/15 px-1.5 py-px text-[10px] text-coral">手气最佳</span>
+                      )}
                     </span>
                   ))}
                   {packet.claims.length > 8 && <span className="text-[11px] text-muted-foreground">等 {packet.claims.length} 人</span>}

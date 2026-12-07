@@ -27,6 +27,7 @@ const InstallPage = lazy(() => import("@/pages/Install").then((m) => ({ default:
 const NotFoundPage = lazy(() => import("@/pages/NotFound").then((m) => ({ default: m.NotFoundPage })))
 const ChatPage = lazy(() => import("@/pages/Chat").then((m) => ({ default: m.ChatPage })))
 const WalletPage = lazy(() => import("@/pages/Wallet").then((m) => ({ default: m.WalletPage })))
+const RedPacketSquarePage = lazy(() => import("@/pages/RedPacketSquare").then((m) => ({ default: m.RedPacketSquarePage })))
 const CommunityPulsePage = lazy(() => import("@/pages/CommunityPulse").then((m) => ({ default: m.CommunityPulsePage })))
 const AppCenterPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppCenterPage })))
 const AppDetailPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppDetailPage })))
@@ -92,6 +93,7 @@ function Shell() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="chat" element={<ChatPage />} />
           <Route path="wallet" element={<WalletPage />} />
+          <Route path="redpackets" element={<RedPacketSquarePage />} />
           <Route path="tags" element={<TagsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="admin" element={<AdminPage />} />

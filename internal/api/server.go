@@ -199,6 +199,7 @@ func (s *Server) Router() http.Handler {
 			pub.Get("/topics", s.listTopics)
 			pub.Get("/topics/{id}", s.getTopic)
 			pub.Get("/topics/{id}/redpackets", s.listRedPackets)
+			pub.Get("/redpackets", s.listActiveRedPackets)
 			pub.Get("/topics/{id}/tips", s.listTips)
 			pub.Get("/chat/messages", s.listChatMessages)
 			pub.With(s.rateLimit("whois", time.Minute, 30)).Get("/tools/whois", s.whoisLookup)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, ArrowLeftRight, Coins, Gift, Sparkles, Wallet } from "lucide-react"
+import { ArrowLeft, ArrowLeftRight, ChevronRight, Coins, Gift, Sparkles, Wallet } from "lucide-react"
 import { api } from "@/lib/api"
 import type { WalletData } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -104,6 +104,20 @@ export function WalletPage() {
           </p>
         </div>
       </div>
+
+      <Link
+        to="/redpackets"
+        className="mt-4 flex items-center gap-3 rounded-xl border border-border bg-coral/[0.06] px-4 py-3 transition-colors hover:bg-coral/[0.1]"
+      >
+        <span className="grid size-9 place-items-center rounded-lg bg-coral text-white">
+          <Gift className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">红包广场</span>
+          <span className="block text-xs text-muted-foreground">看看正在发放的红包，先到先得</span>
+        </span>
+        <ChevronRight className="size-4 text-muted-foreground" />
+      </Link>
 
       <section className="mt-4 rounded-xl border border-border p-4">
         <h2 className="inline-flex items-center gap-2 text-sm font-medium">

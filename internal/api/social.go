@@ -329,6 +329,26 @@ func (s *Server) listRedPackets(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"items": packets})
 }
 
+func (s *Server) listActiveRedPackets(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	now := s.now()
+	var packets []store.RedPacket
+	if err := db.Where("remaining_count > 0 AND remaining > 0 AND expires_at > ?", now).
+		Preload("Sender").Preload("Topic").
+		Order("id desc").Limit(30).Find(&packets).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "读取红包失败")
+		return
+	}
+	items := make([]store.RedPacket, 0, len(packets))
+	for _, p := range packets {
+		if p.Topic == nil || p.Topic.Deleted {
+			continue
+		}
+		items = append(items, p)
+	}
+	ok(w, map[string]any{"items": items})
+}
+
 func (s *Server) createRedPacket(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	db := s.DB()
@@ -398,6 +418,7 @@ func (s *Server) createRedPacket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	packet.Sender = u
+	s.notify(topic.UserID, u.ID, "redpacket", topic.ID, 0)
 	ok(w, packet)
 }
 
@@ -571,6 +592,7 @@ func (s *Server) createTip(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.notify(topic.UserID, u.ID, "tip", topic.ID, 0)
 	ok(w, map[string]any{"tip": tip, "coins": req.Coins})
 }
 

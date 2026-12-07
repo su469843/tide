@@ -519,6 +519,7 @@ export interface RedPacket {
   createdAt: string
   sender?: User
   claims?: RedPacketClaim[]
+  topic?: Topic
 }
 
 export interface Tip {

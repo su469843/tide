@@ -441,6 +441,7 @@ type RedPacket struct {
 	ExpiresAt      time.Time        `gorm:"index" json:"expiresAt"`
 	CreatedAt      time.Time        `json:"createdAt"`
 	Sender         *User            `gorm:"foreignKey:SenderID" json:"sender,omitempty"`
+	Topic          *Topic           `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
 	Claims         []RedPacketClaim `gorm:"foreignKey:PacketID" json:"claims,omitempty"`
 }
 

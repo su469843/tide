@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, Bell, CheckCheck, Heart, MessageSquare } from "lucide-react"
+import { ArrowLeft, Bell, CheckCheck, Coins, Heart, MessageSquare } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Notification } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -23,6 +23,8 @@ const LABEL: Record<string, string> = {
   mention: "在内容中提到了你",
   message: "给你发来私信",
   chat_reply: "回复了你的群聊消息",
+  tip: "打赏了你的主题",
+  redpacket: "在你的主题赞助了红包",
 }
 
 function notificationTarget(n: Notification) {
@@ -93,7 +95,13 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
   ) : (
     <div className="divide-y divide-border">
       {items.map((n) => {
-        const Icon = n.type.includes("like") ? Heart : n.type.includes("reply") || n.type === "message" ? MessageSquare : Bell
+        const Icon = n.type.includes("like")
+          ? Heart
+          : n.type === "tip" || n.type === "redpacket"
+            ? Coins
+            : n.type.includes("reply") || n.type === "message"
+              ? MessageSquare
+              : Bell
         return (
           <Link
             key={n.id}
