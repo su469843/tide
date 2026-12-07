@@ -62,8 +62,7 @@ import { ModerationSection } from "@/pages/admin/ModerationSection"
 import { SecuritySection } from "@/pages/admin/SecuritySection"
 import { LinksSection } from "@/pages/admin/LinksSection"
 import { CacheSection } from "@/pages/admin/CacheSection"
-import { InteractionsSection } from "@/pages/admin/InteractionsSection"
-import { EconomySection } from "@/pages/admin/EconomySection"
+import { OperationsSection } from "@/pages/admin/OperationsSection"
 import { UrlSection } from "@/pages/admin/UrlSection"
 import { AppsSection } from "@/pages/admin/AppsSection"
 import { SystemUpdate } from "@/pages/admin/SystemUpdate"
@@ -183,7 +182,6 @@ type Section =
   | "links"
   | "cache"
   | "interactions"
-  | "economy"
   | "apps"
   | "urls"
   | "settings"
@@ -207,8 +205,7 @@ const sections: SectionMeta[] = [
   { key: "security", label: "安全管理", desc: "本地行为验证与登录注册防护", icon: Shield, perm: "settings.manage" },
   { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
   { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
-  { key: "interactions", label: "社区运营", desc: "签到、任务与社区互动数据", icon: CalendarCheck, perm: "content.manage" },
-  { key: "economy", label: "虚拟货币", desc: "积分兑换比例与货币流向概览", icon: Coins, perm: "settings.manage" },
+  { key: "interactions", label: "社区运营", desc: "签到、任务、互动数据与虚拟货币", icon: CalendarCheck, perm: "content.manage" },
   { key: "apps", label: "应用中心", desc: "审核开发者与应用、管理内置扩展与分发设置", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
@@ -216,8 +213,9 @@ const sections: SectionMeta[] = [
 const sectionGroups: { label: string; keys: Section[] }[] = [
   { label: "概览", keys: ["overview"] },
   { label: "内容", keys: ["content", "categories", "tags", "emojis", "media", "moderation"] },
-  { label: "社区", keys: ["interactions", "economy", "members", "groups", "deletions", "reports"] },
-  { label: "站点", keys: ["links", "theme"] },
+  { label: "社区运营", keys: ["interactions", "members", "groups", "deletions", "reports"] },
+  { label: "主题外观", keys: ["theme"] },
+  { label: "站点设置", keys: ["links"] },
   { label: "系统", keys: ["apps", "security", "cache", "audit", "settings"] },
 ]
 
@@ -608,9 +606,7 @@ export function AdminPage() {
           ) : section === "cache" ? (
             <CacheSection />
           ) : section === "interactions" ? (
-            <InteractionsSection />
-          ) : section === "economy" ? (
-            <EconomySection />
+            <OperationsSection />
           ) : section === "apps" ? (
             <AppsSection />
           ) : (

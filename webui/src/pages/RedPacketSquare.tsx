@@ -21,31 +21,26 @@ function expiresLabel(iso: string) {
 }
 
 export function RedPacketSquarePage() {
-  const { user, refreshUser, coinName, redPacketPlugin } = useApp()
+  const { user, refreshUser, coinName } = useApp()
   const toast = useToast()
-  const rpBase = redPacketPlugin ? "/plugins/red-packet" : ""
   const [items, setItems] = useState<RedPacket[]>([])
   const [loading, setLoading] = useState(true)
   const [claiming, setClaiming] = useState<number | null>(null)
 
   function load() {
-    if (!redPacketPlugin) {
-      setLoading(false)
-      return
-    }
-    api<{ items: RedPacket[] }>(`${rpBase}/redpackets`)
+    api<{ items: RedPacket[] }>("/redpackets")
       .then((d) => setItems(d.items || []))
       .catch(() => setItems([]))
       .finally(() => setLoading(false))
   }
 
-  useEffect(load, [redPacketPlugin])
+  useEffect(load, [])
 
   async function claim(packet: RedPacket) {
     if (claiming) return
     setClaiming(packet.id)
     try {
-      const res = await api<{ coins: number }>(`${rpBase}/redpackets/${packet.id}/claim`, { method: "POST" })
+      const res = await api<{ coins: number }>(`/redpackets/${packet.id}/claim`, { method: "POST" })
       toast.success(`领取成功，获得 ${res.coins} ${coinName}`)
       await refreshUser()
       load()
@@ -72,9 +67,7 @@ export function RedPacketSquarePage() {
         </div>
       </div>
 
-      {!redPacketPlugin ? (
-        <Empty title="红包插件未启用" description="在应用中心安装「红包」插件后即可使用。" />
-      ) : loading ? (
+      {loading ? (
         <Spinner />
       ) : items.length === 0 ? (
         <Empty title="暂时没有可领的红包" description="去主题里发一个红气泡，或稍后再来看看。" />

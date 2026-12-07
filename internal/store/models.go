@@ -422,7 +422,7 @@ type AccountDeletionRequest struct {
 type ChatMessage struct {
 	ID        uint         `gorm:"primaryKey" json:"id"`
 	UserID    uint         `gorm:"index;not null" json:"userId"`
-	ReplyToID uint         `gorm:"index" json:"replyToId,omitempty"`
+	ReplyToID *uint        `gorm:"index" json:"replyToId,omitempty"`
 	Body      string       `gorm:"size:1000;not null" json:"body"`
 	CreatedAt time.Time    `gorm:"index" json:"createdAt"`
 	User      *User        `gorm:"foreignKey:UserID" json:"user,omitempty"`

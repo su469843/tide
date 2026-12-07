@@ -24,7 +24,7 @@ func (s *Server) pluginRuntime(id string, user *store.User) *plugin.Context {
 }
 
 // enabledPlugins returns the IDs of enabled plugins so the web client can adapt
-// its UI (for example, routing red-packet calls through the plugin).
+// its UI (for example, routing extension calls through the plugin).
 func (s *Server) enabledPlugins() []string {
 	out := []string{}
 	if s.plugins == nil {

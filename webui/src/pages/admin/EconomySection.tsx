@@ -90,7 +90,7 @@ export function EconomySection() {
   ]
 
   return (
-    <div className="max-w-[680px] space-y-5">
+    <div className="space-y-5">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">虚拟货币</h2>
         <p className="mt-1 text-[13px] text-muted-foreground">管理货币名称与积分兑换比例，并查看站内货币流向概览。</p>

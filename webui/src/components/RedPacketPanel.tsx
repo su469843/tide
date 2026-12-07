@@ -28,9 +28,8 @@ interface Props {
 }
 
 export function RedPacketPanel({ topicId, authorId }: Props) {
-  const { user, refreshUser, coinName, redPacketPlugin } = useApp()
+  const { user, refreshUser, coinName } = useApp()
   const toast = useToast()
-  const rpBase = redPacketPlugin ? "/plugins/red-packet" : ""
   const [packets, setPackets] = useState<RedPacket[]>([])
   const [open, setOpen] = useState(false)
   const [coins, setCoins] = useState("")
@@ -50,11 +49,9 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
   const isAuthor = !!user && user.id === authorId
 
   function load() {
-    if (redPacketPlugin) {
-      api<{ items: RedPacket[] }>(`${rpBase}/topics/${topicId}/redpackets`)
-        .then((d) => setPackets(d.items || []))
-        .catch(() => {})
-    }
+    api<{ items: RedPacket[] }>(`/topics/${topicId}/redpackets`)
+      .then((d) => setPackets(d.items || []))
+      .catch(() => {})
     api<{ items: Tip[]; total: number }>(`/topics/${topicId}/tips`)
       .then((d) => {
         setTips(d.items || [])
@@ -63,7 +60,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
       .catch(() => {})
   }
 
-  useEffect(load, [topicId, redPacketPlugin])
+  useEffect(load, [topicId])
 
   async function create() {
     const amount = Number(coins)
@@ -82,7 +79,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
     }
     setBusy(true)
     try {
-      await api(`${rpBase}/topics/${topicId}/redpackets`, {
+      await api(`/topics/${topicId}/redpackets`, {
         json: { coins: amount, count: total, message: message.trim(), replyRequired },
       })
       setOpen(false)
@@ -104,7 +101,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
     if (claiming) return
     setClaiming(packet.id)
     try {
-      const res = await api<{ coins: number }>(`${rpBase}/redpackets/${packet.id}/claim`, { method: "POST" })
+      const res = await api<{ coins: number }>(`/redpackets/${packet.id}/claim`, { method: "POST" })
       load()
       await refreshUser()
       setCelebrate(res.coins)
@@ -152,7 +149,7 @@ export function RedPacketPanel({ topicId, authorId }: Props) {
               <HandCoins className="size-3.5" /> 打赏
             </Button>
           )}
-          {redPacketPlugin && user && (
+          {user && (
             <Button variant="ghost" size="sm" className="h-7 rounded-lg px-2 text-xs" onClick={() => setOpen(true)}>
               <Plus className="size-3.5" /> {isAuthor ? "发红包" : "赞助红包"}
             </Button>

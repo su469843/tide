@@ -69,8 +69,11 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		reply = &target
 	}
-	msg := store.ChatMessage{UserID: u.ID, ReplyToID: req.ReplyToID, Body: body, CreatedAt: s.now()}
-	if err := db.Create(&msg).Error; err != nil {
+	msg := store.ChatMessage{UserID: u.ID, Body: body, CreatedAt: s.now()}
+	if reply != nil {
+		msg.ReplyToID = &reply.ID
+	}
+	if err := db.Omit("User", "ReplyTo").Create(&msg).Error; err != nil {
 		fail(w, http.StatusInternalServerError, "发送失败")
 		return
 	}

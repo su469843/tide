@@ -18,7 +18,31 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const redPacketDir = "../../../plugins/red-packet"
+const fixtureManifest = `{
+  "id": "red-packet",
+  "name": "红包",
+  "version": "1.0.0",
+  "entry": "main.js",
+  "permissions": ["redpacket.fund", "redpacket.claim", "redpacket.read"],
+  "limits": { "timeoutMs": 2000, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 4 }
+}`
+
+const fixtureScript = `function handle(req) {
+  if (req.method === "POST" && /^\/topics\/\d+\/redpackets$/.test(req.path)) {
+    var body = JSON.parse(req.body || "{}");
+    var packet = JSON.parse(tide.redpacket.fund(Number(req.path.split("/")[2]), body.coins, body.count, body.message || "", !!body.replyRequired));
+    return { status: 200, body: JSON.stringify({ ok: true, data: { packet: packet } }) };
+  }
+  if (req.method === "GET" && /^\/topics\/\d+\/redpackets$/.test(req.path)) {
+    var items = JSON.parse(tide.redpacket.list(Number(req.path.split("/")[2]))).items;
+    return { status: 200, body: JSON.stringify({ ok: true, data: { items: items } }) };
+  }
+  if (req.method === "POST" && /^\/redpackets\/\d+\/claim$/.test(req.path)) {
+    var got = JSON.parse(tide.redpacket.claim(Number(req.path.split("/")[2]))).coins;
+    return { status: 200, body: JSON.stringify({ ok: true, data: { coins: got } }) };
+  }
+  return { status: 404, body: JSON.stringify({ ok: false, error: "未知路由" }) };
+}`
 
 func testDB(t *testing.T) *gorm.DB {
 	t.Helper()
@@ -42,9 +66,21 @@ func testUser(t *testing.T, db *gorm.DB, name string, coins int) *store.User {
 	return u
 }
 
+func fixtureDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(fixtureManifest), 0o644); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.js"), []byte(fixtureScript), 0o644); err != nil {
+		t.Fatalf("write script: %v", err)
+	}
+	return dir
+}
+
 func loadRedPacket(t *testing.T) *Plugin {
 	t.Helper()
-	p, err := LoadDir(filepath.Clean(redPacketDir))
+	p, err := LoadDir(fixtureDir(t))
 	if err != nil {
 		t.Fatalf("load plugin: %v", err)
 	}
@@ -126,7 +162,7 @@ func TestInstallZipRoundTrip(t *testing.T) {
 	buf := &bytes.Buffer{}
 	zw := zip.NewWriter(buf)
 	for _, name := range []string{"manifest.json", "main.js"} {
-		raw, err := os.ReadFile(filepath.Join(filepath.Clean(redPacketDir), name))
+		raw, err := os.ReadFile(filepath.Join(fixtureDir(t), name))
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
 		}
