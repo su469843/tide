@@ -257,6 +257,16 @@ type Setting struct {
 	Value string `gorm:"type:text"`
 }
 
+// PluginKV is the namespaced key/value store exposed to sandboxed plugins.
+// Each plugin can only read and write its own rows.
+type PluginKV struct {
+	ID        uint      `gorm:"primaryKey"`
+	PluginID  string    `gorm:"size:64;uniqueIndex:idx_plugin_kv,priority:1;not null"`
+	Key       string    `gorm:"size:128;uniqueIndex:idx_plugin_kv,priority:2;not null"`
+	Value     string    `gorm:"type:text"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
 type Tag struct {
 	ID         uint      `gorm:"primaryKey" json:"id"`
 	Name       string    `gorm:"size:32;not null" json:"name"`

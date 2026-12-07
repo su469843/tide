@@ -66,8 +66,8 @@ func (p *Plugin) Build() plugin.Plugin {
 	hooks := make(map[string]plugin.HookFunc, len(p.manifest.Hooks))
 	for _, name := range p.manifest.Hooks {
 		name := name
-		hooks[name] = func(ctx context.Context, _ *plugin.Context, payload any) (any, error) {
-			return p.invokeHook(ctx, name, payload)
+		hooks[name] = func(ctx context.Context, rt *plugin.Context, payload any) (any, error) {
+			return p.invokeHook(ctx, rt, name, payload)
 		}
 	}
 	def := plugin.Definition{
@@ -83,14 +83,16 @@ func (p *Plugin) Build() plugin.Plugin {
 	}
 	return plugin.Plugin{
 		Definition: def,
-		Routes: func(*plugin.Context) http.Handler {
-			return http.HandlerFunc(p.serveHTTP)
+		Routes: func(rt *plugin.Context) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				p.serveHTTP(w, r, rt)
+			})
 		},
 		Hooks: hooks,
 	}
 }
 
-func (p *Plugin) invokeHook(ctx context.Context, name string, payload any) (any, error) {
+func (p *Plugin) invokeHook(ctx context.Context, rt *plugin.Context, name string, payload any) (any, error) {
 	var raw json.RawMessage
 	if payload != nil {
 		encoded, err := json.Marshal(payload)
@@ -99,7 +101,7 @@ func (p *Plugin) invokeHook(ctx context.Context, name string, payload any) (any,
 		}
 		raw = encoded
 	}
-	resp, err := p.call(ctx, Request{Kind: "hook", Name: name, Payload: raw})
+	resp, err := p.call(ctx, rt, Request{Kind: "hook", Name: name, Payload: raw})
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +114,7 @@ func (p *Plugin) invokeHook(ctx context.Context, name string, payload any) (any,
 	return resp.Result, nil
 }
 
-func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request) {
+func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Context) {
 	maxReq := p.manifest.Limits.MaxRequest
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(maxReq)))
 	if err != nil {
@@ -133,7 +135,7 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(body) > 0 {
 		req.Body = string(body)
 	}
-	resp, err := p.call(r.Context(), req)
+	resp, err := p.call(r.Context(), rt, req)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, pluginErrorMessage(err))
 		return
@@ -169,7 +171,7 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(payload)
 }
 
-func (p *Plugin) call(ctx context.Context, req Request) (Response, error) {
+func (p *Plugin) call(ctx context.Context, rt *plugin.Context, req Request) (Response, error) {
 	if !p.rt.Available() || p.compiled == nil {
 		return Response{}, errors.New("WASM 运行时不可用")
 	}
@@ -183,6 +185,11 @@ func (p *Plugin) call(ctx context.Context, req Request) (Response, error) {
 	timeout := time.Duration(p.manifest.Limits.TimeoutMs) * time.Millisecond
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	callCtx = withHostEnv(callCtx, &hostEnv{
+		runtime:  rt,
+		pluginID: p.manifest.ID,
+		perms:    permissionSet(p.manifest.Permissions),
+	})
 
 	select {
 	case p.sem <- struct{}{}:

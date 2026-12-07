@@ -36,6 +36,15 @@ type Limits struct {
 	Concurrency int    `json:"concurrency,omitempty"`
 }
 
+// Capability permissions granted to a sandboxed plugin through its manifest.
+// Each op exposed by the host `tide.call` entry checks one of these.
+const (
+	PermUserRead      = "user.read"
+	PermCoinsRead     = "coins.read"
+	PermCoinsTransfer = "coins.transfer"
+	PermKV            = "kv"
+)
+
 const (
 	DefaultEntry       = "plugin.wasm"
 	DefaultMemoryPages = 256 // 16 MiB
@@ -87,6 +96,17 @@ func (m Manifest) Normalize() (Manifest, error) {
 			return m, fmt.Errorf("插件钩子名无效: %q", hook)
 		}
 	}
+	seen := make(map[string]bool, len(m.Permissions))
+	perms := make([]string, 0, len(m.Permissions))
+	for _, perm := range m.Permissions {
+		perm = strings.TrimSpace(perm)
+		if perm == "" || seen[perm] {
+			continue
+		}
+		seen[perm] = true
+		perms = append(perms, perm)
+	}
+	m.Permissions = perms
 	if m.Limits.MemoryPages == 0 {
 		m.Limits.MemoryPages = DefaultMemoryPages
 	}

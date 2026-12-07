@@ -78,6 +78,7 @@ func Migrate(db *gorm.DB) error {
 		&EmojiPack{}, &EmojiItem{}, &FriendLink{}, &CheckIn{}, &InteractionTask{}, &TaskClaim{}, &Redirect{},
 		&Poll{}, &PollOption{}, &PollVote{}, &EmailToken{}, &AccountDeletionRequest{},
 		&ChatMessage{}, &DirectMessage{}, &CoinLedger{}, &RedPacket{}, &RedPacketClaim{}, &Tip{},
+		&PluginKV{},
 	); err != nil {
 		return err
 	}

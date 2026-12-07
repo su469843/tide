@@ -19,7 +19,18 @@ type Runtime struct {
 // is runtime-wide; individual plugins additionally gate concurrency and time.
 func NewRuntime(ctx context.Context) (*Runtime, error) {
 	cfg := wazero.NewRuntimeConfig().WithMemoryLimitPages(DefaultMemoryPages)
-	return &Runtime{rt: wazero.NewRuntimeWithConfig(ctx, cfg)}, nil
+	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
+
+	// The `tide` host module is registered once and shared by every plugin.
+	// Capabilities are enforced per call from hostEnv, so a module that lacks a
+	// permission still cannot use the op even though the import is present.
+	builder := rt.NewHostModuleBuilder("tide")
+	builder.NewFunctionBuilder().WithFunc(hostCall).Export("call")
+	if _, err := builder.Instantiate(ctx); err != nil {
+		_ = rt.Close(ctx)
+		return nil, err
+	}
+	return &Runtime{rt: rt}, nil
 }
 
 // Compile validates and compiles a module once at install/load time.
