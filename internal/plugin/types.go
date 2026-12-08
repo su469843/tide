@@ -17,7 +17,7 @@ const (
 	// PluginAPIVersion is the host capability version offered to JS plugins.
 	// It only changes when the runtime contract changes in a way that requires
 	// existing plugins to adapt. Additive changes do not bump it.
-	PluginAPIVersion = 1
+	PluginAPIVersion = 2
 	// MinPluginAPIVersion is the oldest runtime contract still accepted.
 	MinPluginAPIVersion = 1
 	// HookTopicAfterCreate runs after a topic has been persisted.

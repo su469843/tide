@@ -70,6 +70,17 @@ func newVM(rt *plugin.Context, m Manifest) *goja.Runtime {
 			}
 			return jsonStr(map[string]any{"id": user.ID, "name": name, "role": user.Role})
 		},
+		"auth": map[string]interface{}{
+			"can": func(permission string) (bool, error) {
+				if err := allow(PermUserRead); err != nil {
+					return false, err
+				}
+				if user == nil || strings.TrimSpace(permission) == "" {
+					return false, nil
+				}
+				return user.HasPermission(permission), nil
+			},
+		},
 		"balance": func() (string, error) {
 			if err := allow(PermCoinsRead); err != nil {
 				return "", err
@@ -241,6 +252,8 @@ func newVM(rt *plugin.Context, m Manifest) *goja.Runtime {
 			slog.Info("plugin", "id", m.ID, "msg", msg)
 		},
 	}
+	pluginRef := &Plugin{manifest: m}
+	pluginRef.hookHost(tide, rt)
 	_ = vm.Set("tide", tide)
 	return vm
 }

@@ -111,29 +111,29 @@ if err := example.Register(s.plugins); err != nil {
 - 权限：读取和修改设置、执行测试均需 `content` 权限；操作写入审计日志。
 - 边界：插件只调用 HTTPS 网关，不加载远程代码；停用或关闭 `enabled` 后核心只做本地关键词审核。
 
-## 官方专属插件（official 构建）
+## 官方插件（JS 运行时）
 
-以下插件位于 `internal/plugin/official/`，只通过 `-tags official` 编译进官方 Hub，社区版默认构建不包含：
+0.13.4 起，图片压缩、邮件模板、域名 WHOIS、音乐搜索改为随二进制分发的 **JS 运行时插件**，源码位于仓库 `plugins/` 目录，安装到 `data/plugins/` 后由 goja 引擎加载，无需重新编译即可启停。插件 ID 遵循 `作者标识_插件名称` 规范，官方插件使用 `tide_` 前缀。
 
-| 插件 ID | 名称 | 钩子 | 说明 |
+| 插件 ID | 名称 | 钩子 / 路由 | 说明 |
 | --- | --- | --- | --- |
-| `image-optimizer` | 图片压缩 | `image.before_publish` | JPEG/PNG 按最大边长与质量压缩，处理 EXIF 方向，限制 2400 万像素与 2 个并发槽 |
-| `mail-template` | 邮件发信模板 | `mail.render` | 欢迎、验证、通知、测试邮件模板；变量白名单、HTML 自动转义、设置与预览接口 |
-| `domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文可注册域名追加 WHOIS 图标，点击在站内弹窗查询 RDAP 注册信息（需 Tide 0.9.10+） |
-| `music-search` | 音乐搜索 | 路由 | 聚合 QQ/网易云/酷我/酷狗/咪咕/汽水音乐，提供 `GET /api/plugins/music-search/{search,song,url,lyric,platforms}`，服务端缓存与限速；帖子通过 `[music](平台:歌曲ID)` 渲染播放器与同步歌词 |
+| `tide_image-optimizer` | 图片压缩 | `image.before_publish` | JPEG/PNG 按最大边长与质量压缩，处理 EXIF 方向，限制 2400 万像素 |
+| `tide_mail-template` | 邮件发信模板 | `mail.render` | 欢迎/验证/通知/测试邮件模板；设置 `GET/PUT /api/plugins/tide_mail-template/admin/settings`、预览 `POST /api/plugins/tide_mail-template/admin/preview` |
+| `tide_domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文可注册域名追加 WHOIS 图标，站内弹窗查询 RDAP 注册信息 |
+| `tide_music-search` | 音乐搜索 | `GET /api/plugins/tide_music-search/{search,song,url,lyric,platforms,stream}` | 聚合 QQ/网易云/酷我/酷狗/咪咕/汽水音乐，服务端缓存与限速；帖子通过 `[music](平台:歌曲ID)` 渲染播放器与同步歌词 |
 
-编译期官方插件（遗留）：
+重依赖能力由 Go 侧提供，JS 只做编排与读取配置：图片压缩复用 `internal/imageopt`，外链装饰复用 `internal/linkactions`，媒体代理复用宿主的 `http.proxy`（允许 http/https、多跳重定向，浏览器 UA，拨号阶段阻断内网地址）。
+
+### 遗留：编译期官方插件
+
+`internal/plugin/official/` 仍保留上述能力的旧编译期实现（旧 ID 如 `music-search`、`image-optimizer`），由 `-tags official` 编入并在应用中心保留历史安装记录。0.13.4 起运行时 JS 版为默认实现，旧编译插件默认关闭；已有部署升级时先把旧插件 `enabled` 置为 `false`，再启用对应 `tide_*` 版本，避免同一能力双注册。
 
 ```bash
-# 默认标准构建不包含以下插件；仅在需要时显式开启 official
+# 仅在需要旧编译插件时显式开启 official 标签
 make build-official
 ```
 
-以上插件默认关闭，且仅在 `official` 构建中存在。管理员在应用中心详情页点击「一键安装」即启用（`POST /api/plugins/app-center/apps/{slug}/install`），立即生效，无需手动部署或重编译；「停用」为对应 `uninstall`。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。`music-search` 启用后其路由才可访问，禁用时前端播放器会提示插件不可用。
-
-> 方向：后续插件统一走 JS 运行时，不再新增编译期 Go 插件，避免安装体积与编译时间随插件数量增长。`official` 标签只用于仍需复用重依赖的遗留插件，开源默认构建保持轻量。
-
-官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明，用于审阅与二进制的 `-tags official` 构建。一键安装只翻转已编译插件的启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
+官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明。一键安装/停用对运行时插件只翻转启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
 
 ## JS 运行时插件
 
@@ -164,7 +164,7 @@ data/plugins/<id>/
 }
 ```
 
-`id` 仅允许小写字母、数字与短横线。`timeoutMs` 最大 5000，并发数最大 16，单包解压上限 8MB、文件数上限 128。
+`id` 遵循 `作者标识_插件名称` 规范：小写字母、数字与短横线，作者段与名称段之间用一个下划线连接（如 `tide_music-search`），用于隔离不同作者的插件。`timeoutMs` 最大 15000，并发数最大 16，单包解压上限 8MB、文件数上限 128。
 
 入口脚本导出全局函数 `handle(req)`，返回 `{ status, body }`，`body` 为字符串（通常是 `JSON.stringify` 的结果）：
 
@@ -193,6 +193,11 @@ function handle(req) {
 | `tide.redpacket.fund(topicId,coins,count,message,replyRequired)` | `redpacket.fund` | 发红包，宿主原子托管资金 |
 | `tide.redpacket.claim(packetId)` | `redpacket.claim` | 领取一个红包份额 |
 | `tide.redpacket.list(topicId)` / `tide.redpacket.active()` | `redpacket.read` | 查询主题红包 / 广场红包 |
+| `tide.http.request(method,url,headersJSON,body)` | `http.request` | 发起 HTTPS 请求（仅公网、最多 3 跳重定向、16MB 上限），返回 `{status,body}` |
+| `tide.http.proxy`（媒体代理） | `http.proxy` | `/api/plugins/<id>/stream` 由宿主转发上游音频/视频，阻断内网地址 |
+| `tide.config.get/save(json)` | `config.read` / `config.write` | 读取/保存插件设置，按插件 ID 隔离 |
+| `tide.image.optimize(base64,optionsJSON)` | `image.optimize` | 压缩图片，返回 `{blocked,reason,extension,data}` |
+| `tide.whois.decorate(html,siteHost,optionsJSON)` | `whois.decorate` | 为正文外链追加 WHOIS 按钮，复用 `internal/linkactions` |
 
 除 `tide.log(msg)` 外，涉及数据的能力返回 JSON 字符串，脚本用 `JSON.parse` 读取。金币等资金操作全部在宿主事务内完成，插件无法直接改写余额。
 
@@ -211,8 +216,9 @@ ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。�
 插件与宿主之间以 **插件 API 版本**（`apiVersion`）而不是 Tide 版本号对齐。这样系统升级不会因为补丁号变化而让插件失效。
 
 - `manifest.json` 的 `apiVersion` 为整数；缺省视为 `1`，兼容早期没有该字段的包。
-- 当前宿主提供 `v1`，接受范围 `[1, 1]`。声明更高版本会在安装时被拒绝，并提示升级 Tide。
+- 当前宿主提供 `v2`，接受范围 `[1, 2]`。声明高于 `2` 的版本会在安装时被拒绝，并提示升级 Tide。
 - `v1` 发布后保持向后兼容：`handle(req)` 签名、`/api/plugins/<id>/*` 路由挂载、权限名、`{status, body}` 返回结构、`tide.*` 已有方法的入参与返回字段都只做增量扩展。
+- `v2` 在 `v1` 基础上新增 `http.request`/`http.proxy`、`config.*`、`image.optimize`、`whois.decorate` 等宿主能力与对应权限；旧 `v1` 插件继续按原语义运行。
 - 新增字段与新增能力不需要升版本；删除字段、重命名权限、改变已有语义才升 `v2`。
 - 发生破坏性变更时，宿主至少同时支持旧版本两个次版本，并通过 `tide.compat.deprecated` 与文档标注弃用；之后才停止支持。
 - 插件可在启动时读取 `tide.apiVersion` 与 `tide.supports(v)` 做能力探测，避免硬编码宿主版本。
@@ -232,6 +238,6 @@ ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。�
 - 在保持编译期注册和单二进制部署的前提下，补充插件专属设置页与权限声明。
 - 插件按形态分层扩展，避免随数量增长反复重编核心二进制：
   - 声明式插件（主题、邮件模板、WHOIS 链接规则等）用清单 + 模板/规则描述，运行时安装，覆盖增长主力。
-  - 代码插件走 JS 运行时（版本化宿主 API、资源限制），已支持单 ZIP 上传安装；后续补充更完整的宿主能力与签名校验。
-  - 依赖重库的官方插件（如图片压缩）保留 `official` 构建，数量受控。
+  - 代码插件走 JS 运行时（版本化宿主 API、资源限制），已支持单 ZIP 上传安装；重依赖能力（图片压缩、外链装饰）由 Go 宿主以权限化方法暴露，JS 只做编排。
+  - 现有四款官方插件已迁移为运行时 JS，后续新增官方能力默认走运行时，`official` 构建仅保留历史遗留插件。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

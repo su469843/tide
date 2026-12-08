@@ -48,6 +48,12 @@ func (p *Plugin) Build() plugin.Plugin {
 				p.serveHTTP(w, r, rt)
 			})
 		},
+		Hooks: map[string]plugin.HookFunc{
+			plugin.HookMailRender:           p.hookMail,
+			plugin.HookImageBeforePublish:   p.hookImage,
+			plugin.HookContentLinkActions:   p.hookLinks,
+			plugin.HookContentBeforePublish: p.hookContent,
+		},
 	}
 }
 
@@ -99,6 +105,10 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Co
 		return
 	}
 	obj := val.ToObject(vm)
+	if proxy := obj.Get("proxy"); proxy != nil && !goja.IsUndefined(proxy) && !goja.IsNull(proxy) {
+		p.serveProxy(w, r, proxy.String())
+		return
+	}
 	status := int(obj.Get("status").ToInteger())
 	if status < 100 || status > 599 {
 		status = http.StatusOK

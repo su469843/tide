@@ -42,6 +42,12 @@ const (
 	PermRedPacketFund  = "redpacket.fund"
 	PermRedPacketClaim = "redpacket.claim"
 	PermRedPacketRead  = "redpacket.read"
+	PermHTTPRequest    = "http.request"
+	PermHTTPProxy      = "http.proxy"
+	PermConfigRead     = "config.read"
+	PermConfigWrite    = "config.write"
+	PermImageOptimize  = "image.optimize"
+	PermWhoisDecorate  = "whois.decorate"
 )
 
 const (
@@ -50,7 +56,7 @@ const (
 	DefaultMaxRequest  = 1 << 20
 	DefaultMaxResponse = 1 << 20
 	DefaultConcurrency = 4
-	MaxTimeoutMs       = 5000
+	MaxTimeoutMs       = 15000
 	MaxConcurrency     = 16
 	maxManifestBytes   = 64 << 10
 	maxEntryBytes      = 512 << 10
@@ -60,7 +66,7 @@ const (
 	manifestFileName   = "manifest.json"
 )
 
-var manifestIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+var manifestIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}_[a-z0-9][a-z0-9-]{0,31}$`)
 
 // Normalize validates and fills defaults, returning a safe copy.
 func (m Manifest) Normalize() (Manifest, error) {
@@ -69,7 +75,7 @@ func (m Manifest) Normalize() (Manifest, error) {
 	m.Version = strings.TrimSpace(m.Version)
 	m.Entry = strings.TrimSpace(m.Entry)
 	if !manifestIDPattern.MatchString(m.ID) {
-		return m, errors.New("插件标识无效，仅允许小写字母、数字与短横线")
+		return m, errors.New("插件标识需为 作者标识_插件名称，仅允许小写字母、数字、短横线与一个下划线")
 	}
 	if m.Name == "" {
 		return m, errors.New("插件名称不能为空")

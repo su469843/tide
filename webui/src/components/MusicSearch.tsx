@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
-const API = "/api/plugins/music-search"
+const API = "/api/plugins/tide_music-search"
 
 const PLATFORMS = [
   { id: "all", label: "全部平台" },

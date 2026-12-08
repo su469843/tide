@@ -20,7 +20,7 @@ var (
 	ErrSystemPlugin           = errors.New("system plugin cannot be disabled")
 )
 
-var pluginIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+var pluginIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}(?:_[a-z0-9][a-z0-9-]{0,63})?$`)
 
 // Registry is a concurrency-safe collection of explicitly registered,
 // compiled plugins. Its zero value is an empty, usable registry.

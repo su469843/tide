@@ -15,6 +15,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
+const PLUGIN_ID_ALIASES: Record<string, string> = {
+  "image-optimizer": "tide_image-optimizer",
+  "mail-template": "tide_mail-template",
+  "domain-whois": "tide_domain-whois",
+  "music-search": "tide_music-search",
+}
+
 export function PluginSettingsDialog({
   slug,
   open,
@@ -24,8 +31,9 @@ export function PluginSettingsDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  if (slug === "image-optimizer") return <ImageSettingsDialog open={open} onOpenChange={onOpenChange} />
-  if (slug === "mail-template") return <MailSettingsDialog open={open} onOpenChange={onOpenChange} />
+  const pluginId = PLUGIN_ID_ALIASES[slug] || slug
+  if (pluginId === "tide_image-optimizer") return <ImageSettingsDialog pluginId={pluginId} open={open} onOpenChange={onOpenChange} />
+  if (pluginId === "tide_mail-template") return <MailSettingsDialog pluginId={pluginId} open={open} onOpenChange={onOpenChange} />
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[440px]">
@@ -62,7 +70,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (nex
   )
 }
 
-function ImageSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+function ImageSettingsDialog({ pluginId, open, onOpenChange }: { pluginId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const toast = useToast()
   const [settings, setSettings] = useState<ImageSettings>({ enabled: false, maxWidth: 1920, maxHeight: 1920, quality: 82 })
   const [defaults, setDefaults] = useState<ImageSettings>(settings)
@@ -73,7 +81,7 @@ function ImageSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     if (!open) return
     let alive = true
     setLoading(true)
-    api<{ settings: ImageSettings; defaults: ImageSettings }>("/plugins/image-optimizer/admin/settings")
+    api<{ settings: ImageSettings; defaults: ImageSettings }>(`/plugins/${pluginId}/admin/settings`)
       .then((data) => {
         if (!alive) return
         setSettings(data.settings)
@@ -92,7 +100,7 @@ function ImageSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   async function save() {
     setSaving(true)
     try {
-      const result = await api<{ settings: ImageSettings }>("/plugins/image-optimizer/admin/settings", {
+      const result = await api<{ settings: ImageSettings }>(`/plugins/${pluginId}/admin/settings`, {
         method: "PUT",
         json: settings,
       })
@@ -198,7 +206,7 @@ interface MailSettings {
   bodies: Record<string, string>
 }
 
-function MailSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+function MailSettingsDialog({ pluginId, open, onOpenChange }: { pluginId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const toast = useToast()
   const [kind, setKind] = useState<MailKind>("welcome")
   const [settings, setSettings] = useState<MailSettings>({ enabled: false, subjects: {}, bodies: {} })
@@ -213,7 +221,7 @@ function MailSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChang
     let alive = true
     setLoading(true)
     setPreview(null)
-    api<MailSettings>("/plugins/mail-template/admin/settings")
+    api<MailSettings>(`/plugins/${pluginId}/admin/settings`)
       .then((data) => alive && setSettings({ enabled: !!data.enabled, subjects: data.subjects || {}, bodies: data.bodies || {} }))
       .catch((reason) => alive && toast.error(reason?.message || "模板读取失败"))
       .finally(() => alive && setLoading(false))
@@ -230,7 +238,7 @@ function MailSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   async function save() {
     setSaving(true)
     try {
-      await api("/plugins/mail-template/admin/settings", { method: "PUT", json: settings })
+      await api(`/plugins/${pluginId}/admin/settings`, { method: "PUT", json: settings })
       toast.success("邮件模板已保存")
       onOpenChange(false)
     } catch (reason: any) {
@@ -245,7 +253,7 @@ function MailSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChang
     try {
       const vars: Record<string, string> = {}
       for (const key of active.vars) vars[key] = key === "url" ? "https://example.com" : key === "code" ? "123456" : `示例${key}`
-      const result = await api<{ subject: string; html: string }>("/plugins/mail-template/admin/preview", {
+      const result = await api<{ subject: string; html: string }>(`/plugins/${pluginId}/admin/preview`, {
         method: "POST",
         json: { kind, vars },
       })

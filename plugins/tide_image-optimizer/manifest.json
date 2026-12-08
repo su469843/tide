@@ -1,0 +1,10 @@
+{
+  "id": "tide_image-optimizer",
+  "name": "图片压缩",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "description": "上传前按最大边长与 JPEG 质量压缩图片，保留原格式并限制解码像素。",
+  "entry": "main.js",
+  "permissions": ["user.read", "config.read", "config.write", "image.optimize"],
+  "limits": {"timeoutMs": 5000, "maxRequestBytes": 67108864, "maxResponseBytes": 67108864, "concurrency": 2}
+}

@@ -52,7 +52,7 @@ func buildZip(t *testing.T, manifest string) []byte {
 }
 
 func TestManifestAPIVersionDefaultsToLegacy(t *testing.T) {
-	m, err := ParseManifest([]byte(`{"id":"legacy","name":"旧插件","version":"1.0.0"}`))
+	m, err := ParseManifest([]byte(`{"id":"tide_legacy","name":"旧插件","version":"1.0.0"}`))
 	if err != nil {
 		t.Fatalf("parse legacy manifest: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestManifestAPIVersionDefaultsToLegacy(t *testing.T) {
 }
 
 func TestManifestAPIVersionTooNew(t *testing.T) {
-	_, err := ParseManifest([]byte(`{"id":"future","name":"未来插件","version":"1.0.0","apiVersion":999}`))
+	_, err := ParseManifest([]byte(`{"id":"tide_future","name":"未来插件","version":"1.0.0","apiVersion":999}`))
 	if err == nil || !strings.Contains(err.Error(), "更高") {
 		t.Fatalf("expected version error, got %v", err)
 	}
@@ -70,7 +70,7 @@ func TestManifestAPIVersionTooNew(t *testing.T) {
 
 func TestInstallZipRejectsUnsupportedAPIVersion(t *testing.T) {
 	root := t.TempDir()
-	_, err := InstallZip(root, buildZip(t, `{"id":"future","name":"未来插件","version":"1.0.0","apiVersion":999}`))
+	_, err := InstallZip(root, buildZip(t, `{"id":"tide_future","name":"未来插件","version":"1.0.0","apiVersion":999}`))
 	if err == nil || !strings.Contains(err.Error(), "更高") {
 		t.Fatalf("expected version error, got %v", err)
 	}
@@ -81,21 +81,21 @@ func TestInstallZipRejectsUnsupportedAPIVersion(t *testing.T) {
 
 func TestInstallZipAcceptsLegacyPackage(t *testing.T) {
 	root := t.TempDir()
-	p, err := InstallZip(root, buildZip(t, `{"id":"legacy","name":"旧插件","version":"1.0.0"}`))
+	p, err := InstallZip(root, buildZip(t, `{"id":"tide_legacy","name":"旧插件","version":"1.0.0"}`))
 	if err != nil {
 		t.Fatalf("install legacy package: %v", err)
 	}
 	if p.Manifest().APIVersion != plug.MinPluginAPIVersion {
 		t.Fatalf("installed legacy apiVersion = %d", p.Manifest().APIVersion)
 	}
-	if _, err := os.Stat(filepath.Join(root, "legacy", "manifest.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "tide_legacy", "manifest.json")); err != nil {
 		t.Fatalf("manifest not persisted: %v", err)
 	}
 }
 
 func TestHostExposesCompatContract(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(`{"id":"compat","name":"兼容","version":"1.0.0"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(`{"id":"tide_compat","name":"兼容","version":"1.0.0"}`), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "main.js"), []byte(compatScript), 0o644); err != nil {
@@ -123,10 +123,10 @@ func TestHostExposesCompatContract(t *testing.T) {
 	if out.Data["host"] != "9.9.9" {
 		t.Fatalf("host = %v", out.Data["host"])
 	}
-	if out.Data["supports1"] != true || out.Data["supports2"] != false {
+	if out.Data["supports1"] != true || out.Data["supports2"] != true {
 		t.Fatalf("supports flags = %v/%v", out.Data["supports1"], out.Data["supports2"])
 	}
-	if out.Data["deprecated"] != false {
-		t.Fatalf("legacy manifest should not be deprecated while at min version")
+	if out.Data["deprecated"] != true {
+		t.Fatalf("min-version manifest should be flagged deprecated once host advances")
 	}
 }

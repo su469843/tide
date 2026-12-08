@@ -6,7 +6,7 @@ import {
   releaseAudioObjectURL,
 } from "@/lib/music-cache"
 
-const MUSIC_API = "/api/plugins/music-search"
+const MUSIC_API = "/api/plugins/tide_music-search"
 
 const PLATFORM_LABELS: Record<string, string> = {
   qq: "QQ音乐",

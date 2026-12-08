@@ -12,6 +12,7 @@ import (
 
 var (
 	slugPattern    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{2,63}$`)
+	authorPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}_[a-z0-9][a-z0-9-]{1,31}$`)
 	versionPattern = regexp.MustCompile(`^[0-9]+(\.[0-9]+){1,2}([-+][A-Za-z0-9.-]+)?$`)
 	shaPattern     = regexp.MustCompile(`^[a-fA-F0-9]{64}$`)
 )
@@ -26,6 +27,10 @@ func text(value string, max int) string {
 
 func validSlug(value string) bool {
 	return slugPattern.MatchString(value)
+}
+
+func validAuthorSlug(value string) bool {
+	return authorPattern.MatchString(value)
 }
 
 func validVersion(value string) bool {

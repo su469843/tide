@@ -174,6 +174,10 @@ func (s *service) createApp(w http.ResponseWriter, req *http.Request, runtime *p
 		plugin.Fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if app.Kind == KindPlugin && !validAuthorSlug(app.Slug) {
+		plugin.Fail(w, http.StatusBadRequest, "插件标识需为 作者标识_插件名称，例如 tide_music-search")
+		return
+	}
 	if input.PriceCoins < 0 || input.PriceCoins > 1000000 {
 		plugin.Fail(w, http.StatusBadRequest, "下载价格需为 0-1000000")
 		return

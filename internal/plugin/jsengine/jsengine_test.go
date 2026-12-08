@@ -19,7 +19,7 @@ import (
 )
 
 const fixtureManifest = `{
-  "id": "red-packet",
+  "id": "tide_red-packet",
   "name": "红包",
   "version": "1.0.0",
   "entry": "main.js",
@@ -182,10 +182,10 @@ func TestInstallZipRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	if p.Manifest().ID != "red-packet" {
+	if p.Manifest().ID != "tide_red-packet" {
 		t.Fatalf("unexpected id: %s", p.Manifest().ID)
 	}
-	if _, err := os.Stat(filepath.Join(root, "red-packet", "main.js")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "tide_red-packet", "main.js")); err != nil {
 		t.Fatalf("installed script missing: %v", err)
 	}
 }
