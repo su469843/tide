@@ -66,9 +66,6 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
   const [apps, setApps] = useState<AppCenterAppRecord[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState("")
-  const [runtimePlugins, setRuntimePlugins] = useState<OfficialApp[]>([])
-  const [runtimeZip, setRuntimeZip] = useState<File | null>(null)
-  const [installing, setInstalling] = useState(false)
   const showReview = isHub && canReview
   const [tab, setTab] = useState(showReview ? "review" : canManage ? "extensions" : "review")
 
@@ -76,19 +73,13 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
     setLoading(true)
     const [overviewData, extensionData, settingsData, developerData, appData] = await Promise.all([
       isHub ? api<AppCenterOverview>(`${BASE}/admin/overview`).catch(() => null) : Promise.resolve(null),
-      canManage
-        ? Promise.all([
-            api<{ items: OfficialApp[] }>(`${BASE}/admin/extensions`).catch(() => null),
-            api<OfficialApp[]>("/admin/plugins/runtime").catch(() => [] as OfficialApp[]),
-          ]).then(([ext, runtime]) => ({ ext, runtime }))
-        : Promise.resolve(null),
+      canManage ? api<{ items: OfficialApp[] }>(`${BASE}/admin/extensions`).catch(() => null) : Promise.resolve(null),
       canManage ? api<AppCenterSettings>(`${BASE}/admin/settings`).catch(() => null) : Promise.resolve(null),
       canReview ? api<{ items: AppCenterDeveloper[] }>(`${BASE}/admin/developers`).catch(() => null) : Promise.resolve(null),
       canReview ? api<{ items: AppCenterAppRecord[] }>(`${BASE}/admin/apps`).catch(() => null) : Promise.resolve(null),
     ])
     setOverview(overviewData)
-    setExtensions(extensionData?.ext?.items ?? null)
-    setRuntimePlugins(extensionData?.runtime ?? [])
+    setExtensions(extensionData?.items ?? null)
     setSettings(settingsData)
     setDevelopers(developerData?.items ?? null)
     setApps(appData?.items ?? null)
@@ -125,59 +116,6 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
     }
   }
 
-  async function toggleRuntimePlugin(app: OfficialApp) {
-    setSaving(app.id)
-    try {
-      const next = await api<OfficialApp>(`/admin/plugins/runtime/${encodeURIComponent(app.id)}`, {
-        method: "PUT",
-        json: { enabled: !app.enabled },
-      })
-      setRuntimePlugins((current) => current.map((item) => (item.id === next.id ? next : item)))
-      await refreshSite()
-      toast.success(next.enabled ? `${next.name}已启用` : `${next.name}已停用`)
-    } catch (error: any) {
-      toast.error(error.message || "更新插件状态失败")
-    } finally {
-      setSaving("")
-    }
-  }
-
-  async function installRuntimePlugin() {
-    if (!runtimeZip) {
-      toast.error("请选择插件 ZIP 包")
-      return
-    }
-    const form = new FormData()
-    form.append("file", runtimeZip)
-    setInstalling(true)
-    try {
-      await api("/admin/plugins/runtime", { method: "POST", body: form })
-      toast.success("JS 插件已安装并启用")
-      setRuntimeZip(null)
-      await load()
-      await refreshSite()
-    } catch (error: any) {
-      toast.error(error.message || "插件安装失败")
-    } finally {
-      setInstalling(false)
-    }
-  }
-
-  async function uninstallRuntimePlugin(app: OfficialApp) {
-    if (!window.confirm(`卸载 ${app.name}？磁盘文件会保留，可重新安装。`)) return
-    setSaving(app.id)
-    try {
-      await api(`/admin/plugins/runtime/${encodeURIComponent(app.id)}`, { method: "DELETE" })
-      await load()
-      await refreshSite()
-      toast.success("插件已卸载")
-    } catch (error: any) {
-      toast.error(error.message || "卸载失败")
-    } finally {
-      setSaving("")
-    }
-  }
-
   async function toggleFeatured(app: AppCenterAppRecord) {
     setSaving(`featured-${app.id}`)
     try {
@@ -207,29 +145,18 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
     }
   }
 
-  const builtins = (extensions || []).filter((item) => !item.runtime)
-  const zipPlugins = isHub ? (extensions || []).filter((item) => item.runtime) : runtimePlugins
-  const enabledCount = (isHub ? extensions || [] : [...builtins, ...runtimePlugins]).filter((item) => item.enabled).length
   const activeTab = !showReview && (tab === "review" || tab === "apps" || tab === "developers") ? (canManage ? "extensions" : "review") : tab
 
-  if (loading && !overview && (extensions === null || !canManage)) return <Spinner />
+  if (loading && !overview) return <Spinner />
 
   return (
     <div className="w-full min-w-0 max-w-4xl space-y-5">
-      {isHub ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-          <Stat label="待审开发者" value={overview?.pendingDevelopers || 0} icon={Users} />
-          <Stat label="待审应用" value={overview?.pendingApps || 0} icon={Boxes} />
-          <Stat label="待审版本" value={overview?.pendingVersions || 0} icon={RefreshCw} />
-          <Stat label="累计下载" value={overview?.downloads || 0} icon={Download} />
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-          <Stat label="内置扩展" value={builtins.length} icon={PackageCheck} />
-          <Stat label="ZIP 插件" value={zipPlugins.length} icon={Boxes} />
-          <Stat label="已启用" value={enabledCount} icon={Check} />
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <Stat label="待审开发者" value={overview?.pendingDevelopers || 0} icon={Users} />
+        <Stat label="待审应用" value={overview?.pendingApps || 0} icon={Boxes} />
+        <Stat label="待审版本" value={overview?.pendingVersions || 0} icon={RefreshCw} />
+        <Stat label="累计下载" value={overview?.downloads || 0} icon={Download} />
+      </div>
 
       <Tabs value={activeTab} onValueChange={setTab} className="min-w-0">
         <div className="max-w-full overflow-x-auto pb-1">
@@ -351,7 +278,7 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
         {canManage && (
           <TabsContent value="extensions">
             <div className="space-y-3">
-              {builtins.map((app) => (
+              {(extensions || []).map((app) => (
                 <section key={app.id} className="rounded-xl border border-border bg-card p-3 sm:p-4">
                   <div className="flex flex-wrap items-start gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
@@ -389,86 +316,6 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
                   )}
                 </section>
               ))}
-              {zipPlugins.length > 0 && (
-                <section className="space-y-2">
-                  <h2 className="px-1 text-sm font-semibold">已安装的 ZIP 插件</h2>
-                  {zipPlugins.map((app) => (
-                    <div key={app.id} className="rounded-xl border border-border bg-card p-3 sm:p-4">
-                      <div className="flex flex-wrap items-start gap-3">
-                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
-                          <Boxes className="size-[18px] text-muted-foreground" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="min-w-0 break-words text-sm font-semibold">{app.name}</h2>
-                            <Badge variant="outline" className="text-[10px]">ZIP 插件</Badge>
-                            {!!app.apiVersion && <Badge variant="outline" className="text-[10px]">API v{app.apiVersion}</Badge>}
-                            <span className="font-mono text-[11px] text-muted-foreground">v{app.version}</span>
-                          </div>
-                          <p className="mt-1.5 break-words text-xs leading-relaxed text-muted-foreground">{app.description}</p>
-                          <p className="mt-1.5 break-all font-mono text-[11px] text-muted-foreground/70">{app.id}</p>
-                        </div>
-                        <div className="flex w-full flex-col gap-2 sm:w-auto">
-                          <Button
-                            variant={app.enabled ? "outline" : "default"}
-                            size="sm"
-                            disabled={saving !== "" || (isHub && !!app.system)}
-                            onClick={() => (isHub ? toggleExtension(app) : toggleRuntimePlugin(app))}
-                            className="w-full sm:w-auto"
-                          >
-                            {saving === app.id ? "保存中…" : app.enabled ? "停用" : "启用"}
-                          </Button>
-                          {!isHub && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={saving !== ""}
-                              onClick={() => uninstallRuntimePlugin(app)}
-                              className="w-full text-destructive hover:text-destructive sm:w-auto"
-                            >
-                              卸载
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                      {app.enabled && app.navigation && (
-                        <div className="mt-3 border-t border-border pt-2">
-                          <Button asChild variant="ghost" size="sm" className="-ml-2">
-                            <Link to={app.navigation.path}>打开{app.navigation.label} <ExternalLink /></Link>
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </section>
-              )}
-              <section className="rounded-xl border border-dashed border-border bg-card p-3 sm:p-4">
-                <div className="flex items-center gap-2">
-                  <Boxes className="size-[18px] text-muted-foreground" />
-                  <h2 className="text-sm font-semibold">安装 JS 插件</h2>
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                  上传单个 ZIP（包含 manifest.json 与入口脚本）即可热安装，无需重启或重新编译 Tide。插件声明 apiVersion，宿主保持向后兼容。
-                </p>
-                <div className="mt-3 space-y-1.5">
-                  <Label htmlFor="runtime-zip">插件 ZIP 包</Label>
-                  <Input
-                    id="runtime-zip"
-                    type="file"
-                    accept=".zip,application/zip"
-                    onChange={(event) => setRuntimeZip(event.target.files?.[0] ?? null)}
-                  />
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">包内默认入口为 main.js；解压上限 8MB，文件数上限 128。</p>
-                </div>
-                <Button
-                  size="sm"
-                  className="mt-3 w-full sm:w-auto"
-                  disabled={installing || !runtimeZip}
-                  onClick={installRuntimePlugin}
-                >
-                  {installing ? "安装中…" : "安装并启用"}
-                </Button>
-              </section>
               <p className="px-1 text-xs leading-relaxed text-muted-foreground">
                 内置扩展随 Tide 编译并通过版本验证，启停立即生效；系统插件承载应用中心入口，始终启用。
               </p>

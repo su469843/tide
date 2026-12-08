@@ -350,15 +350,6 @@
   height: 42px;
   accent-color: var(--color-foreground);
 }
-.markdown-body .tide-media-download {
-  align-self: flex-end;
-  font-size: 0.75rem;
-  color: var(--color-muted-foreground);
-  text-decoration: none;
-}
-.markdown-body .tide-media-download:hover {
-  color: var(--color-foreground);
-}
 
 /* Artplayer 视频播放器（移植自 bbs.lc 旧主题的定制皮肤） */
 .markdown-body .tide-dplayer {
@@ -605,11 +596,6 @@
   padding: 0 1rem 0.7rem;
   font-size: 0.65rem;
   color: var(--color-muted-foreground);
-}
-.markdown-body .tide-music-download {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 .markdown-body .tide-music-audio {
   display: none;

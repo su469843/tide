@@ -223,7 +223,7 @@ func mediaHTML(kind, raw string) string {
 		if isAudioEmbed(raw) {
 			return ""
 		}
-		return `<span class="tide-media tide-media-audio"><audio controls preload="metadata" src="` + src + `"></audio><a class="tide-media-download" href="` + src + `" target="_blank" rel="noopener noreferrer nofollow">下载音频</a></span>`
+		return `<span class="tide-media tide-media-audio"><audio controls preload="metadata" src="` + src + `"></audio></span>`
 	case "video":
 		if embed := embedURL(raw); embed != "" {
 			return embedHTML(embed)
@@ -240,7 +240,7 @@ func mediaHTML(kind, raw string) string {
 		case "video":
 			return `<span class="tide-media tide-media-video"><video controls preload="metadata" playsinline src="` + src + `"></video></span>`
 		case "audio":
-			return `<span class="tide-media tide-media-audio"><audio controls preload="metadata" src="` + src + `"></audio><a class="tide-media-download" href="` + src + `" target="_blank" rel="noopener noreferrer nofollow">下载音频</a></span>`
+			return `<span class="tide-media tide-media-audio"><audio controls preload="metadata" src="` + src + `"></audio></span>`
 		}
 		return ""
 	}

@@ -97,7 +97,6 @@ function enhanceAudio(wrapper: HTMLElement) {
   if (!src) return
   wrapper.dataset.tideMusic = "1"
   wrapper.classList.add("tide-music")
-  const download = wrapper.querySelector<HTMLAnchorElement>(".tide-media-download")
   const title = audioTitle(src)
 
   const disc = document.createElement("div")
@@ -156,12 +155,6 @@ function enhanceAudio(wrapper: HTMLElement) {
   audio.classList.add("tide-music-audio")
 
   wrapper.replaceChildren(card, footer, audio)
-  if (download) {
-    download.className = "tide-music-download"
-    download.textContent = "下载音频"
-    footer.appendChild(document.createTextNode(" · "))
-    footer.appendChild(download)
-  }
 
   const sync = () => {
     const dur = audio.duration

@@ -79,7 +79,7 @@
 | POST | `/api/plugins/app-center/apps/{slug}/uninstall` | 停用已编译的官方插件；系统插件返回 409 |
 | GET | 目录/详情 | 每个应用带 `compiled`、`installed`、`installable`、`runtime` 字段；`runtime` 为 `compiled`、`zip` 或 `theme` |
 
-自建实例与 Hub 的后台插件安装都走核心接口：`GET/POST /api/admin/plugins/runtime` 与 `PUT/DELETE /api/admin/plugins/runtime/{id}`，分别用于列出、上传 ZIP、启停和卸载运行时插件。
+自建实例与 Hub 都通过后台「插件管理」安装本地 ZIP 插件，核心接口为 `GET/POST /api/admin/plugins/runtime` 与 `PUT/DELETE /api/admin/plugins/runtime/{id}`，分别用于列出、上传 ZIP、启停和卸载运行时插件。应用中心的发布、审核、推荐与分发设置仍只在官方 Hub 提供，自建实例统一返回 403。
 
 ## 成员接口
 

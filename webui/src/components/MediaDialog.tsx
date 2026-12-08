@@ -146,7 +146,11 @@ export function MediaDialog({
     let markup = ""
     if (tab === "image") markup = `![${label}](${value})`
     else if (tab === "video") markup = `[video](${value})`
-    else if (tab === "audio") markup = `[audio](${value})`
+    else if (tab === "audio") {
+      const title = (name || "").trim()
+      const labeled = title && !/[?&]title=/.test(value) ? `${value}${value.includes("?") ? "&" : "?"}title=${encodeURIComponent(title)}` : value
+      markup = `[audio](${labeled})`
+    }
     else if (tab === "file") markup = `[附件：${label}](${value})`
     else markup = `[embed](${value})`
     onInsert(markup)

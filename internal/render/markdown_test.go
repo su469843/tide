@@ -15,6 +15,9 @@ func TestEmbedDirectMedia(t *testing.T) {
 	if !strings.Contains(audio, `<audio`) || !strings.Contains(audio, "voice.mp3") {
 		t.Fatalf("direct audio not rendered: %s", audio)
 	}
+	if strings.Contains(audio, "下载音频") || strings.Contains(audio, "tide-media-download") {
+		t.Fatalf("audio should not expose a download link: %s", audio)
+	}
 	page := r.HTML("[embed](https://example.com/article)")
 	if strings.Contains(page, "iframe") || strings.Contains(page, "article") {
 		t.Fatalf("unknown embed should be dropped: %s", page)
