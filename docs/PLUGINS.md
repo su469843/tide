@@ -131,7 +131,7 @@ make build-official
 
 以上插件默认关闭，且仅在 `official` 构建中存在。管理员在应用中心详情页点击「一键安装」即启用（`POST /api/plugins/app-center/apps/{slug}/install`），立即生效，无需手动部署或重编译；「停用」为对应 `uninstall`。`mail-template` 的设置与预览接口为 `GET/PUT /api/plugins/mail-template/admin/settings`、`POST /api/plugins/mail-template/admin/preview`，需要 `settings` 权限。`music-search` 启用后其路由才可访问，禁用时前端播放器会提示插件不可用。
 
-> 方向：后续插件统一走下方 WASM 沙盒，不再新增编译期 Go 插件，避免安装体积与编译时间随插件数量增长。`official` 标签只用于仍需复用重依赖的遗留插件，开源默认构建保持轻量。
+> 方向：后续插件统一走 JS 运行时，不再新增编译期 Go 插件，避免安装体积与编译时间随插件数量增长。`official` 标签只用于仍需复用重依赖的遗留插件，开源默认构建保持轻量。
 
 官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明，用于审阅与二进制的 `-tags official` 构建。一键安装只翻转已编译插件的启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
 
@@ -215,5 +215,5 @@ ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。�
 - 插件按形态分层扩展，避免随数量增长反复重编核心二进制：
   - 声明式插件（主题、邮件模板、WHOIS 链接规则等）用清单 + 模板/规则描述，运行时安装，覆盖增长主力。
   - 代码插件走 JS 运行时（版本化宿主 API、资源限制），已支持单 ZIP 上传安装；后续补充更完整的宿主能力与签名校验。
-  - 依赖重库的官方插件（如图片压缩）保留 `official` 构建或转 WASM 模块，数量受控。
+  - 依赖重库的官方插件（如图片压缩）保留 `official` 构建，数量受控。
 - 前端插件页面注册机制仍保持静态路由，不引入远程代码加载。

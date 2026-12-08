@@ -90,24 +90,22 @@ export function EconomySection() {
   ]
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-lg font-semibold tracking-tight">虚拟货币</h2>
-        <p className="mt-1 text-[13px] text-muted-foreground">管理货币名称与积分兑换比例，并查看站内货币流向概览。</p>
-      </div>
-
+    <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border border-border p-3">
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <c.icon className="size-3.5" /> {c.label}
+          <div key={c.label} className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3.5">
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">{c.label}</p>
+              <p className="mt-1.5 text-xl font-semibold tabular-nums">{c.value.toLocaleString()}</p>
+            </div>
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground">
+              <c.icon className="size-3.5" />
             </span>
-            <p className="mt-1.5 text-xl font-semibold tabular-nums">{c.value.toLocaleString()}</p>
           </div>
         ))}
       </div>
 
-      <form onSubmit={save} className="space-y-4 rounded-xl border border-border p-4">
+      <form onSubmit={save} className="space-y-4 rounded-xl border border-border bg-card p-4">
         <div className="space-y-1.5">
           <Label htmlFor="eco-name" className="text-xs">货币名称</Label>
           <Input
@@ -170,7 +168,7 @@ export function EconomySection() {
           ))}
         </div>
         <div className="flex justify-end">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" className="h-10 w-full sm:w-auto" disabled={saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} 保存
           </Button>
         </div>

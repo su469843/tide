@@ -16,7 +16,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.12.1"
+const appVersion = "0.12.2"
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=15")

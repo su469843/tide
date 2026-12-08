@@ -1,10 +1,10 @@
 # Tide 可视化安装教程
 
-本文以 Tide 0.9.5 为例，覆盖 SQLite、MySQL、PostgreSQL、PM2、systemd、HTTPS、备份、升级与回滚。截图均来自 0.9.5 的真实安装页面，提交为 `101c702`，使用 Chromium 浏览器采集。
+本文适用于 Tide 0.12.x，覆盖 SQLite、MySQL、PostgreSQL、PM2、systemd、HTTPS、备份、升级与回滚。截图采集自 0.9.5 的安装页面，提交为 `101c702`，安装步骤与当前版本一致。
 
 ## 1. 准备环境
 
-运行 Tide 只需 Linux x86_64 或 arm64、一个可写数据目录。构建源码时需要 Go 1.24+、Node.js 20+ 和 npm；直接运行发布二进制时不需要这些构建工具。
+运行 Tide 只需 Linux x86_64 或 arm64、一个可写数据目录。构建源码时需要 Go 1.25+、Node.js 20+ 和 npm；直接运行发布二进制时不需要这些构建工具。
 
 以下示例使用 `/opt/tide` 作为工作目录。工作目录决定了 `data/config.json`、SQLite 数据库和上传文件的位置。
 
@@ -33,7 +33,7 @@ npm run build
 
 # 构建内嵌前端资源的 Go 二进制
 cd ..
-# 标准构建保持轻量，只包含核心与 WASM 插件运行时
+# 标准构建保持轻量，只包含核心与 JS 插件运行时
 go build -trimpath -o tide .
 
 # 也可使用 Makefile（默认轻量构建）
