@@ -7,7 +7,6 @@ import {
   Check,
   Download,
   ExternalLink,
-  PackageCheck,
   RefreshCw,
   Save,
   Settings2,
@@ -24,7 +23,6 @@ import type {
   AppCenterMeta,
   AppCenterOverview,
   AppCenterSettings,
-  OfficialApp,
 } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
@@ -60,26 +58,23 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
   const canReview = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("apps.review"))
 
   const [overview, setOverview] = useState<AppCenterOverview | null>(null)
-  const [extensions, setExtensions] = useState<OfficialApp[] | null>(null)
   const [settings, setSettings] = useState<AppCenterSettings | null>(null)
   const [developers, setDevelopers] = useState<AppCenterDeveloper[] | null>(null)
   const [apps, setApps] = useState<AppCenterAppRecord[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState("")
   const showReview = isHub && canReview
-  const [tab, setTab] = useState(showReview ? "review" : canManage ? "extensions" : "review")
+  const [tab, setTab] = useState(showReview ? "review" : "settings")
 
   async function load() {
     setLoading(true)
-    const [overviewData, extensionData, settingsData, developerData, appData] = await Promise.all([
+    const [overviewData, settingsData, developerData, appData] = await Promise.all([
       isHub ? api<AppCenterOverview>(`${BASE}/admin/overview`).catch(() => null) : Promise.resolve(null),
-      canManage ? api<{ items: OfficialApp[] }>(`${BASE}/admin/extensions`).catch(() => null) : Promise.resolve(null),
       canManage ? api<AppCenterSettings>(`${BASE}/admin/settings`).catch(() => null) : Promise.resolve(null),
       canReview ? api<{ items: AppCenterDeveloper[] }>(`${BASE}/admin/developers`).catch(() => null) : Promise.resolve(null),
       canReview ? api<{ items: AppCenterAppRecord[] }>(`${BASE}/admin/apps`).catch(() => null) : Promise.resolve(null),
     ])
     setOverview(overviewData)
-    setExtensions(extensionData?.items ?? null)
     setSettings(settingsData)
     setDevelopers(developerData?.items ?? null)
     setApps(appData?.items ?? null)
@@ -98,23 +93,6 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
   )
   const pendingDevelopers = useMemo(() => (developers || []).filter((item) => item.status === "pending"), [developers])
   const reviewCount = pendingApps.length + pendingVersions.length + pendingDevelopers.length
-
-  async function toggleExtension(app: OfficialApp) {
-    setSaving(app.id)
-    try {
-      const next = await api<OfficialApp>(`${BASE}/admin/extensions/${encodeURIComponent(app.id)}`, {
-        method: "PUT",
-        json: { enabled: !app.enabled },
-      })
-      setExtensions((current) => (current || []).map((item) => (item.id === next.id ? next : item)))
-      await refreshSite()
-      toast.success(next.enabled ? `${next.name}已启用` : `${next.name}已停用`)
-    } catch (error: any) {
-      toast.error(error.message || "更新扩展状态失败")
-    } finally {
-      setSaving("")
-    }
-  }
 
   async function toggleFeatured(app: AppCenterAppRecord) {
     setSaving(`featured-${app.id}`)
@@ -145,7 +123,7 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
     }
   }
 
-  const activeTab = !showReview && (tab === "review" || tab === "apps" || tab === "developers") ? (canManage ? "extensions" : "review") : tab
+  const activeTab = !showReview && (tab === "review" || tab === "apps" || tab === "developers") ? (canManage ? "settings" : "review") : tab
 
   if (loading && !overview) return <Spinner />
 
@@ -169,7 +147,6 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
             )}
             {showReview && <TabsTrigger value="apps" className="shrink-0 gap-1.5"><Store className="size-3.5" /> 应用库</TabsTrigger>}
             {showReview && <TabsTrigger value="developers" className="shrink-0 gap-1.5"><BadgeCheck className="size-3.5" /> 开发者认证</TabsTrigger>}
-            {canManage && <TabsTrigger value="extensions" className="shrink-0 gap-1.5"><PackageCheck className="size-3.5" /> 内置扩展</TabsTrigger>}
             {canManage && <TabsTrigger value="settings" className="shrink-0 gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
           </TabsList>
         </div>
@@ -272,54 +249,6 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
                 ))}
               </div>
             )}
-          </TabsContent>
-        )}
-
-        {canManage && (
-          <TabsContent value="extensions">
-            <div className="space-y-3">
-              {(extensions || []).map((app) => (
-                <section key={app.id} className="rounded-xl border border-border bg-card p-3 sm:p-4">
-                  <div className="flex flex-wrap items-start gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
-                      <PackageCheck className="size-[18px] text-muted-foreground" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="min-w-0 break-words text-sm font-semibold">{app.name}</h2>
-                        <Badge variant="secondary" className="text-[10px]">官方</Badge>
-                        {app.system && <Badge variant="outline" className="text-[10px]">系统</Badge>}
-                        <span className="font-mono text-[11px] text-muted-foreground">v{app.version}</span>
-                      </div>
-                      <p className="mt-1.5 break-words text-xs leading-relaxed text-muted-foreground">{app.description}</p>
-                      <p className="mt-1.5 break-all font-mono text-[11px] text-muted-foreground/70">{app.id}</p>
-                    </div>
-                    <div className="flex w-full flex-col gap-2 sm:w-auto">
-                      <Button
-                        variant={app.enabled ? "outline" : "default"}
-                        size="sm"
-                        disabled={saving !== "" || app.system}
-                        onClick={() => toggleExtension(app)}
-                        title={app.system ? "系统插件不可停用" : undefined}
-                        className="w-full sm:w-auto"
-                      >
-                        {saving === app.id ? "保存中…" : app.system ? "始终启用" : app.enabled ? "停用" : "启用"}
-                      </Button>
-                    </div>
-                  </div>
-                  {app.enabled && app.navigation && (
-                    <div className="mt-3 border-t border-border pt-2">
-                      <Button asChild variant="ghost" size="sm" className="-ml-2">
-                        <Link to={app.navigation.path}>打开{app.navigation.label} <ExternalLink /></Link>
-                      </Button>
-                    </div>
-                  )}
-                </section>
-              ))}
-              <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-                内置扩展随 Tide 编译并通过版本验证，启停立即生效；系统插件承载应用中心入口，始终启用。
-              </p>
-            </div>
           </TabsContent>
         )}
 

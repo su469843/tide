@@ -18,11 +18,11 @@
 - 前台 `/apps` 可浏览官方 Hub 的已发布应用，支持按类型筛选、搜索、分页与详情。
 - 详情页展示版本、兼容范围、SHA-256、更新说明和 HTTPS 包地址，可跳转下载；下载计数发生在 Hub。
 - 目录与详情优先实时读取，失败时回退缓存；无缓存返回 503。
-- 认证、发布、审核、推荐、分发设置与内置扩展启停目前都在 `/admin` 路由下，client 模式统一返回 403，后台也不显示「应用中心」入口。
-- 系统插件 `app-center` 与 `content-review` 始终启用。
-- 对于已随当前二进制编译的官方插件（如 `-tags official` 构建中的图片压缩、邮件模板、WHOIS），管理员在详情页点击「一键安装」即启用，立即生效，无需手动部署或重编译；再点「停用」即可关闭。
-- 一键安装只翻转已编译插件的启用标记；未内置的插件与主题以 ZIP 包分发，管理员下载后在后台「插件与应用」上传，由内置 JS 引擎校验、安装并热加载，无需重启或重新编译 Tide。
-- 安装状态来自本地插件注册表的实际启用状态，目录与详情页一致展示「已安装」。
+- 认证、发布、审核、推荐与分发设置都在 `/admin` 路由下，client 模式统一返回 403，后台也不显示「应用中心」入口。
+- 系统组件仅 `app-center`，始终启用；`content-review` 作为核心审核服务运行，不再出现在插件列表。
+- 应用中心只分发 ZIP 主题与 JS 插件；服务端能力（图片压缩、邮件模板、WHOIS、内容审核等）内聚为核心模块，不再作为编译期插件出现在插件列表。
+- 管理员在后台「已安装插件」上传 ZIP，由内置 JS 引擎校验、安装并热加载，无需重启或重新编译 Tide。
+- 「已安装插件」列表只包含系统组件与运行时 ZIP/JS 插件，与官方应用分发彻底分离。
 
 ### Hub 地址发现
 
@@ -53,7 +53,7 @@
 
 | 权限 | 说明 |
 | --- | --- |
-| `apps.manage` | 管理内置扩展启用状态与应用中心分发设置 |
+| `apps.manage` | 管理已安装插件与应用中心分发设置 |
 | `apps.review` | 审核开发者认证、应用与版本，维护推荐位 |
 
 管理员角色自动拥有全部权限。系统插件 `app-center` 始终启用，无法在后台停用。
@@ -79,7 +79,7 @@
 | POST | `/api/plugins/app-center/apps/{slug}/uninstall` | 停用已编译的官方插件；系统插件返回 409 |
 | GET | 目录/详情 | 每个应用带 `compiled`、`installed`、`installable`、`runtime` 字段；`runtime` 为 `compiled`、`zip` 或 `theme` |
 
-自建实例与 Hub 都通过后台「插件管理」安装本地 ZIP 插件，核心接口为 `GET/POST /api/admin/plugins/runtime` 与 `PUT/DELETE /api/admin/plugins/runtime/{id}`，分别用于列出、上传 ZIP、启停和卸载运行时插件。应用中心的发布、审核、推荐与分发设置仍只在官方 Hub 提供，自建实例统一返回 403。
+自建实例与 Hub 都通过后台「已安装插件」安装本地 ZIP 插件，核心接口为 `GET/POST /api/admin/plugins/runtime` 与 `PUT/DELETE /api/admin/plugins/runtime/{id}`，分别用于列出、上传 ZIP、启停和卸载运行时插件。应用中心的发布、审核、推荐与分发设置仍只在官方 Hub 提供，自建实例统一返回 403。
 
 ## 成员接口
 
@@ -102,8 +102,8 @@
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
 | GET | `/overview` | 任一应用权限 | 待审数量、已发布数量与累计下载 |
-| GET | `/extensions` | `apps.manage` | 内置扩展清单 |
-| PUT | `/extensions/{id}` | `apps.manage` | 启用或停用内置扩展；系统插件返回 409 |
+| GET | `/extensions` | `apps.manage` | 系统组件清单（应用中心） |
+| PUT | `/extensions/{id}` | `apps.manage` | 启停系统组件；应用中心始终启用并返回 409 |
 | GET | `/settings` | `apps.manage` | 读取应用中心设置 |
 | PUT | `/settings` | `apps.manage` | 保存模式、Hub 地址与缓存分钟数 |
 | GET | `/developers` | `apps.review` | 开发者认证列表，可按 `status` 过滤 |

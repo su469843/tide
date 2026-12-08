@@ -45,7 +45,7 @@ func (s *service) adminExtensions(w http.ResponseWriter, req *http.Request, runt
 		plugin.Fail(w, http.StatusServiceUnavailable, "插件注册表不可用")
 		return
 	}
-	plugin.OK(w, map[string]any{"items": runtime.Registry.Catalog()})
+	plugin.OK(w, map[string]any{"items": runtime.Registry.Installed()})
 }
 
 func (s *service) adminUpdateExtension(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {
@@ -64,9 +64,9 @@ func (s *service) adminUpdateExtension(w http.ResponseWriter, req *http.Request,
 	if err := runtime.Registry.SetEnabled(id, input.Enabled); err != nil {
 		switch {
 		case errors.Is(err, plugin.ErrUnknownPlugin):
-			plugin.Fail(w, http.StatusNotFound, "官方扩展不存在")
+			plugin.Fail(w, http.StatusNotFound, "插件不存在")
 		case errors.Is(err, plugin.ErrNotOfficial):
-			plugin.Fail(w, http.StatusForbidden, "仅支持管理官方扩展")
+			plugin.Fail(w, http.StatusForbidden, "仅支持管理系统组件")
 		case errors.Is(err, plugin.ErrSystemPlugin):
 			plugin.Fail(w, http.StatusConflict, "系统插件不可停用")
 		default:
@@ -76,13 +76,13 @@ func (s *service) adminUpdateExtension(w http.ResponseWriter, req *http.Request,
 	}
 	user := currentUser(runtime)
 	trackAudit(s.DB(runtime), user.ID, "appcenter.extension.update", "plugin", 0, id+" 启用状态："+boolText(input.Enabled))
-	for _, item := range runtime.Registry.Catalog() {
+	for _, item := range runtime.Registry.Installed() {
 		if item.ID == id {
 			plugin.OK(w, item)
 			return
 		}
 	}
-	plugin.Fail(w, http.StatusNotFound, "官方扩展不存在")
+	plugin.Fail(w, http.StatusNotFound, "插件不存在")
 }
 
 func (s *service) adminSettings(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {

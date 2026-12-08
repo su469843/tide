@@ -444,10 +444,10 @@ export function AppDetailPage() {
         <p className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
           {meta?.viewer?.canManage
             ? app.installable
-              ? "该插件已包含在当前 Tide 版本中，点击「一键安装」即可在本站启用，立即生效，无需手动部署或重新编译。"
+              ? "该组件已内置在 Tide 中，始终启用，无需手动部署或重新编译。"
               : app.kind === "theme"
                 ? "主题包可下载后交由站点管理员部署；下载前请核对 SHA-256。"
-                : "该插件以 ZIP 安装包分发。下载后在后台「插件管理」上传，由内置 JS 引擎热加载，无需重启或重新编译 Tide。"
+                : "该插件以 ZIP 安装包分发。下载后在后台「已安装插件」上传，由内置 JS 引擎热加载，无需重启或重新编译 Tide。"
             : "可下载应用包并核对 SHA-256。安装与配置由站点管理员负责。"}
         </p>
       </div>

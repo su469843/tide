@@ -30,7 +30,7 @@ func (s *Server) enabledPlugins() []string {
 	if s.plugins == nil {
 		return out
 	}
-	for _, entry := range s.plugins.Catalog() {
+	for _, entry := range s.plugins.Installed() {
 		if entry.Enabled {
 			out = append(out, entry.Definition.ID)
 		}

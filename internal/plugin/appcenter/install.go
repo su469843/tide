@@ -32,14 +32,16 @@ func runtimeFor(compiled bool, kind string) string {
 	return RuntimeZip
 }
 
-// installState reports whether a catalog slug maps to an official plugin
-// compiled into the running binary, and whether that plugin is enabled.
+// installState reports whether a catalog slug maps to a system component built
+// into Tide, and whether that component is enabled. Compiled feature modules
+// are no longer exposed through the app center; only system components such as
+// the app center itself remain installable.
 func (s *service) installState(runtime *plugin.Context, slug string) (compiled, installed bool) {
 	if runtime == nil || runtime.Registry == nil {
 		return false, false
 	}
 	p, ok := runtime.Registry.Lookup(slug)
-	if !ok || !p.Definition.Official {
+	if !ok || !p.Definition.Official || !p.Definition.System {
 		return false, false
 	}
 	return true, runtime.Registry.Enabled(slug)
@@ -77,8 +79,8 @@ func (s *service) enrichDetail(runtime *plugin.Context, detail *AppDetail) {
 func (s *service) capabilities(runtime *plugin.Context) map[string]any {
 	compiled := false
 	if runtime != nil && runtime.Registry != nil {
-		for _, entry := range runtime.Registry.Catalog() {
-			if entry.Definition.Official && !entry.Definition.System {
+		for _, entry := range runtime.Registry.Installed() {
+			if entry.Definition.System {
 				compiled = true
 				break
 			}
@@ -128,8 +130,8 @@ func (s *service) installApp(w http.ResponseWriter, req *http.Request, runtime *
 		return
 	}
 	p, ok := runtime.Registry.Lookup(slug)
-	if !ok || !p.Definition.Official {
-		plugin.Fail(w, http.StatusConflict, "该插件以 ZIP 安装包分发，请在后台「插件与应用」上传安装包后启用")
+	if !ok || !p.Definition.Official || !p.Definition.System {
+		plugin.Fail(w, http.StatusConflict, "该插件以 ZIP 安装包分发，请在后台「已安装插件」上传安装包后启用")
 		return
 	}
 	if err := runtime.Registry.SetEnabled(slug, enable); err != nil {

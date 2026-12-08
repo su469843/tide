@@ -209,8 +209,8 @@ const sections: SectionMeta[] = [
   { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
   { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
   { key: "interactions", label: "社区运营", desc: "签到、任务、互动数据与虚拟货币", icon: CalendarCheck, perm: "content.manage" },
-  { key: "apps", label: "应用中心", desc: "审核开发者与应用、管理内置扩展与分发设置", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
-  { key: "plugins", label: "插件管理", desc: "安装、启停与卸载 ZIP 插件", icon: Boxes, perm: "apps.manage" },
+  { key: "apps", label: "应用中心", desc: "审核开发者与应用、管理分发设置", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
+  { key: "plugins", label: "已安装插件", desc: "查看已安装插件，上传 ZIP 安装与启停", icon: Boxes, perm: "apps.manage" },
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
@@ -236,7 +236,7 @@ export function AdminPage() {
   const [appMode, setAppMode] = useState<AppCenterMeta["mode"] | null>(null)
   const visibleSections = sections.filter(
     (s) =>
-      hasPerm(s.perm) && (appMode === null || (s.key !== "apps" || appMode === "hub") && (s.key !== "plugins" || appMode !== "hub")),
+      hasPerm(s.perm) && (appMode === null || (s.key !== "apps" || appMode === "hub")),
   )
   const themeSettingsAllowed = rawTab === "theme-settings" && hasPerm("theme.manage")
   const section: Section = themeSettingsAllowed
@@ -615,7 +615,7 @@ export function AdminPage() {
           ) : section === "apps" ? (
             <AppsSection mode={appMode} />
           ) : section === "plugins" ? (
-            <PluginsSection />
+            <PluginsSection mode={appMode} />
           ) : (
             <SettingsSection settings={settings} setSettings={setSettings} onSave={saveSettings} />
           )}

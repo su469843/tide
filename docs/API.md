@@ -209,13 +209,13 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 付费应用：开发者创建/更新应用时可用 `priceCoins`（0-1000000）定价。后台在应用中心设置 `commissionPercent`（0-50，默认 20）。购买时从买家金币扣除 `priceCoins`，作者获得 `priceCoins - 抽成`，平台抽成记入 `plugin.app-center.commission_earned`，并写入 `appcenter_purchases` 防重复扣费；已购买用户重复下载不再扣费。
 
-管理接口位于 `/api/plugins/app-center/admin`，需要 `apps.manage` 或 `apps.review`。原 `/api/admin/apps` 已移除，内置扩展启停迁移至 `/admin/extensions`，分发设置迁移至 `/admin/settings`。
+管理接口位于 `/api/plugins/app-center/admin`，需要 `apps.manage` 或 `apps.review`。原 `/api/admin/apps` 已移除，系统组件清单保留在 `/admin/extensions`，分发设置迁移至 `/admin/settings`；运行时插件使用 `/api/admin/plugins/runtime`。
 
 ## 主题与插件
 
 - 主题是编译进二进制的 Go 注册表，内置 `tide`、`warm`；公共主题只下发当前主题，不暴露其他主题令牌。
 - `PUT /api/admin/themes` body：`{ "activeId": "warm", "configs": { "warm": { "radius": "0.75rem" } } }`。未知主题回退 `tide`，非法圆角值会被拒绝。
-- 插件分两类：随二进制编译的官方 Go 插件，以及运行时热安装的 JS 插件（`manifest.json` + `main.js`）。两类接口统一为 `/api/plugins/{id}/*`，响应仍包裹 `{ok,data}` 或 `{ok,error}`；停用插件后路由直接返回 404。详见 `docs/PLUGINS.md`。
+- 后台「已安装插件」只展示系统组件与应用中心入口，以及运行时热安装的 JS 插件（`manifest.json` + `main.js`）；编译期功能模块内聚为核心能力，不作为插件出现。接口统一为 `/api/plugins/{id}/*`，响应包裹 `{ok,data}` 或 `{ok,error}`；停用插件后路由直接返回 404。详见 `docs/PLUGINS.md`。
 - 运行时插件管理（需 `apps.manage`）：`GET /api/admin/plugins/runtime` 列表，`POST /api/admin/plugins/runtime` 单字段 `file` 上传 ZIP 包并热安装，`DELETE /api/admin/plugins/runtime/{id}` 停用。
 - `GET /api/site` 返回的 `plugins` 字段列出已启用的运行时插件 ID，供前端按需展示扩展入口。
 - 示例「社区脉搏」提供 `GET /api/plugins/community-pulse/summary`，并在启停后动态加入 `pluginNav`。

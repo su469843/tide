@@ -20,10 +20,10 @@
 | 文件 | 作用 |
 | --- | --- |
 | `types.go` | `Plugin`、`Definition`、`Context`、`Navigation`、钩子函数类型 |
-| `registry.go` | 并发安全注册、官方插件目录、启停持久化、动态导航与路由挂载 |
+| `registry.go` | 并发安全注册、已安装插件目录（系统与运行时常量）、启停持久化、动态导航与路由挂载 |
 | `respond.go` | 插件统一 `{ok,data}` / `{ok,error}` 响应 |
-| `communitypulse/` | 官方示例「社区脉搏」 |
-| `contentreview/` | 官方内置插件「第三方内容审核」 |
+| `communitypulse/` | 核心示例「社区脉搏」，不列入已安装插件 |
+| `contentreview/` | 核心审核服务，不列入已安装插件 |
 | `jsengine/` | JS 运行时插件引擎（清单、宿主能力、单 ZIP 安装） |
 
 插件元数据包含 `id`、`name`、`version`、`description`、`official`、`system`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。`system=true` 的插件始终启用，且不会写入启停状态。
@@ -72,7 +72,7 @@ if err := example.Register(s.plugins); err != nil {
 
 插件路由相对挂载在 `/api/plugins/example/`。前端页面需在编译时加入静态路由，例如 `/apps/example`，并通过公开 `pluginNav` 显示导航。
 
-处理请求时，`plugin.Context` 提供 `User`、`Registry`、`DB`、`Settings` 与 `Log`。`User` 是当前登录用户，未登录为 `nil`；`Registry` 可用于读取或管理编译期插件，例如应用中心内置扩展页。
+处理请求时，`plugin.Context` 提供 `User`、`Registry`、`DB`、`Settings` 与 `Log`。`User` 是当前登录用户，未登录为 `nil`；`Registry` 可用于读取或管理已安装插件（系统组件与运行时插件）。
 
 ## 钩子
 
@@ -92,19 +92,19 @@ if err := example.Register(s.plugins); err != nil {
 
 - 启停键为 `plugin.{id}.enabled`，每次请求实时读取，修改后立即生效。
 - 公共配置键为 `plugin.{id}.config`；Registry 合并插件 `Defaults`，再交给可选 `NormalizeConfig` 校验。钩子执行前会单独加载所属插件的配置。
-- `/api/site` 的 `pluginNav` 只包含已启用的官方插件导航；系统插件始终出现在导航中。
-- 内置扩展的启停与应用分发设置位于「应用中心」后台：`/api/plugins/app-center/admin/extensions` 与 `/settings`。
+- `/api/site` 的 `pluginNav` 只包含已启用的系统组件与运行时插件导航。
+- 系统组件始终启用；运行时插件在后台「已安装插件」启停。应用分发设置位于「应用中心」后台 `/settings`。
 
 ## 官方系统插件「应用中心」
 
 - 页面：`/apps`、`/apps/developer`、`/apps/:slug`
 - 插件 ID：`app-center`，模式与接口见 `docs/APPS.md`。
-- 能力：社区主题/插件目录、开发者认证、发布审核、推荐位、内置扩展启停、下载分发与 SHA-256 校验。
+- 能力：社区主题/插件目录、开发者认证、发布审核、推荐位、下载分发与 SHA-256 校验。
 - 安全边界：只做目录与下载跳转，不远程加载或执行扩展代码。
 
 ## 官方内置插件「第三方内容审核」
 
-- 插件 ID：`content-review`，默认启用，可在应用中心「内置扩展」自由停用；启用后挂载 `/api/plugins/content-review`，远程审核仍由设置中的 `enabled` 开关控制。
+- 插件 ID：`content-review`，作为核心审核服务默认启用，后台「内容审核」页配置；不再出现在「已安装插件」列表，远程审核仍由设置中的 `enabled` 开关控制。
 - 能力：主题与回复写库前做远程文本审核，图片上传入库前做远程图片审核；核心本地敏感词始终保留，云端不可用时可按 `failOpen` 放行或拒绝。
 - 设置：`GET/PUT /admin/settings`，字段 `enabled`、`endpoint`、`failOpen`、`textEnabled`、`imageEnabled`、`scene`；`endpoint` 必须是无凭据 HTTPS 地址。
 - 测试：`POST /admin/test`（JSON `text`）与 `POST /admin/test-image`（multipart `file`，最大 10MB）。
@@ -204,7 +204,7 @@ function handle(req) {
 | `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，单个字段 `file` 为 ZIP 包；校验清单、防路径穿越、编译脚本后落盘并立即启用 |
 | `DELETE` | `/api/admin/plugins/runtime/{id}` | 停用并注销运行时插件，保留磁盘文件以便恢复 |
 
-ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员也可在「应用管理 → 内置扩展」底部直接上传安装与卸载。
+ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员在后台「已安装插件」上传安装、启停与卸载。
 
 ## 插件 API 版本与兼容承诺
 
@@ -217,7 +217,7 @@ ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。�
 - 发生破坏性变更时，宿主至少同时支持旧版本两个次版本，并通过 `tide.compat.deprecated` 与文档标注弃用；之后才停止支持。
 - 插件可在启动时读取 `tide.apiVersion` 与 `tide.supports(v)` 做能力探测，避免硬编码宿主版本。
 
-升级 Tide 前无需重新打包插件；只有插件主动使用新 API 时才需要提高自己的 `apiVersion`。管理员可在后台「内置扩展」看到每个运行时插件的 `API vN` 标记。
+升级 Tide 前无需重新打包插件；只有插件主动使用新 API 时才需要提高自己的 `apiVersion`。管理员可在后台「已安装插件」看到每个运行时插件的 `API vN` 标记。
 
 ## 官方应用「社区脉搏」
 

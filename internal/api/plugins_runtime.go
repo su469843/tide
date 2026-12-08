@@ -21,7 +21,7 @@ type runtimePluginView struct {
 
 // listRuntimePlugins returns registry plugins that were installed at runtime.
 func (s *Server) listRuntimePlugins(w http.ResponseWriter, r *http.Request) {
-	entries := s.plugins.Catalog()
+	entries := s.plugins.Installed()
 	items := make([]runtimePluginView, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.Runtime {
