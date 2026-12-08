@@ -456,7 +456,7 @@ func (s *musicService) fetch(ctx context.Context, values url.Values) (json.RawMe
 	for key, value := range values {
 		upstream[key] = value
 	}
-	if upstream.Get("platform") == "qq" {
+	if upstream.Get("type") == "search" && upstream.Get("platform") == "qq" {
 		upstream.Set("platform", "tencent")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"?"+upstream.Encode(), nil)
