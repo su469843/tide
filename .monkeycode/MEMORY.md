@@ -27,6 +27,12 @@ This file records user instructions, preferences, and teachings for reference in
 - Instructions:
   - 插件统一走内置 goja JS 引擎：作者提交单个 ZIP（manifest.json + main.js），后台热安装，保留 apiVersion 兼容契约；旧编译式插件运行时已移除。
 
+- Date: 2026-12-08
+- Context: 应用中心与插件安装边界
+- Instructions:
+  - 「应用中心」名称与边界固定：只属于官方 Hub，负责发布、审核、推荐与分发；自建实例保持只读，不得暴露分发管理能力。
+  - 本地 ZIP 插件安装放在独立的「插件管理」入口，Hub 与自建实例通用。
+
 ### Project Knowledge Entry
 
 - Date: 2026-12-02
