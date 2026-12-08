@@ -216,6 +216,7 @@
     background: var(--color-muted);
   }
   .markdown-body pre {
+    position: relative;
     overflow-x: auto;
     padding: 0.9em 1em;
     border-radius: var(--radius-md);
@@ -258,6 +259,51 @@
 .markdown-body pre code.hljs {
   display: block;
   overflow-x: auto;
+}
+
+.tide-code-copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 8%);
+  color: rgb(230 232 238 / 75%);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.tide-code-copy svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.markdown-body pre:hover .tide-code-copy,
+.tide-code-copy:focus-visible,
+.tide-code-copy.is-copied {
+  opacity: 1;
+}
+
+.tide-code-copy:hover {
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+}
+
+.tide-code-copy.is-copied {
+  color: #6ee7a8;
+  border-color: rgb(110 231 168 / 35%);
+}
+
+@media (hover: none) {
+  .tide-code-copy {
+    opacity: 0.75;
+  }
 }
 
 .hljs-comment,
@@ -887,7 +933,9 @@
 
 ::view-transition-new(root) {
   z-index: 2;
-  animation: theme-circle 520ms cubic-bezier(.22, .8, .22, 1) both;
+  will-change: clip-path;
+  backface-visibility: hidden;
+  animation: theme-circle 440ms cubic-bezier(.22, .75, .28, 1) both;
 }
 
 @keyframes theme-circle {

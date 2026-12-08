@@ -30,8 +30,9 @@ This file records user instructions, preferences, and teachings for reference in
 - Date: 2026-12-08
 - Context: 应用中心与插件安装边界
 - Instructions:
-  - 「应用中心」名称与边界固定：只属于官方 Hub，负责发布、审核、推荐与分发；自建实例保持只读，不得暴露分发管理能力。
-  - 本地 ZIP 插件安装放在独立的「插件管理」入口，Hub 与自建实例通用。
+  - 「应用中心」名称与边界固定：负责发布、审核、推荐与分发的能力只属于官方 Hub；自建实例保持只读，调用相关接口返回 403。
+  - 后台入口固定为「应用中心」一个：已安装插件作为其内部页签，开源版与官方版入口结构完全一致，不再新增独立插件入口；官方版仅在应用中心内多出发布审核与分发设置。
+  - 本地 ZIP 插件安装、启停与卸载统一放在「应用中心 → 已安装插件」，Hub 与自建实例通用；科研版不具备分发权，由官方下发并对接官方应用中心。
 
 ### Project Knowledge Entry
 
@@ -43,4 +44,5 @@ This file records user instructions, preferences, and teachings for reference in
   - 进程由 pm2 管理，进程名 `tide`，监听 `3910`；二进制 `/opt/tide/tide`，数据库 `/opt/tide/data/tide.db`，站点 `https://bbs.hk0.cc`。
   - 发布流程：备份旧二进制与数据库 -> scp 新包到 `/opt/tide/tide.new` -> `mv` 覆盖 -> `pm2 restart tide` -> 验证 `/api/site` 版本与关键接口。
   - 官方站需为应用中心 Hub 模式，配置项 `plugin.app-center.config` 使用 `{"mode":"hub","hubUrl":"https://bbs.hk0.cc","cacheMinutes":10}`；`settings` 表仅 `key`/`value` 两列。
+  - 构建官方站点必须使用 `-tags official`（`make build-official`），否则音乐搜索、WHOIS、邮件模板、图片压缩等 `official` 构建标签下的核心能力不会注册，表现为音乐封面/歌词等接口 404。
   - 本机到 Gitea 的 SSH 22/443 被封，HTTPS 匿名只读；推送须在生产服务器执行：本机 `git bundle create` 后 scp 到服务器，在其 `/tmp/bbs_push_*` 克隆中 fetch bundle，再用 `GIT_SSH_COMMAND` 指定 `/root/.ssh/liuhe_deploy`、远端名 `gitea` 推送 main。

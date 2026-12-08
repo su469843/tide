@@ -91,11 +91,34 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string) {
   return node
 }
 
+function audioTitle(url: string) {
+  try {
+    const parsed = new URL(url, location.href)
+    const q = parsed.searchParams.get("title") || parsed.searchParams.get("name")
+    if (q) return q
+    const base = parsed.pathname.split("/").filter(Boolean).pop() || "音频"
+    return decodeURIComponent(base).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_+]+/g, " ").trim() || "音频"
+  } catch {
+    return "音频"
+  }
+}
+
+function audioSource(url: string) {
+  try {
+    const parsed = new URL(url, location.href)
+    if (parsed.origin === location.origin) return "站内音频"
+    return parsed.hostname.replace(/^www\./, "")
+  } catch {
+    return "音频链接"
+  }
+}
+
 function mountMusic(block: HTMLElement) {
+  const directSrc = block.dataset.src || ""
   const platform = (block.dataset.platform || "").toLowerCase()
   const id = block.dataset.id || ""
-  const label = PLATFORM_LABELS[platform] || platform
-  if (!platform || !id || !PLATFORM_LABELS[platform]) {
+  const label = directSrc ? "本站音频" : PLATFORM_LABELS[platform] || platform
+  if (!directSrc && (!platform || !id || !PLATFORM_LABELS[platform])) {
     block.textContent = "音乐信息无效"
     return
   }
@@ -113,9 +136,9 @@ function mountMusic(block: HTMLElement) {
   const main = el("div", "tide-music-main")
   const head = el("div", "tide-music-head")
   const title = el("strong", "tide-music-title")
-  title.textContent = "加载中…"
+  title.textContent = directSrc ? block.dataset.title || audioTitle(directSrc) : "加载中…"
   const source = el("span", "tide-music-source")
-  source.textContent = label
+  source.textContent = directSrc ? audioSource(directSrc) : label
   head.append(title, source)
 
   const range = el("input", "tide-music-range")
@@ -138,7 +161,7 @@ function mountMusic(block: HTMLElement) {
   toggle.type = "button"
   toggle.setAttribute("aria-label", "播放")
   toggle.innerHTML = PLAY_ICON
-  toggle.disabled = true
+  toggle.disabled = !directSrc
 
   card.append(disc, main, toggle)
 
@@ -158,10 +181,11 @@ function mountMusic(block: HTMLElement) {
   lyricsBar.append(lyricsPreview, lyricsChevron)
 
   const foot = el("div", "tide-music-foot")
-  foot.textContent = `${label} · 点击播放，歌词随进度滚动`
+  foot.textContent = directSrc ? `${audioSource(directSrc)} · 点击播放` : `${label} · 点击播放，歌词随进度滚动`
 
   const audio = el("audio", "tide-music-audio")
-  audio.preload = "none"
+  audio.preload = directSrc ? "metadata" : "none"
+  if (directSrc) audio.src = directSrc
 
   block.replaceChildren(card, lyricsBar, lyrics, foot, audio)
 
@@ -170,7 +194,7 @@ function mountMusic(block: HTMLElement) {
   let activeIndex = -2
   let lyricsExpanded = false
   let songLoaded = false
-  let urlLoaded = false
+  let urlLoaded = !!directSrc
   let blobReady = false
   let objectURL = ""
   let loading = false
@@ -243,7 +267,7 @@ function mountMusic(block: HTMLElement) {
   lyricsBar.addEventListener("click", () => setLyricsExpanded(!lyricsExpanded))
 
   const loadSong = async () => {
-    if (songLoaded || loading) return
+    if (directSrc || songLoaded || loading) return
     loading = true
     try {
       const [song, lyric] = await Promise.all([
@@ -388,7 +412,7 @@ function mountMusic(block: HTMLElement) {
   })
 
   const start = () => {
-    if (failed) return
+    if (failed || directSrc) return
     void loadSong()
   }
 

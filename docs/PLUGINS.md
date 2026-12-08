@@ -93,7 +93,7 @@ if err := example.Register(s.plugins); err != nil {
 - 启停键为 `plugin.{id}.enabled`，每次请求实时读取，修改后立即生效。
 - 公共配置键为 `plugin.{id}.config`；Registry 合并插件 `Defaults`，再交给可选 `NormalizeConfig` 校验。钩子执行前会单独加载所属插件的配置。
 - `/api/site` 的 `pluginNav` 只包含已启用的系统组件与运行时插件导航。
-- 系统组件始终启用；运行时插件在后台「已安装插件」启停。应用分发设置位于「应用中心」后台 `/settings`。
+- 系统组件始终启用；运行时插件在后台「应用中心 → 已安装插件」启停。应用分发设置位于「应用中心 → 设置」，仅官方 Hub 可见。
 
 ## 官方系统插件「应用中心」
 
@@ -204,7 +204,7 @@ function handle(req) {
 | `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，单个字段 `file` 为 ZIP 包；校验清单、防路径穿越、编译脚本后落盘并立即启用 |
 | `DELETE` | `/api/admin/plugins/runtime/{id}` | 停用并注销运行时插件，保留磁盘文件以便恢复 |
 
-ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员在后台「已安装插件」上传安装、启停与卸载。
+ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员在后台「应用中心 → 已安装插件」上传安装、启停与卸载。
 
 ## 插件 API 版本与兼容承诺
 
@@ -217,7 +217,7 @@ ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。�
 - 发生破坏性变更时，宿主至少同时支持旧版本两个次版本，并通过 `tide.compat.deprecated` 与文档标注弃用；之后才停止支持。
 - 插件可在启动时读取 `tide.apiVersion` 与 `tide.supports(v)` 做能力探测，避免硬编码宿主版本。
 
-升级 Tide 前无需重新打包插件；只有插件主动使用新 API 时才需要提高自己的 `apiVersion`。管理员可在后台「已安装插件」看到每个运行时插件的 `API vN` 标记。
+升级 Tide 前无需重新打包插件；只有插件主动使用新 API 时才需要提高自己的 `apiVersion`。管理员可在后台「应用中心 → 已安装插件」看到每个运行时插件的 `API vN` 标记。
 
 ## 官方应用「社区脉搏」
 

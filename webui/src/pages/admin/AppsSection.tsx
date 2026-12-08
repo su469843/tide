@@ -34,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Spinner } from "@/components/Spinner"
 import { numberShort, timeAgo } from "@/lib/format"
+import { PluginsSection } from "./PluginsSection"
 
 const BASE = "/plugins/app-center"
 const APP_STATUS: Record<string, { label: string; tone: string }> = {
@@ -64,7 +65,7 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState("")
   const showReview = isHub && canReview
-  const [tab, setTab] = useState(showReview ? "review" : "settings")
+  const [tab, setTab] = useState(showReview ? "review" : canManage ? "plugins" : "review")
 
   async function load() {
     setLoading(true)
@@ -123,18 +124,26 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
     }
   }
 
-  const activeTab = !showReview && (tab === "review" || tab === "apps" || tab === "developers") ? (canManage ? "settings" : "review") : tab
+  const fallbackTab = canManage ? (isHub ? "settings" : "plugins") : "review"
+  const activeTab =
+    !showReview && (tab === "review" || tab === "apps" || tab === "developers")
+      ? fallbackTab
+      : tab === "settings" && !isHub
+        ? (canManage ? "plugins" : "review")
+        : tab
 
   if (loading && !overview) return <Spinner />
 
   return (
     <div className="w-full min-w-0 max-w-4xl space-y-5">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        <Stat label="待审开发者" value={overview?.pendingDevelopers || 0} icon={Users} />
-        <Stat label="待审应用" value={overview?.pendingApps || 0} icon={Boxes} />
-        <Stat label="待审版本" value={overview?.pendingVersions || 0} icon={RefreshCw} />
-        <Stat label="累计下载" value={overview?.downloads || 0} icon={Download} />
-      </div>
+      {isHub && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+          <Stat label="待审开发者" value={overview?.pendingDevelopers || 0} icon={Users} />
+          <Stat label="待审应用" value={overview?.pendingApps || 0} icon={Boxes} />
+          <Stat label="待审版本" value={overview?.pendingVersions || 0} icon={RefreshCw} />
+          <Stat label="累计下载" value={overview?.downloads || 0} icon={Download} />
+        </div>
+      )}
 
       <Tabs value={activeTab} onValueChange={setTab} className="min-w-0">
         <div className="max-w-full overflow-x-auto pb-1">
@@ -147,7 +156,8 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
             )}
             {showReview && <TabsTrigger value="apps" className="shrink-0 gap-1.5"><Store className="size-3.5" /> 应用库</TabsTrigger>}
             {showReview && <TabsTrigger value="developers" className="shrink-0 gap-1.5"><BadgeCheck className="size-3.5" /> 开发者认证</TabsTrigger>}
-            {canManage && <TabsTrigger value="settings" className="shrink-0 gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
+            {canManage && <TabsTrigger value="plugins" className="shrink-0 gap-1.5"><Boxes className="size-3.5" /> 已安装插件</TabsTrigger>}
+            {isHub && canManage && <TabsTrigger value="settings" className="shrink-0 gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
           </TabsList>
         </div>
 
@@ -252,7 +262,13 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
           </TabsContent>
         )}
 
-        {canManage && settings && (
+        {canManage && (
+          <TabsContent value="plugins">
+            <PluginsSection mode={mode} />
+          </TabsContent>
+        )}
+
+        {isHub && canManage && settings && (
           <TabsContent value="settings">
             <form onSubmit={saveSettings} className="w-full min-w-0 max-w-xl space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
               <div className="space-y-2">

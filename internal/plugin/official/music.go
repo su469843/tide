@@ -452,7 +452,14 @@ func (s *musicService) fetch(ctx context.Context, values url.Values) (json.RawMe
 	if err := s.limiter.wait(ctx); err != nil {
 		return nil, errors.New("音乐服务请求超时")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"?"+values.Encode(), nil)
+	upstream := url.Values{}
+	for key, value := range values {
+		upstream[key] = value
+	}
+	if upstream.Get("platform") == "qq" {
+		upstream.Set("platform", "tencent")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"?"+upstream.Encode(), nil)
 	if err != nil {
 		return nil, errors.New("音乐服务请求失败")
 	}

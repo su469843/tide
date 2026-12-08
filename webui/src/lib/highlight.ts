@@ -78,10 +78,66 @@ function languageOf(block: HTMLElement): string | null {
   return ALIASES[raw] || raw
 }
 
+const COPY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`
+const CHECK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const area = document.createElement("textarea")
+    area.value = text
+    area.style.position = "fixed"
+    area.style.opacity = "0"
+    document.body.appendChild(area)
+    area.select()
+    let ok = false
+    try {
+      ok = document.execCommand("copy")
+    } catch {
+      ok = false
+    }
+    area.remove()
+    return ok
+  }
+}
+
+function ensureCopyButton(pre: HTMLElement) {
+  if (pre.dataset.tideCopy === "1") return
+  pre.dataset.tideCopy = "1"
+  const button = document.createElement("button")
+  button.type = "button"
+  button.className = "tide-code-copy"
+  button.setAttribute("aria-label", "复制代码")
+  button.title = "复制代码"
+  button.innerHTML = COPY_ICON
+  button.addEventListener("click", async () => {
+    const code = pre.querySelector("code") || pre
+    const ok = await copyText(code.textContent || "")
+    if (!ok) return
+    button.classList.add("is-copied")
+    button.setAttribute("aria-label", "已复制")
+    button.title = "已复制"
+    button.innerHTML = CHECK_ICON
+    window.setTimeout(() => {
+      button.classList.remove("is-copied")
+      button.setAttribute("aria-label", "复制代码")
+      button.title = "复制代码"
+      button.innerHTML = COPY_ICON
+    }, 1600)
+  })
+  pre.appendChild(button)
+}
+
 export async function highlightWithin(root: HTMLElement | null) {
   if (!root) return
   const blocks = Array.from(root.querySelectorAll<HTMLElement>("pre > code"))
   if (blocks.length === 0) return
+  blocks.forEach((block) => {
+    const pre = block.parentElement
+    if (pre) ensureCopyButton(pre)
+  })
   let highlighter: Highlighter
   try {
     highlighter = await loadHighlighter()

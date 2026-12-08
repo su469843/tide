@@ -223,7 +223,7 @@ func mediaHTML(kind, raw string) string {
 		if isAudioEmbed(raw) {
 			return ""
 		}
-		return `<span class="tide-media tide-media-audio"><audio controls preload="metadata" src="` + src + `"></audio></span>`
+		return `<div class="tide-media tide-media-music" data-src="` + src + `"></div>`
 	case "video":
 		if embed := embedURL(raw); embed != "" {
 			return embedHTML(embed)

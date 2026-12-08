@@ -114,7 +114,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       const x = event?.clientX ?? window.innerWidth - 34
       const y = event?.clientY ?? 36
-      const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+      const radius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)))
       const root = document.documentElement
       root.style.setProperty("--theme-x", `${x}px`)
       root.style.setProperty("--theme-y", `${y}px`)
@@ -124,7 +124,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const transition = doc.startViewTransition(() => {
           commit()
-          void root.offsetHeight
         })
         transition.finished.finally(() => {
           revealing.current = false
