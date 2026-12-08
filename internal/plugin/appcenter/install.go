@@ -15,16 +15,21 @@ const (
 	// RuntimeCompiled means the plugin code is already part of this binary and
 	// installing it only flips its enablement flag.
 	RuntimeCompiled = "compiled"
-	// RuntimeUnavailable means the package needs a runtime loader that this
-	// build does not provide yet.
-	RuntimeUnavailable = "unavailable"
+	// RuntimeZip means the package is a ZIP bundle that the built-in JS engine
+	// installs and hot-loads without restarting Tide.
+	RuntimeZip = "zip"
+	// RuntimeTheme means the package is a declarative theme bundle.
+	RuntimeTheme = "theme"
 )
 
-func runtimeFor(compiled bool) string {
+func runtimeFor(compiled bool, kind string) string {
 	if compiled {
 		return RuntimeCompiled
 	}
-	return RuntimeUnavailable
+	if kind == KindTheme {
+		return RuntimeTheme
+	}
+	return RuntimeZip
 }
 
 // installState reports whether a catalog slug maps to an official plugin
@@ -50,7 +55,7 @@ func (s *service) enrichCatalog(runtime *plugin.Context, catalog *CatalogRespons
 		catalog.Items[i].Installed = installed
 		catalog.Items[i].Installable = compiled
 		catalog.Items[i].Configurable = compiled && runtime != nil && runtime.Registry != nil && runtime.Registry.Configurable(catalog.Items[i].Slug)
-		catalog.Items[i].Runtime = runtimeFor(compiled)
+		catalog.Items[i].Runtime = runtimeFor(compiled, catalog.Items[i].Kind)
 	}
 }
 
@@ -63,12 +68,14 @@ func (s *service) enrichDetail(runtime *plugin.Context, detail *AppDetail) {
 	detail.Installed = installed
 	detail.Installable = compiled
 	detail.Configurable = compiled && runtime != nil && runtime.Registry != nil && runtime.Registry.Configurable(detail.Slug)
-	detail.Runtime = runtimeFor(compiled)
+	detail.Runtime = runtimeFor(compiled, detail.Kind)
 }
 
+// capabilities reports which package kinds the running binary can install.
+// Compiled official plugins toggle in place; JavaScript plugins install from a
+// single ZIP through the built-in engine; themes are declarative bundles.
 func (s *service) capabilities(runtime *plugin.Context) map[string]any {
 	compiled := false
-	wasm := false
 	if runtime != nil && runtime.Registry != nil {
 		for _, entry := range runtime.Registry.Catalog() {
 			if entry.Definition.Official && !entry.Definition.System {
@@ -77,7 +84,12 @@ func (s *service) capabilities(runtime *plugin.Context) map[string]any {
 			}
 		}
 	}
-	return map[string]any{"compiled": compiled, "wasm": wasm}
+	return map[string]any{
+		"compiled":     compiled,
+		"jsPlugins":    runtime != nil && runtime.Registry != nil,
+		"pluginApi":    plugin.PluginAPIVersion,
+		"pluginFormat": "zip",
+	}
 }
 
 // viewerCanManage reports whether the current viewer may see instance-local
@@ -117,7 +129,7 @@ func (s *service) installApp(w http.ResponseWriter, req *http.Request, runtime *
 	}
 	p, ok := runtime.Registry.Lookup(slug)
 	if !ok || !p.Definition.Official {
-		plugin.Fail(w, http.StatusConflict, "该插件需要 WASM 运行能力，当前版本暂不可一键安装")
+		plugin.Fail(w, http.StatusConflict, "该插件以 ZIP 安装包分发，请在后台「插件与应用」上传安装包后启用")
 		return
 	}
 	if err := runtime.Registry.SetEnabled(slug, enable); err != nil {

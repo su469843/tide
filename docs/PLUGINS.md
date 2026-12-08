@@ -137,7 +137,7 @@ make build-official
 
 ## JS 运行时插件
 
-除编译期 Go 插件外，Tide 支持上传一个 ZIP 包热安装 JS 插件，运行在 goja 纯 Go 引擎中，不需要重启或重新编译。作者只写 JavaScript，不需要了解 WASM 或任何编译流程。相关实现位于 `internal/plugin/jsengine`，安装目录为 `data/plugins/<id>/`。
+除编译期 Go 插件外，Tide 支持上传一个 ZIP 包热安装 JS 插件，运行在 goja 纯 Go 引擎中，不需要重启或重新编译。作者只写 JavaScript 与 manifest.json，不涉及任何编译流程。相关实现位于 `internal/plugin/jsengine`，安装目录为 `data/plugins/<id>/`。
 
 磁盘结构：
 
@@ -155,6 +155,7 @@ data/plugins/<id>/
   "id": "hello-js",
   "name": "Hello JS",
   "version": "1.0.0",
+  "apiVersion": 1,
   "description": "示例插件",
   "entry": "main.js",
   "navigation": { "label": "示例", "path": "/hello-js" },
@@ -181,6 +182,10 @@ function handle(req) {
 
 | 能力 | 权限 | 说明 |
 | --- | --- | --- |
+| `tide.apiVersion` | 无 | 宿主当前插件 API 版本，整数 |
+| `tide.hostVersion` | 无 | 宿主 Tide 版本，字符串 |
+| `tide.compat` | 无 | `{apiVersion,current,min,deprecated}`，用于运行时自检 |
+| `tide.supports(v)` | 无 | 判断宿主是否支持某个 API 版本 |
 | `tide.user()` | `user.read` | 当前登录用户 `{id,name,role}` |
 | `tide.balance()` | `coins.read` | `{coins,points,rate}` |
 | `tide.transfer(toUserId, coins, memo)` | `coins.transfer` | 调用者向他人转账，事务内双笔记账 |
@@ -200,6 +205,19 @@ function handle(req) {
 | `DELETE` | `/api/admin/plugins/runtime/{id}` | 停用并注销运行时插件，保留磁盘文件以便恢复 |
 
 ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员也可在「应用管理 → 内置扩展」底部直接上传安装与卸载。
+
+## 插件 API 版本与兼容承诺
+
+插件与宿主之间以 **插件 API 版本**（`apiVersion`）而不是 Tide 版本号对齐。这样系统升级不会因为补丁号变化而让插件失效。
+
+- `manifest.json` 的 `apiVersion` 为整数；缺省视为 `1`，兼容早期没有该字段的包。
+- 当前宿主提供 `v1`，接受范围 `[1, 1]`。声明更高版本会在安装时被拒绝，并提示升级 Tide。
+- `v1` 发布后保持向后兼容：`handle(req)` 签名、`/api/plugins/<id>/*` 路由挂载、权限名、`{status, body}` 返回结构、`tide.*` 已有方法的入参与返回字段都只做增量扩展。
+- 新增字段与新增能力不需要升版本；删除字段、重命名权限、改变已有语义才升 `v2`。
+- 发生破坏性变更时，宿主至少同时支持旧版本两个次版本，并通过 `tide.compat.deprecated` 与文档标注弃用；之后才停止支持。
+- 插件可在启动时读取 `tide.apiVersion` 与 `tide.supports(v)` 做能力探测，避免硬编码宿主版本。
+
+升级 Tide 前无需重新打包插件；只有插件主动使用新 API 时才需要提高自己的 `apiVersion`。管理员可在后台「内置扩展」看到每个运行时插件的 `API vN` 标记。
 
 ## 官方应用「社区脉搏」
 

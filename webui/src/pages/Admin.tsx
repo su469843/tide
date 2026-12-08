@@ -206,7 +206,7 @@ const sections: SectionMeta[] = [
   { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
   { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
   { key: "interactions", label: "社区运营", desc: "签到、任务、互动数据与虚拟货币", icon: CalendarCheck, perm: "content.manage" },
-  { key: "apps", label: "应用中心", desc: "审核开发者与应用、管理内置扩展与分发设置", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
+  { key: "apps", label: "插件与应用", desc: "安装 ZIP 插件、管理内置扩展；Hub 模式审核与分发", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
@@ -231,7 +231,7 @@ export function AdminPage() {
       (Array.isArray(perm) ? perm.some((item) => user.permissions?.includes(item)) : !!user.permissions?.includes(perm)))
   const [appMode, setAppMode] = useState<AppCenterMeta["mode"] | null>(null)
   const visibleSections = sections.filter(
-    (s) => hasPerm(s.perm) && (s.key !== "apps" || appMode === "hub"),
+    (s) => hasPerm(s.perm) && (s.key !== "apps" || appMode !== null),
   )
   const themeSettingsAllowed = rawTab === "theme-settings" && hasPerm("theme.manage")
   const section: Section = themeSettingsAllowed
@@ -608,7 +608,7 @@ export function AdminPage() {
           ) : section === "interactions" ? (
             <OperationsSection />
           ) : section === "apps" ? (
-            <AppsSection />
+            <AppsSection mode={appMode} />
           ) : (
             <SettingsSection settings={settings} setSettings={setSettings} onSave={saveSettings} />
           )}

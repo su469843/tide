@@ -253,6 +253,7 @@ func (s *Server) Router() http.Handler {
 				adm.Get("/admin/stats", s.adminStats)
 				adm.With(perm(store.PermApps)).Get("/admin/plugins/runtime", s.listRuntimePlugins)
 				adm.With(perm(store.PermApps)).Post("/admin/plugins/runtime", s.installRuntimePlugin)
+				adm.With(perm(store.PermApps)).Put("/admin/plugins/runtime/{id}", s.updateRuntimePlugin)
 				adm.With(perm(store.PermApps)).Delete("/admin/plugins/runtime/{id}", s.uninstallRuntimePlugin)
 				adm.With(perm(store.PermSettings)).Get("/admin/update", s.adminCheckUpdate)
 				adm.With(perm(store.PermSettings)).Get("/admin/security", s.adminGetSecurity)

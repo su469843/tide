@@ -19,7 +19,7 @@ func (s *Server) pluginRuntime(id string, user *store.User) *plugin.Context {
 	}
 	return &plugin.Context{
 		DB: s.DB(), Config: s.cfg, Log: slog.Default(), Settings: settings,
-		User: user, Registry: s.plugins,
+		User: user, Registry: s.plugins, AppVersion: appVersion,
 	}
 }
 

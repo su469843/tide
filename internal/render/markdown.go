@@ -56,6 +56,9 @@ func New() *Renderer {
 		)
 		instance = &Renderer{md: &md, pm: bluemonday.UGCPolicy()}
 		instance.pm.AllowAttrs("class").Matching(langClassRe).OnElements("code")
+		instance.pm.AllowElements("input")
+		instance.pm.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
+		instance.pm.AllowAttrs("checked", "disabled").OnElements("input")
 	})
 	return instance
 }

@@ -211,3 +211,53 @@ func TestCatalogFeaturedFilter(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogMarksZipAndThemeRuntime(t *testing.T) {
+	db := testDB(t)
+	admin := testUser(t, db, "admin", "admin")
+	svc := &service{cache: map[string]remoteCacheEntry{}}
+	if err := svc.ensureSchema(db); err != nil {
+		t.Fatal(err)
+	}
+	published := time.Now()
+	for _, item := range []struct{ slug, kind string }{
+		{"js-plugin", KindPlugin},
+		{"declarative-theme", KindTheme},
+	} {
+		app := App{OwnerID: admin.ID, Slug: item.slug, Kind: item.kind, Name: item.slug, Summary: "演示", Status: AppPublished, PublishedAt: &published}
+		if err := db.Create(&app).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Create(&AppVersion{AppID: app.ID, Version: "0.1.0", DownloadURL: "https://example.com/demo.zip", SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", Status: VersionPublished, PublishedAt: &published}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rt := testRuntime(t, db, admin, ModeHub, defaultHubURL)
+	rec := request(t, svc, rt, http.MethodGet, "/catalog", nil)
+	items, _ := responseData(t, rec)["items"].([]any)
+	got := map[string]string{}
+	for _, raw := range items {
+		item := raw.(map[string]any)
+		got[item["slug"].(string)] = item["runtime"].(string)
+	}
+	if got["js-plugin"] != RuntimeZip {
+		t.Fatalf("plugin runtime = %q, want %q", got["js-plugin"], RuntimeZip)
+	}
+	if got["declarative-theme"] != RuntimeTheme {
+		t.Fatalf("theme runtime = %q, want %q", got["declarative-theme"], RuntimeTheme)
+	}
+
+	rt.Registry = plugin.NewRegistry(
+		func(id string) bool { return false },
+		func(id string, value bool) error { return nil },
+	)
+	rec = request(t, svc, rt, http.MethodGet, "/meta", nil)
+	caps, _ := responseData(t, rec)["runtime"].(map[string]any)
+	if _, exists := caps["wasm"]; exists {
+		t.Fatalf("meta still advertises wasm: %v", caps)
+	}
+	if caps["jsPlugins"] != true || caps["pluginFormat"] != "zip" {
+		t.Fatalf("meta runtime capabilities = %v", caps)
+	}
+}

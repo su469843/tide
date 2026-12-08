@@ -108,3 +108,14 @@ func TestPlainTextStripsTOCMarker(t *testing.T) {
 		t.Fatalf("PlainText should keep real content, got %q", out)
 	}
 }
+
+func TestTaskListCheckbox(t *testing.T) {
+	r := New()
+	out := r.HTML("- [x] done\n- [ ] todo")
+	if strings.Count(out, `type="checkbox"`) != 2 {
+		t.Fatalf("task list checkboxes missing: %s", out)
+	}
+	if !strings.Contains(out, "checked") {
+		t.Fatalf("completed item should stay checked: %s", out)
+	}
+}

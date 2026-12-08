@@ -36,6 +36,8 @@ export function ChatPage() {
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
+  const hallLastId = useRef(0)
+  const dmLastId = useRef(0)
   const bottomRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -56,10 +58,22 @@ export function ChatPage() {
     [threads, selected, target],
   )
 
-  const fetchHall = useCallback(async () => {
+  const fetchHall = useCallback(async (incremental = false) => {
     try {
-      const d = await api<{ items: ChatMessage[] }>("/chat/messages?limit=80")
-      setHall(d.items || [])
+      const after = incremental ? hallLastId.current : 0
+      const d = await api<{ items: ChatMessage[] }>(
+        after > 0 ? `/chat/messages?after=${after}&limit=100` : "/chat/messages?limit=80",
+      )
+      const items = d.items || []
+      if (after > 0) {
+        if (items.length > 0) {
+          hallLastId.current = items.reduce((max, item) => Math.max(max, item.id), 0)
+          setHall((prev) => [...items.slice().reverse(), ...prev])
+        }
+      } else {
+        hallLastId.current = items.reduce((max, item) => Math.max(max, item.id), 0)
+        setHall(items)
+      }
     } catch {
       /* ignore polling failures */
     }
@@ -76,11 +90,23 @@ export function ChatPage() {
   }, [user])
 
   const fetchMessages = useCallback(
-    async (otherId: number) => {
+    async (otherId: number, incremental = false) => {
       if (!otherId) return
       try {
-        const d = await api<{ user: DirectThread["user"]; items: DirectMessage[] }>(`/messages/${otherId}`)
-        setMessages(d.items || [])
+        const after = incremental ? dmLastId.current : 0
+        const d = await api<{ user: DirectThread["user"]; items: DirectMessage[] }>(
+          after > 0 ? `/messages/${otherId}?after=${after}` : `/messages/${otherId}`,
+        )
+        const items = d.items || []
+        if (after > 0) {
+          if (items.length > 0) {
+            dmLastId.current = items[items.length - 1].id
+            setMessages((prev) => [...prev, ...items])
+          }
+        } else {
+          dmLastId.current = items.length > 0 ? items[items.length - 1].id : 0
+          setMessages(items)
+        }
         setTarget(d.user)
         fetchThreads()
       } catch {
@@ -111,9 +137,9 @@ export function ChatPage() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return
-      fetchHall()
+      fetchHall(true)
       if (user) fetchThreads()
-      if (user && selected) fetchMessages(selected)
+      if (user && selected) fetchMessages(selected, true)
     }, 6000)
     return () => window.clearInterval(timer)
   }, [fetchHall, fetchThreads, fetchMessages, selected, user])
@@ -202,10 +228,12 @@ export function ChatPage() {
     try {
       if (tab === "hall") {
         const msg = await api<ChatMessage>("/chat/messages", { json: { body, replyToId: replyTo?.id ?? 0 } })
-        setHall((prev) => [...prev, msg])
+        hallLastId.current = Math.max(hallLastId.current, msg.id)
+        setHall((prev) => [msg, ...prev])
         setReplyTo(null)
       } else {
         const msg = await api<DirectMessage>(`/messages/${selected}`, { json: { body } })
+        dmLastId.current = Math.max(dmLastId.current, msg.id)
         setMessages((prev) => [...prev, msg])
         fetchThreads()
       }

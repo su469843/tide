@@ -33,6 +33,7 @@ func (p *Plugin) Build() plugin.Plugin {
 		ID:             p.manifest.ID,
 		Name:           p.manifest.Name,
 		Version:        p.manifest.Version,
+		APIVersion:     p.manifest.APIVersion,
 		Description:    p.manifest.Description,
 		Official:       false,
 		Runtime:        true,

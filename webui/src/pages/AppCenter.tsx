@@ -126,6 +126,9 @@ export function AppCenterPage() {
             <Store className="size-3.5" /> 官方应用目录
           </span>
           {meta?.mode === "hub" ? <Badge variant="outline">Tide Hub</Badge> : <Badge variant="outline">镜像只读</Badge>}
+          {meta?.runtime?.jsPlugins && (
+            <Badge variant="outline">JS 插件引擎 · API v{meta.runtime.pluginApi}</Badge>
+          )}
         </div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -442,7 +445,9 @@ export function AppDetailPage() {
           {meta?.viewer?.canManage
             ? app.installable
               ? "该插件已包含在当前 Tide 版本中，点击「一键安装」即可在本站启用，立即生效，无需手动部署或重新编译。"
-              : "该插件需要 WASM 运行能力，当前版本的在线一键运行尚未就绪；可先下载安装包并核对 SHA-256。"
+              : app.kind === "theme"
+                ? "主题包可下载后交由站点管理员部署；下载前请核对 SHA-256。"
+                : "该插件以 ZIP 安装包分发。下载后在后台「插件与应用」上传，由内置 JS 引擎热加载，无需重启或重新编译 Tide。"
             : "可下载应用包并核对 SHA-256。安装与配置由站点管理员负责。"}
         </p>
       </div>

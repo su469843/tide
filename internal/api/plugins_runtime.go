@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -70,6 +71,30 @@ func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, p.Manifest())
+}
+
+// updateRuntimePlugin enables or disables an installed ZIP plugin without
+// touching its files. Unlike the app-center admin API this lives on the core
+// admin router, so it also works on self-hosted client instances.
+func (s *Server) updateRuntimePlugin(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	p, exists := s.plugins.Lookup(id)
+	if !exists || !p.Definition.Runtime {
+		fail(w, http.StatusNotFound, "运行时插件不存在")
+		return
+	}
+	var input struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&input); err != nil {
+		fail(w, http.StatusBadRequest, "请求内容无法解析")
+		return
+	}
+	if err := s.plugins.SetEnabled(id, input.Enabled); err != nil {
+		fail(w, http.StatusInternalServerError, "插件状态更新失败")
+		return
+	}
+	ok(w, runtimePluginView{Definition: p.Definition, Enabled: input.Enabled})
 }
 
 // uninstallRuntimePlugin removes a runtime plugin from the registry. Files on

@@ -40,8 +40,23 @@ func newVM(rt *plugin.Context, m Manifest) *goja.Runtime {
 		user = rt.User
 	}
 	now := time.Now()
+	hostVersion := ""
+	if rt != nil {
+		hostVersion = rt.AppVersion
+	}
 
 	tide := map[string]interface{}{
+		"apiVersion":  plugin.PluginAPIVersion,
+		"hostVersion": hostVersion,
+		"compat": map[string]interface{}{
+			"apiVersion": m.APIVersion,
+			"current":    plugin.PluginAPIVersion,
+			"min":        plugin.MinPluginAPIVersion,
+			"deprecated": m.APIVersion < plugin.PluginAPIVersion,
+		},
+		"supports": func(version int) bool {
+			return version >= plugin.MinPluginAPIVersion && version <= plugin.PluginAPIVersion
+		},
 		"user": func() (string, error) {
 			if err := allow(PermUserRead); err != nil {
 				return "", err

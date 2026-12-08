@@ -17,7 +17,7 @@ npm install
 npm run build
 
 cd ..
-# 标准构建保持轻量，只包含核心与 WASM 插件运行时
+# 标准构建只包含核心与内置 JS 插件引擎
 go build -o tide .
 ```
 
@@ -41,7 +41,7 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags official -o tide-linux-amd6
 │   ├── config.json    # 安装后生成，含会话密钥，权限 600
 │   ├── tide.db        # SQLite 数据库
 │   ├── uploads/       # 上传文件
-│   └── plugins/       # 运行时安装的 WASM 插件（可选）
+│   └── plugins/       # 运行时安装的 ZIP 插件（JS 引擎，可选）
 └── .admin-initial     # 可选：首装管理员信息（自行妥善保管）
 ```
 

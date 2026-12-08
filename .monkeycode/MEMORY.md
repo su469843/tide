@@ -25,7 +25,7 @@ This file records user instructions, preferences, and teachings for reference in
 - Date: 2026-12-06
 - Context: 讨论通知/群聊/私信聚合与插件架构方向
 - Instructions:
-  - 插件只接受 WASM 沙盒形式安装，不再把整套插件编译进系统；标准构建保持轻量，编译期官方插件仅作为可选遗留路径，新增插件一律走沙盒。
+  - 插件统一走内置 goja JS 引擎：作者提交单个 ZIP（manifest.json + main.js），后台热安装，保留 apiVersion 兼容契约；旧编译式插件运行时已移除。
 
 ### Project Knowledge Entry
 

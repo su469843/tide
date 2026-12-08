@@ -21,7 +21,7 @@
 - 认证、发布、审核、推荐、分发设置与内置扩展启停目前都在 `/admin` 路由下，client 模式统一返回 403，后台也不显示「应用中心」入口。
 - 系统插件 `app-center` 与 `content-review` 始终启用。
 - 对于已随当前二进制编译的官方插件（如 `-tags official` 构建中的图片压缩、邮件模板、WHOIS），管理员在详情页点击「一键安装」即启用，立即生效，无需手动部署或重编译；再点「停用」即可关闭。
-- 一键安装只翻转已编译插件的启用标记，不下载或执行远程代码；未编译进当前版本的插件在详情页显示「运行能力未就绪」，仅提供下载与 SHA-256 校验。
+- 一键安装只翻转已编译插件的启用标记；未内置的插件与主题以 ZIP 包分发，管理员下载后在后台「插件与应用」上传，由内置 JS 引擎校验、安装并热加载，无需重启或重新编译 Tide。
 - 安装状态来自本地插件注册表的实际启用状态，目录与详情页一致展示「已安装」。
 
 ### Hub 地址发现
@@ -36,7 +36,7 @@
 ## 安全边界
 
 - 应用包只允许 HTTPS 下载地址，并强制 64 位 SHA-256 摘要。
-- Tide 不在运行时加载远程代码、执行远程 JavaScript 或替换二进制；「一键安装」仅启用已编译进当前二进制的官方插件。
+- 「一键安装」仅启用已编译进当前二进制的官方插件。ZIP 插件由管理员主动上传，运行在 goja 沙箱中，只能通过白名单宿主 API 与 Tide 交互，不开放任意文件、网络或系统调用。
 - 安装/停用要求 `apps.manage`，并在 Hub 与自建实例均可用；系统插件不可停用。
 - 应用说明使用 Markdown 安全渲染，链接仅接受 HTTPS。
 - 下载计数在 Hub 跳转前原子加一。
@@ -62,7 +62,7 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力、分类与运行时能力（`runtime.compiled`/`runtime.wasm`） |
+| GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力、分类与运行时能力（`runtime.compiled`/`runtime.jsPlugins`/`runtime.pluginApi`/`runtime.pluginFormat`） |
 | GET | `/api/plugins/app-center/catalog` | 目录，支持 `kind`、`q`、`page`、`size` |
 | GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
 | GET | `/api/plugins/app-center/apps/{slug}/download` | 跳转到应用包并计数，可带 `version` |
@@ -75,9 +75,11 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/plugins/app-center/apps/{slug}/install` | 启用已编译的官方插件；未编译返回 409 |
+| POST | `/api/plugins/app-center/apps/{slug}/install` | 启用已编译的官方插件；ZIP 插件返回 409 并提示到后台安装 |
 | POST | `/api/plugins/app-center/apps/{slug}/uninstall` | 停用已编译的官方插件；系统插件返回 409 |
-| GET | 目录/详情 | 每个应用带 `compiled`、`installed`、`installable`、`runtime` 字段 |
+| GET | 目录/详情 | 每个应用带 `compiled`、`installed`、`installable`、`runtime` 字段；`runtime` 为 `compiled`、`zip` 或 `theme` |
+
+自建实例与 Hub 的后台插件安装都走核心接口：`GET/POST /api/admin/plugins/runtime` 与 `PUT/DELETE /api/admin/plugins/runtime/{id}`，分别用于列出、上传 ZIP、启停和卸载运行时插件。
 
 ## 成员接口
 

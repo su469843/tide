@@ -189,10 +189,12 @@ func (s *Server) getDirectMessages(w http.ResponseWriter, r *http.Request) {
 	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
 		msgs[i], msgs[j] = msgs[j], msgs[i]
 	}
-	now := time.Now()
-	db.Model(&store.DirectMessage{}).
-		Where("from_id = ? AND to_id = ? AND read_at IS NULL", otherID, u.ID).
-		Update("read_at", now)
+	if len(msgs) > 0 {
+		now := time.Now()
+		db.Model(&store.DirectMessage{}).
+			Where("from_id = ? AND to_id = ? AND read_at IS NULL", otherID, u.ID).
+			Update("read_at", now)
+	}
 	ok(w, map[string]any{"user": other, "items": msgs})
 }
 

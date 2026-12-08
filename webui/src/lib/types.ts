@@ -166,6 +166,7 @@ export interface OfficialApp {
   id: string
   name: string
   version: string
+  apiVersion?: number
   description: string
   official: boolean
   runtime?: boolean
@@ -308,7 +309,9 @@ export interface AppCenterViewer {
 
 export interface AppCenterRuntime {
   compiled: boolean
-  wasm: boolean
+  jsPlugins: boolean
+  pluginApi: number
+  pluginFormat: "zip"
 }
 
 export interface AppCenterMeta {

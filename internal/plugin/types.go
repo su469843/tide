@@ -14,6 +14,12 @@ import (
 const (
 	// APIBasePath is the root below which all plugin HTTP routes are mounted.
 	APIBasePath = "/api/plugins"
+	// PluginAPIVersion is the host capability version offered to JS plugins.
+	// It only changes when the runtime contract changes in a way that requires
+	// existing plugins to adapt. Additive changes do not bump it.
+	PluginAPIVersion = 1
+	// MinPluginAPIVersion is the oldest runtime contract still accepted.
+	MinPluginAPIVersion = 1
 	// HookTopicAfterCreate runs after a topic has been persisted.
 	HookTopicAfterCreate = "topic.after_create"
 	// HookContentBeforePublish runs before user text is persisted.
@@ -43,6 +49,7 @@ type Definition struct {
 	ID             string      `json:"id"`
 	Name           string      `json:"name"`
 	Version        string      `json:"version"`
+	APIVersion     int         `json:"apiVersion,omitempty"`
 	Description    string      `json:"description"`
 	Official       bool        `json:"official"`
 	Runtime        bool        `json:"runtime,omitempty"`
@@ -55,12 +62,13 @@ type Definition struct {
 // Context supplies host capabilities without importing the API package.
 // Settings contains normalized per-plugin configuration.
 type Context struct {
-	DB       *gorm.DB
-	Config   *config.Config
-	Log      *slog.Logger
-	Settings Config
-	User     *store.User
-	Registry *Registry
+	DB         *gorm.DB
+	Config     *config.Config
+	Log        *slog.Logger
+	Settings   Config
+	User       *store.User
+	Registry   *Registry
+	AppVersion string
 }
 
 // RoutesFunc builds a handler whose paths are relative to the plugin mount.
