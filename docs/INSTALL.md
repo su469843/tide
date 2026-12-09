@@ -50,6 +50,44 @@ chmod 755 /opt/tide/tide
 test -w /opt/tide/data
 ```
 
+### 1.1 使用 Docker 部署（可选）
+
+仓库自带 `Dockerfile`，用多阶段构建把前端内嵌进静态二进制，运行在精简的 alpine 上，以非 root（uid 10001）运行，数据持久化在 `/app/data`。
+
+自建镜像（仓库镜像名为 `docker.io/xkd/tide`）：
+
+```bash
+# 构建本地镜像
+docker build -t docker.io/xkd/tide:0.13.4 .
+
+# 或用脚本构建，支持多架构并推送到仓库
+IMAGE=docker.io/xkd/tide TAG=0.13.4 PUSH=1 ./scripts/docker-build.sh
+```
+
+运行容器：
+
+```bash
+mkdir -p /opt/tide/data
+docker run -d --name tide --restart unless-stopped \
+  -p 3910:3910 \
+  -v /opt/tide/data:/app/data \
+  -e TZ=Asia/Shanghai \
+  docker.io/xkd/tide:0.13.4
+```
+
+或使用自带的 `docker-compose.yml`：
+
+```bash
+docker compose up -d
+```
+
+要点：
+
+- `-v /opt/tide/data:/app/data` 必须挂载，数据库、上传文件与运行时插件都在里面。
+- 首次启动访问 `http://服务器地址:3910/install` 完成安装向导（见第 3 节起）。
+- 镜像自带健康检查，`docker ps` 的 STATUS 显示 `healthy` 即正常（约 20 秒后）。
+- 升级时拉取新版本后重建容器，数据在挂载卷中不受影响。
+
 ## 2. 启动 Tide
 
 先以前台方式验证：

@@ -1,0 +1,19 @@
+services:
+  tide:
+    image: docker.io/xkd/tide:0.13.4
+    # Build locally instead of pulling:
+    # build: .
+    container_name: tide
+    restart: unless-stopped
+    ports:
+      - "3910:3910"
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3910/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
