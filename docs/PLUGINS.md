@@ -128,7 +128,9 @@ if err := example.Register(s.plugins); err != nil {
 
 0.13.4 起旧的编译期实现（`internal/plugin/official/`，旧 ID 如 `music-search`、`image-optimizer`）已删除，`-tags official` 不再编入这些插件，官方能力全部由上方运行时 JS 插件提供。升级旧部署时，数据库里遗留的 `plugin.<旧ID>.config/.enabled` 设置项不再生效，对应能力以 `tide_*` 插件为准。
 
-运行时插件源码位于仓库 `plugins/tide_*`，需部署到实例的 `data/plugins/` 目录，或经「应用中心 → 已安装插件」上传 ZIP 包。一键安装/停用对运行时插件只翻转启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
+运行时插件源码位于仓库 `plugins/tide_*`，通过 `//go:embed all:plugins` 内嵌进二进制；进程启动时若 `data/plugins/<id>/manifest.json` 不存在则自动释放，已存在的目录保持不变。运维也可经「应用中心 → 已安装插件」上传 ZIP 包覆盖。
+
+应用中心「应用目录」现在同时识别两类注册项：系统组件按 `compiled`（可原地启停），运行时 JS 插件按 `installed` + `runtime=zip` 展示，使目录与「已安装插件」列表一致。一键安装/停用只对系统组件生效；运行时插件在「已安装插件」上传、启停与卸载。
 
 ## JS 运行时插件
 

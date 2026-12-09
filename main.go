@@ -3,14 +3,18 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"embed"
 	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,6 +25,43 @@ import (
 	"github.com/hk0/tide/internal/jobs"
 	"github.com/hk0/tide/internal/store"
 )
+
+//go:embed all:plugins
+var bundledPlugins embed.FS
+
+// seedBundledPlugins copies the plugins/ tree embedded at build time into the
+// runtime plugins directory the first time each plugin is missing. Existing
+// installs keep their on-disk copy so local edits or newer uploads win.
+func seedBundledPlugins(dir string) {
+	entries, err := fs.ReadDir(bundledPlugins, "plugins")
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, entry.Name(), "manifest.json")); err == nil {
+			continue
+		}
+		_ = fs.WalkDir(bundledPlugins, "plugins/"+entry.Name(), func(path string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil || d.IsDir() {
+				return nil
+			}
+			rel := strings.TrimPrefix(path, "plugins/")
+			target := filepath.Join(dir, rel)
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return nil
+			}
+			data, err := bundledPlugins.ReadFile(path)
+			if err != nil {
+				return nil
+			}
+			_ = os.WriteFile(target, data, 0o644)
+			return nil
+		})
+	}
+}
 
 func main() {
 	portFlag := flag.Int("port", 0, "override listen port")
@@ -33,6 +74,7 @@ func main() {
 	}
 
 	_ = os.MkdirAll("data/uploads", 0o755)
+	seedBundledPlugins(filepath.Join(config.Dir, "plugins"))
 
 	var db *gorm.DB
 	if cfg.Installed {

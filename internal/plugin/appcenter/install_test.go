@@ -269,3 +269,40 @@ func TestCatalogMarksZipAndThemeRuntime(t *testing.T) {
 		t.Fatalf("meta runtime capabilities = %v", caps)
 	}
 }
+
+func TestCatalogRuntimePluginShowsInstalled(t *testing.T) {
+	db := testDB(t)
+	admin := testUser(t, db, "admin", "admin")
+	svc := &service{cache: map[string]remoteCacheEntry{}}
+	if err := svc.ensureSchema(db); err != nil {
+		t.Fatal(err)
+	}
+	published := time.Now()
+	app := App{OwnerID: admin.ID, Slug: "tide_music-search", Kind: KindPlugin, Name: "音乐搜索", Summary: "演示", Status: AppPublished, PublishedAt: &published}
+	if err := db.Create(&app).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&AppVersion{AppID: app.ID, Version: "0.1.0", DownloadURL: "https://example.com/demo.zip", SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", Status: VersionPublished, PublishedAt: &published}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	registry := plugin.NewRegistry(
+		func(id string) bool { return true },
+		func(id string, value bool) error { return nil },
+	)
+	if err := registry.Register(plugin.Plugin{Definition: plugin.Definition{ID: "tide_music-search", Runtime: true}}); err != nil {
+		t.Fatal(err)
+	}
+	rt := testRuntime(t, db, admin, ModeHub, defaultHubURL)
+	rt.Registry = registry
+
+	rec := request(t, svc, rt, http.MethodGet, "/catalog", nil)
+	items, _ := responseData(t, rec)["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("catalog items = %v", items)
+	}
+	item := items[0].(map[string]any)
+	if item["installed"] != true || item["compiled"] != false || item["runtime"] != RuntimeZip {
+		t.Fatalf("runtime plugin catalog state = %v", item)
+	}
+}

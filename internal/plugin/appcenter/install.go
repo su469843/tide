@@ -32,19 +32,34 @@ func runtimeFor(compiled bool, kind string) string {
 	return RuntimeZip
 }
 
-// installState reports whether a catalog slug maps to a system component built
-// into Tide, and whether that component is enabled. Compiled feature modules
-// are no longer exposed through the app center; only system components such as
-// the app center itself remain installable.
-func (s *service) installState(runtime *plugin.Context, slug string) (compiled, installed bool) {
+// catalogState describes how a catalog slug maps onto the running registry.
+// System components are toggled in place (compiled). Runtime JS plugins are
+// managed from the installed-plugins panel but still show as installed here so
+// the catalog and the installed list agree.
+type catalogState struct {
+	compiled     bool
+	installed    bool
+	runtime      string
+	configurable bool
+}
+
+func (s *service) catalogStateFor(runtime *plugin.Context, slug string, kind string) catalogState {
 	if runtime == nil || runtime.Registry == nil {
-		return false, false
+		return catalogState{runtime: runtimeFor(false, kind)}
 	}
 	p, ok := runtime.Registry.Lookup(slug)
-	if !ok || !p.Definition.Official || !p.Definition.System {
-		return false, false
+	if !ok {
+		return catalogState{runtime: runtimeFor(false, kind)}
 	}
-	return true, runtime.Registry.Enabled(slug)
+	configurable := runtime.Registry.Configurable(slug)
+	switch {
+	case p.Definition.Official && p.Definition.System:
+		return catalogState{compiled: true, installed: runtime.Registry.Enabled(slug), runtime: RuntimeCompiled, configurable: configurable}
+	case p.Definition.Runtime:
+		return catalogState{compiled: false, installed: true, runtime: RuntimeZip, configurable: configurable}
+	default:
+		return catalogState{runtime: runtimeFor(false, kind)}
+	}
 }
 
 func (s *service) enrichCatalog(runtime *plugin.Context, catalog *CatalogResponse) {
@@ -52,12 +67,12 @@ func (s *service) enrichCatalog(runtime *plugin.Context, catalog *CatalogRespons
 		return
 	}
 	for i := range catalog.Items {
-		compiled, installed := s.installState(runtime, catalog.Items[i].Slug)
-		catalog.Items[i].Compiled = compiled
-		catalog.Items[i].Installed = installed
-		catalog.Items[i].Installable = compiled
-		catalog.Items[i].Configurable = compiled && runtime != nil && runtime.Registry != nil && runtime.Registry.Configurable(catalog.Items[i].Slug)
-		catalog.Items[i].Runtime = runtimeFor(compiled, catalog.Items[i].Kind)
+		st := s.catalogStateFor(runtime, catalog.Items[i].Slug, catalog.Items[i].Kind)
+		catalog.Items[i].Compiled = st.compiled
+		catalog.Items[i].Installed = st.installed
+		catalog.Items[i].Installable = st.compiled
+		catalog.Items[i].Configurable = st.configurable
+		catalog.Items[i].Runtime = st.runtime
 	}
 }
 
@@ -65,12 +80,12 @@ func (s *service) enrichDetail(runtime *plugin.Context, detail *AppDetail) {
 	if detail == nil {
 		return
 	}
-	compiled, installed := s.installState(runtime, detail.Slug)
-	detail.Compiled = compiled
-	detail.Installed = installed
-	detail.Installable = compiled
-	detail.Configurable = compiled && runtime != nil && runtime.Registry != nil && runtime.Registry.Configurable(detail.Slug)
-	detail.Runtime = runtimeFor(compiled, detail.Kind)
+	st := s.catalogStateFor(runtime, detail.Slug, detail.Kind)
+	detail.Compiled = st.compiled
+	detail.Installed = st.installed
+	detail.Installable = st.compiled
+	detail.Configurable = st.configurable
+	detail.Runtime = st.runtime
 }
 
 // capabilities reports which package kinds the running binary can install.

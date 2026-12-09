@@ -59,17 +59,24 @@ var sharedHTTPClient = httpClient()
 // streamHTTPClient serves media proxying. Media CDNs often redirect to plain
 // HTTP and reject non-browser user agents, so it allows both schemes while the
 // dialer still blocks private network addresses.
+func allowedStreamPort(port string) bool {
+	return port == "80" || port == "443"
+}
+
 var streamHTTPClient = func() *http.Client {
 	dialer := &net.Dialer{
 		Timeout: 8 * time.Second,
 		Control: func(_, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
+			host, port, err := net.SplitHostPort(address)
 			if err != nil {
 				return err
 			}
 			ip := net.ParseIP(host)
 			if ip == nil || blockedIP(ip) {
 				return errors.New("目标地址不可访问")
+			}
+			if !allowedStreamPort(port) {
+				return errors.New("目标端口不可访问")
 			}
 			return nil
 		},
