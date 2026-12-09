@@ -12,11 +12,40 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/plugin"
+	"github.com/hk0/tide/internal/plugin/appcenter"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 )
 
 const appVersion = "0.13.4"
+
+// publicPluginNav returns the plugin navigation shown in the public menus.
+// The app center is an administrator-facing surface on self-hosted (client)
+// instances, so its menu entry is only exposed when this instance runs as the
+// official Hub. Admins always reach it from the admin backend instead.
+func (s *Server) publicPluginNav() []plugin.Navigation {
+	navs := s.plugins.Navigation()
+	if len(navs) == 0 {
+		return navs
+	}
+	hubAppCenter := false
+	if cfg := s.plugins.Config(appcenter.ID); cfg != nil {
+		if mode, ok := cfg[appcenter.ConfigMode].(string); ok {
+			hubAppCenter = strings.EqualFold(strings.TrimSpace(mode), appcenter.ModeHub)
+		}
+	}
+	if hubAppCenter {
+		return navs
+	}
+	out := make([]plugin.Navigation, 0, len(navs))
+	for _, nav := range navs {
+		if nav.PluginID == appcenter.ID {
+			continue
+		}
+		out = append(out, nav)
+	}
+	return out
+}
 
 func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -67,7 +96,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"stats":            map[string]any{"users": users, "topics": topics, "posts": posts, "categories": cats},
 		"theme":            readTheme(db),
 		"activeTheme":      readActiveTheme(db),
-		"pluginNav":        s.plugins.Navigation(),
+		"pluginNav":        s.publicPluginNav(),
 		"plugins":          s.enabledPlugins(),
 		"uploads":          readUploadSettings(db),
 		"security":         securityPublic(db),

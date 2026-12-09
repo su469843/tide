@@ -236,6 +236,31 @@ func (r *Registry) Navigation() []Navigation {
 	return items
 }
 
+// Config returns the current normalized configuration for a plugin id, merging
+// stored values with defaults. It reads through the installed config loader so
+// callers observe the same settings the plugin hooks see.
+func (r *Registry) Config(id string) Config {
+	if r == nil {
+		return nil
+	}
+	p, ok := r.Lookup(id)
+	if !ok {
+		return nil
+	}
+	r.mu.RLock()
+	load := r.loadConfig
+	r.mu.RUnlock()
+	var raw Config
+	if load != nil {
+		raw = load(id)
+	}
+	normalized, err := normalizeConfig(p, raw)
+	if err != nil {
+		return cloneConfig(p.Definition.Defaults)
+	}
+	return normalized
+}
+
 // NormalizeConfig merges defaults with raw values and applies the plugin's
 // optional normalizer. Neither input nor definition defaults are mutated.
 func (r *Registry) NormalizeConfig(id string, raw Config) (Config, error) {
