@@ -47,3 +47,10 @@ This file records user instructions, preferences, and teachings for reference in
   - 插件引擎只保留 JS 运行时（goja），后续插件一律按 JS 引擎开发，不再新增编译期 Go 插件或其它运行时；「已安装插件」只列 JS 插件。
   - 图片压缩、邮件模板、WHOIS、音乐搜索已改为 `plugins/tide_*` 运行时 JS 插件（0.13.4 起），构建不再需要 `-tags official`；`go:embed` 会首启释放到 `data/plugins/`（已存在不覆盖），也可手动复制或上传 ZIP。
   - 本机到 Gitea 的 SSH 22/443 被封，HTTPS 匿名只读；推送须在生产服务器执行：本机 `git bundle create` 后 scp 到服务器，在其 `/tmp/bbs_push_*` 克隆中 fetch bundle，再用 `GIT_SSH_COMMAND` 指定 `/root/.ssh/liuhe_deploy`、远端名 `gitea` 推送 main。
+
+### Pending / Deferred
+
+- Date: 2026-12-09
+- Context: 付费插件加密需求讨论
+- Instructions:
+  - 付费插件加密功能**暂缓不做**，用户指示先处理其他事项。若日后重启：goja 执行 JS 必然内存明文，静态加密只能挡备份泄露/随手转发，真正防二次转发需「实例绑定许可证」方案（中心托管密钥、按实例签发并验签、客户端安装/加载时解密）。届时需确认范围再动，涉及 DB 迁移与密码学，禁止半成品上线。

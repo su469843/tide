@@ -210,22 +210,6 @@ export function SettingsPage() {
                     <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">
                       {user?.group?.name ?? (user?.role === "admin" ? "管理员" : "成员")}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      更换头像
-                    </button>
-                    {avatar && (
-                      <button
-                        type="button"
-                        onClick={() => setAvatar("")}
-                        className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                      >
-                        恢复默认
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>

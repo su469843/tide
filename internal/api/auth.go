@@ -367,8 +367,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
-		fail(w, http.StatusUnauthorized, "账号或密码错误")
-		return
+		if !verifyLegacyMD5(user.PasswordHash, req.Password) {
+			fail(w, http.StatusUnauthorized, "账号或密码错误")
+			return
+		}
+		if hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost); err == nil {
+			db.Model(&user).Update("password_hash", string(hash))
+		}
 	}
 	db.Model(&user).Update("last_seen_at", time.Now())
 	sess, err := s.createSession(w, r, user.ID, user.AuthVersion)
