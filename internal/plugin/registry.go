@@ -204,11 +204,13 @@ func (r *Registry) SetEnabled(id string, enabled bool) error {
 // Installed returns the user-facing installed plugins: system components plus
 // runtime ZIP/JS plugins. Compiled feature modules stay internal and never show
 // up as installable plugins, so there is a single plugin surface.
+// Installed lists runtime JS plugins. The plugin surface only supports the JS
+// engine, so compiled/system components are never reported as installed plugins.
 func (r *Registry) Installed() []CatalogEntry {
 	plugins := r.registered()
 	entries := make([]CatalogEntry, 0, len(plugins))
 	for _, p := range plugins {
-		if !p.Definition.System && !p.Definition.Runtime {
+		if !p.Definition.Runtime {
 			continue
 		}
 		entries = append(entries, CatalogEntry{

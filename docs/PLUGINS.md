@@ -130,7 +130,9 @@ if err := example.Register(s.plugins); err != nil {
 
 运行时插件源码位于仓库 `plugins/tide_*`，通过 `//go:embed all:plugins` 内嵌进二进制；进程启动时若 `data/plugins/<id>/manifest.json` 不存在则自动释放，已存在的目录保持不变。运维也可经「应用中心 → 已安装插件」上传 ZIP 包覆盖。
 
-应用中心「应用目录」现在同时识别两类注册项：系统组件按 `compiled`（可原地启停），运行时 JS 插件按 `installed` + `runtime=zip` 展示，使目录与「已安装插件」列表一致。一键安装/停用只对系统组件生效；运行时插件在「已安装插件」上传、启停与卸载。
+插件引擎只保留 JS 运行时（goja）：后续插件一律按 JS 引擎开发，不再提供编译期 Go 插件或其它运行时。「应用中心 → 已安装插件」只列出 JS 运行时插件，不再区分编译期/系统插件；上传、启停与卸载都在这里完成。
+
+「应用目录」只把运行时 JS 插件识别为已安装（`installed=true`、`runtime=zip`、可配置），使目录与「已安装插件」一致；主题仍是声明式 bundle（`runtime=theme`）。
 
 ## JS 运行时插件
 

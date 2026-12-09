@@ -264,7 +264,7 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
 
         {canManage && (
           <TabsContent value="plugins">
-            <PluginsSection mode={mode} />
+            <PluginsSection />
           </TabsContent>
         )}
 

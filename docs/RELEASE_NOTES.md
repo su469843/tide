@@ -7,6 +7,7 @@
 - 运行时插件宿主新增 HTTP 请求与代理、配置读写、图片压缩、WHOIS 装饰等能力，并支持 mail.render、image.before_publish、content.link_actions、content.before_publish 钩子。
 - 插件宿主 API 版本提升到 v2，仍兼容 v1 插件；运行时插件超时上限提升到 15 秒以适配网络型插件。
 - 删除 `internal/plugin/official/` 下旧的编译期实现与打包脚本，`-tags official` 不再编入这些插件；旧数据库设置项不再生效，以 `tide_*` 插件为准。
+- 插件引擎只保留 JS 运行时（goja），后续插件统一按 JS 引擎开发；后台「已安装插件」只列 JS 插件，不再区分编译期/系统插件。
 
 ### 音乐
 - 修复部分歌曲播放返回 502：媒体代理改用浏览器 UA，允许上游跳转到纯 HTTP 并支持多跳重定向，同时保留内网地址拦截。

@@ -24,7 +24,7 @@ func testRegistry(t *testing.T, ids ...string) (*plugin.Registry, map[string]boo
 	return registry, enabled
 }
 
-func testSystemRegistry(t *testing.T, ids ...string) (*plugin.Registry, map[string]bool) {
+func testRuntimeRegistry(t *testing.T, ids ...string) (*plugin.Registry, map[string]bool) {
 	t.Helper()
 	enabled := map[string]bool{}
 	registry := plugin.NewRegistry(
@@ -32,7 +32,7 @@ func testSystemRegistry(t *testing.T, ids ...string) (*plugin.Registry, map[stri
 		func(id string, value bool) error { enabled[id] = value; return nil },
 	)
 	for _, id := range ids {
-		if err := registry.Register(plugin.Plugin{Definition: plugin.Definition{ID: id, Official: true, System: true}}); err != nil {
+		if err := registry.Register(plugin.Plugin{Definition: plugin.Definition{ID: id, Runtime: true}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,7 +85,7 @@ func TestInstallRejectsUnavailableAndUnauthorized(t *testing.T) {
 func TestCatalogReportsInstallState(t *testing.T) {
 	db := testDB(t)
 	admin := testUser(t, db, "admin", "admin")
-	registry, enabled := testSystemRegistry(t, "demo-plugin")
+	registry, enabled := testRuntimeRegistry(t, "demo-plugin")
 	enabled["demo-plugin"] = true
 	svc := &service{cache: map[string]remoteCacheEntry{}}
 	if err := svc.ensureSchema(db); err != nil {
@@ -118,10 +118,10 @@ func TestCatalogReportsInstallState(t *testing.T) {
 		t.Fatalf("catalog empty: %v", data)
 	}
 	item, _ := items[0].(map[string]any)
-	if item["compiled"] != true || item["installed"] != true || item["installable"] != true {
+	if item["compiled"] != false || item["installed"] != true || item["installable"] != false {
 		t.Fatalf("catalog item install state = %v", item)
 	}
-	if item["runtime"] != RuntimeCompiled {
+	if item["runtime"] != RuntimeZip {
 		t.Fatalf("catalog item runtime = %v", item["runtime"])
 	}
 }
@@ -130,7 +130,7 @@ func TestCatalogHidesLocalStateFromPublic(t *testing.T) {
 	db := testDB(t)
 	admin := testUser(t, db, "admin", "admin")
 	member := testUser(t, db, "member", "member")
-	registry, enabled := testSystemRegistry(t, "demo-plugin")
+	registry, enabled := testRuntimeRegistry(t, "demo-plugin")
 	enabled["demo-plugin"] = true
 	svc := &service{cache: map[string]remoteCacheEntry{}}
 	if err := svc.ensureSchema(db); err != nil {
@@ -163,7 +163,7 @@ func TestCatalogHidesLocalStateFromPublic(t *testing.T) {
 			t.Fatalf("%s catalog items = %v", tc.name, data["items"])
 		}
 		item := items[0].(map[string]any)
-		if item["installed"] != tc.visible || item["compiled"] != tc.visible {
+		if item["installed"] != tc.visible || item["compiled"] != false {
 			t.Fatalf("%s exposed install state: %v", tc.name, item)
 		}
 

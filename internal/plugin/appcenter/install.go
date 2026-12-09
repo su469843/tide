@@ -22,10 +22,9 @@ const (
 	RuntimeTheme = "theme"
 )
 
-func runtimeFor(compiled bool, kind string) string {
-	if compiled {
-		return RuntimeCompiled
-	}
+// runtimeFor reports the package runtime a catalog entry installs into. Plugin
+// code always runs in the JS engine (zip); themes stay declarative bundles.
+func runtimeFor(kind string) string {
 	if kind == KindTheme {
 		return RuntimeTheme
 	}
@@ -45,20 +44,17 @@ type catalogState struct {
 
 func (s *service) catalogStateFor(runtime *plugin.Context, slug string, kind string) catalogState {
 	if runtime == nil || runtime.Registry == nil {
-		return catalogState{runtime: runtimeFor(false, kind)}
+		return catalogState{runtime: runtimeFor(kind)}
 	}
 	p, ok := runtime.Registry.Lookup(slug)
-	if !ok {
-		return catalogState{runtime: runtimeFor(false, kind)}
+	if !ok || !p.Definition.Runtime {
+		return catalogState{runtime: runtimeFor(kind)}
 	}
-	configurable := runtime.Registry.Configurable(slug)
-	switch {
-	case p.Definition.Official && p.Definition.System:
-		return catalogState{compiled: true, installed: runtime.Registry.Enabled(slug), runtime: RuntimeCompiled, configurable: configurable}
-	case p.Definition.Runtime:
-		return catalogState{compiled: false, installed: true, runtime: RuntimeZip, configurable: configurable}
-	default:
-		return catalogState{runtime: runtimeFor(false, kind)}
+	return catalogState{
+		compiled:     false,
+		installed:    true,
+		runtime:      RuntimeZip,
+		configurable: runtime.Registry.Configurable(slug),
 	}
 }
 

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
-import { Boxes, Check, ExternalLink, PackageCheck, Store, Trash2, Upload } from "lucide-react"
+import { Boxes, Check, PackageCheck, Trash2, Upload } from "lucide-react"
 import { api } from "@/lib/api"
-import type { AppCenterMeta, OfficialApp } from "@/lib/types"
+import type { OfficialApp } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Badge } from "@/components/ui/badge"
@@ -11,13 +10,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/Spinner"
 
-export function PluginsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
+export function PluginsSection() {
   const { user, refreshSite } = useApp()
   const toast = useToast()
-  const isHub = mode === "hub"
   const canManage = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("apps.manage"))
 
-  const [builtin, setBuiltin] = useState<OfficialApp[]>([])
   const [plugins, setPlugins] = useState<OfficialApp[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState("")
@@ -27,11 +24,7 @@ export function PluginsSection({ mode }: { mode: AppCenterMeta["mode"] | null })
   async function load() {
     setLoading(true)
     try {
-      const [extensions, items] = await Promise.all([
-        canManage ? api<{ items: OfficialApp[] }>("/plugins/app-center/admin/extensions").catch(() => null) : Promise.resolve(null),
-        api<OfficialApp[]>("/admin/plugins/runtime").catch(() => []),
-      ])
-      setBuiltin(extensions?.items ?? [])
+      const items = await api<OfficialApp[]>("/admin/plugins/runtime").catch(() => [])
       setPlugins(items)
     } finally {
       setLoading(false)
@@ -100,14 +93,14 @@ export function PluginsSection({ mode }: { mode: AppCenterMeta["mode"] | null })
   if (!canManage) return null
 
   const list = plugins || []
-  const enabled = list.filter((item) => item.enabled).length + builtin.filter((item) => item.enabled).length
+  const enabled = list.filter((item) => item.enabled).length
 
   return (
     <div className="w-full min-w-0 max-w-4xl space-y-5">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-        <Stat label="已安装" value={builtin.length + list.length} icon={Boxes} />
+        <Stat label="已安装" value={list.length} icon={Boxes} />
         <Stat label="已启用" value={enabled} icon={Check} />
-        <Stat label="JS 引擎插件" value={list.length} icon={PackageCheck} />
+        <Stat label="引擎" value="JS（goja）" icon={PackageCheck} />
       </div>
 
       <section className="rounded-xl border border-dashed border-border bg-card p-3 sm:p-4">
@@ -131,35 +124,6 @@ export function PluginsSection({ mode }: { mode: AppCenterMeta["mode"] | null })
       <div className="space-y-2">
         <h2 className="px-1 text-sm font-semibold">已安装插件</h2>
 
-        {builtin.map((plugin) => (
-          <section key={plugin.id} className="rounded-xl border border-border bg-card p-3 sm:p-4">
-            <div className="flex flex-wrap items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
-                <Store className="size-[18px] text-muted-foreground" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="min-w-0 break-words text-sm font-semibold">{plugin.name}</h3>
-                  <Badge variant="outline" className="text-[10px]">系统插件</Badge>
-                  <span className="font-mono text-[11px] text-muted-foreground">v{plugin.version}</span>
-                </div>
-                <p className="mt-1.5 break-words text-xs leading-relaxed text-muted-foreground">{plugin.description}</p>
-                <p className="mt-1.5 break-all font-mono text-[11px] text-muted-foreground/70">{plugin.id}</p>
-              </div>
-              <div className="flex w-full flex-col gap-2 sm:w-auto">
-                <Button variant="outline" size="sm" disabled className="w-full sm:w-auto">
-                  始终启用
-                </Button>
-                {isHub && (
-                  <Button asChild variant="ghost" size="sm" className="w-full sm:w-auto">
-                    <Link to="/admin?tab=apps">打开应用中心 <ExternalLink /></Link>
-                  </Button>
-                )}
-              </div>
-            </div>
-          </section>
-        ))}
-
         {list.map((plugin) => (
           <section key={plugin.id} className="rounded-xl border border-border bg-card p-3 sm:p-4">
             <div className="flex flex-wrap items-start gap-3">
@@ -169,7 +133,6 @@ export function PluginsSection({ mode }: { mode: AppCenterMeta["mode"] | null })
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="min-w-0 break-words text-sm font-semibold">{plugin.name}</h3>
-                  <Badge variant="outline" className="text-[10px]">ZIP 插件</Badge>
                   {!!plugin.apiVersion && <Badge variant="outline" className="text-[10px]">API v{plugin.apiVersion}</Badge>}
                   <span className="font-mono text-[11px] text-muted-foreground">v{plugin.version}</span>
                 </div>
@@ -200,7 +163,7 @@ export function PluginsSection({ mode }: { mode: AppCenterMeta["mode"] | null })
           </section>
         ))}
 
-        {builtin.length + list.length === 0 && (
+        {list.length === 0 && (
           <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
             还没有已安装的插件，上传 ZIP 即可开始。
           </div>
