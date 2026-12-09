@@ -124,16 +124,11 @@ if err := example.Register(s.plugins); err != nil {
 
 重依赖能力由 Go 侧提供，JS 只做编排与读取配置：图片压缩复用 `internal/imageopt`，外链装饰复用 `internal/linkactions`，媒体代理复用宿主的 `http.proxy`（允许 http/https、多跳重定向，浏览器 UA，拨号阶段阻断内网地址）。
 
-### 遗留：编译期官方插件
+### 已移除：编译期官方插件
 
-`internal/plugin/official/` 仍保留上述能力的旧编译期实现（旧 ID 如 `music-search`、`image-optimizer`），由 `-tags official` 编入并在应用中心保留历史安装记录。0.13.4 起运行时 JS 版为默认实现，旧编译插件默认关闭；已有部署升级时先把旧插件 `enabled` 置为 `false`，再启用对应 `tide_*` 版本，避免同一能力双注册。
+0.13.4 起旧的编译期实现（`internal/plugin/official/`，旧 ID 如 `music-search`、`image-optimizer`）已删除，`-tags official` 不再编入这些插件，官方能力全部由上方运行时 JS 插件提供。升级旧部署时，数据库里遗留的 `plugin.<旧ID>.config/.enabled` 设置项不再生效，对应能力以 `tide_*` 插件为准。
 
-```bash
-# 仅在需要旧编译插件时显式开启 official 标签
-make build-official
-```
-
-官方插件包由 `scripts/package_official_plugins.py` 生成，输出到 `dist/official-plugins/`，包含源码、`manifest.json` 与安装说明。一键安装/停用对运行时插件只翻转启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
+运行时插件源码位于仓库 `plugins/tide_*`，需部署到实例的 `data/plugins/` 目录，或经「应用中心 → 已安装插件」上传 ZIP 包。一键安装/停用对运行时插件只翻转启用状态，目录/详情接口用 `compiled`、`installed`、`installable`、`runtime` 字段反映真实状态。
 
 ## JS 运行时插件
 

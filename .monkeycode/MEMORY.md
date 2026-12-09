@@ -44,5 +44,5 @@ This file records user instructions, preferences, and teachings for reference in
   - 进程由 pm2 管理，进程名 `tide`，监听 `3910`；二进制 `/opt/tide/tide`，数据库 `/opt/tide/data/tide.db`，站点 `https://bbs.hk0.cc`。
   - 发布流程：备份旧二进制与数据库 -> scp 新包到 `/opt/tide/tide.new` -> `mv` 覆盖 -> `pm2 restart tide` -> 验证 `/api/site` 版本与关键接口。
   - 官方站需为应用中心 Hub 模式，配置项 `plugin.app-center.config` 使用 `{"mode":"hub","hubUrl":"https://bbs.hk0.cc","cacheMinutes":10}`；`settings` 表仅 `key`/`value` 两列。
-  - 构建官方站点必须使用 `-tags official`（`make build-official`），否则音乐搜索、WHOIS、邮件模板、图片压缩等 `official` 构建标签下的核心能力不会注册，表现为音乐封面/歌词等接口 404。
+  - 图片压缩、邮件模板、WHOIS、音乐搜索已改为 `plugins/tide_*` 运行时 JS 插件（0.13.4 起），构建不再需要 `-tags official`；部署时须把 `plugins/` 四个 `tide_*` 目录复制到实例 `data/plugins/`，否则对应 `/api/plugins/tide_*` 接口 404。
   - 本机到 Gitea 的 SSH 22/443 被封，HTTPS 匿名只读；推送须在生产服务器执行：本机 `git bundle create` 后 scp 到服务器，在其 `/tmp/bbs_push_*` 克隆中 fetch bundle，再用 `GIT_SSH_COMMAND` 指定 `/root/.ssh/liuhe_deploy`、远端名 `gitea` 推送 main。

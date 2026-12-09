@@ -21,7 +21,7 @@ cd ..
 go build -o tide .
 ```
 
-`webui/embed.go` 使用 `//go:embed all:dist`，因此必须先生成 `webui/dist` 再编译 Go。也可直接执行 `make build`（轻量标准构建）；需要遗留的编译期官方插件时执行 `make build-official`。
+`webui/embed.go` 使用 `//go:embed all:dist`，因此必须先生成 `webui/dist` 再编译 Go。也可直接执行 `make build`。官方插件（图片压缩、邮件模板、WHOIS、音乐搜索）是 `plugins/` 下的运行时 JS 包，部署时需复制到实例的 `data/plugins/` 目录，构建时不需要额外标签。
 
 交叉编译示例：
 

@@ -18,9 +18,6 @@ make all
 # 仅编译后端（读取已构建的前端 dist）
 make build
 
-# 带官方插件构建
-make build-official
-
 # 前后端统一校验：go vet + go test + tsc
 make check
 
@@ -51,7 +48,7 @@ npm run dev       # 本地开发服务器
 ## 版本与发布
 
 - 版本号采用语义化，补丁修复升 `x.y.z+1`，功能升级升次版本。
-- 发布顺序：`make check` → `make build`（或 `build-official`）→ 备份生产二进制与数据库 → 原子替换 → 重启 → 冒烟验证 → 推送仓库。
+- 发布顺序：`make check` → `make build` → 复制 `plugins/` 到 `data/plugins/` → 备份生产二进制与数据库 → 原子替换 → 重启 → 冒烟验证 → 推送仓库。
 
 ## 目录速览
 

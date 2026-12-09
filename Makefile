@@ -1,7 +1,6 @@
 GO ?= go
-# Standard builds stay lean: only core + JS plugin runtime.
-# Legacy compiled plugins (music, whois, mail template, image optimize) require
-# the opt-in `official` tag via `make build-official`.
+# Official plugins (image, mail template, WHOIS, music) now ship as runtime JS
+# bundles under plugins/; builds only need core + the JS plugin runtime.
 TAGS ?=
 BIN ?= tide
 LDFLAGS ?= -s -w
