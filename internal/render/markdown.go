@@ -132,7 +132,7 @@ func buildTOC(htmlBody string) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(`<details class="tide-toc" open><summary>目录</summary><ul>`)
+	b.WriteString(`<details class="tide-toc"><summary>目录</summary><ul>`)
 	for _, m := range matches {
 		text := html.UnescapeString(tagRe.ReplaceAllString(m[3], ""))
 		text = strings.TrimSpace(text)

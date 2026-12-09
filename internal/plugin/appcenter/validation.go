@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	slugPattern    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{2,63}$`)
+	slugPattern    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{2,63}(_[a-z0-9][a-z0-9-]{0,31})?$`)
 	authorPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}_[a-z0-9][a-z0-9-]{1,31}$`)
 	versionPattern = regexp.MustCompile(`^[0-9]+(\.[0-9]+){1,2}([-+][A-Za-z0-9.-]+)?$`)
 	shaPattern     = regexp.MustCompile(`^[a-fA-F0-9]{64}$`)
