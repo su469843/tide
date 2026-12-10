@@ -4,6 +4,7 @@ import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/Spinner"
+import { Pager } from "@/components/Pager"
 import { useToast } from "@/components/Toast"
 import { cn } from "@/lib/utils"
 
@@ -40,8 +41,11 @@ function formatDate(value: string) {
 
 export function MediaSection() {
   const toast = useToast()
+  const size = 20
   const [items, setItems] = useState<MediaItem[]>([])
   const [summary, setSummary] = useState<MediaSummary>(EMPTY_SUMMARY)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
   const [q, setQ] = useState("")
   const [status, setStatus] = useState("all")
   const [kind, setKind] = useState("all")
@@ -49,18 +53,20 @@ export function MediaSection() {
   const [loading, setLoading] = useState(true)
   const [cleaning, setCleaning] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const pages = Math.max(1, Math.ceil(total / size))
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ status, sort })
+      const params = new URLSearchParams({ status, sort, page: String(page), size: String(size) })
       if (kind !== "all") params.set("type", kind)
       if (q.trim()) params.set("q", q.trim())
-      api<{ items: MediaItem[]; summary: MediaSummary }>(`/admin/media?${params.toString()}`)
+      api<{ items: MediaItem[]; total: number; summary: MediaSummary }>(`/admin/media?${params.toString()}`)
         .then((data) => {
           if (!alive) return
           setItems(data.items || [])
+          setTotal(data.total || 0)
           setSummary(data.summary || EMPTY_SUMMARY)
         })
         .catch((e: any) => {
@@ -72,7 +78,7 @@ export function MediaSection() {
       alive = false
       clearTimeout(timer)
     }
-  }, [q, status, kind, sort, refreshKey, toast])
+  }, [q, status, kind, sort, page, refreshKey, toast])
 
   async function cleanup() {
     if (summary.unused === 0) return
@@ -84,6 +90,7 @@ export function MediaSection() {
     try {
       const res = await api<{ removed: number; freed: number }>("/admin/media/cleanup", { method: "POST" })
       toast.success(`已清理 ${res.removed} 个文件，释放 ${formatBytes(res.freed)}`)
+      setPage(1)
       setRefreshKey((v) => v + 1)
     } catch (e: any) {
       toast.error(e?.message || "清理失败")
@@ -115,7 +122,10 @@ export function MediaSection() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
             placeholder="搜索文件名或路径"
             className="h-9 pl-9 text-[13px]"
           />
@@ -128,7 +138,10 @@ export function MediaSection() {
           ].map((f) => (
             <button
               key={f.key}
-              onClick={() => setStatus(f.key)}
+              onClick={() => {
+                setStatus(f.key)
+                setPage(1)
+              }}
               className={cn(
                 "rounded-md px-2.5 py-1.5 text-[12px] transition-colors",
                 status === f.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -140,7 +153,10 @@ export function MediaSection() {
         </div>
         <select
           value={kind}
-          onChange={(e) => setKind(e.target.value)}
+          onChange={(e) => {
+            setKind(e.target.value)
+            setPage(1)
+          }}
           aria-label="按文件类型筛选"
           className="h-9 rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
@@ -153,7 +169,10 @@ export function MediaSection() {
         </select>
         <select
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
+          onChange={(e) => {
+            setSort(e.target.value)
+            setPage(1)
+          }}
           className="h-9 rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <option value="newest">最新上传</option>
@@ -228,6 +247,8 @@ export function MediaSection() {
           ))}
         </div>
       )}
+
+      <Pager page={page} pages={pages} total={total} onChange={setPage} />
 
       <p className="text-[12px] leading-relaxed text-muted-foreground">
         清理只针对未被主题、回复、用户头像、系统设置或表情资源引用的图片。上传后 10 分钟内的文件处于保护期，避免误删尚未保存的内容。

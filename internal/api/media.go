@@ -179,8 +179,21 @@ func (s *Server) adminMedia(w http.ResponseWriter, r *http.Request) {
 		sort.Slice(items, func(i, j int) bool { return items[i].Size > items[j].Size })
 	}
 	unusedCount := len(scan.Items) - scan.UsedCount
+	total := len(items)
+	page, size := pageParams(r)
+	start := (page - 1) * size
+	if start > total {
+		start = total
+	}
+	end := start + size
+	if end > total {
+		end = total
+	}
 	ok(w, map[string]any{
-		"items": items,
+		"items": items[start:end],
+		"total": total,
+		"page":  page,
+		"size":  size,
 		"summary": map[string]any{
 			"total":      len(scan.Items),
 			"used":       scan.UsedCount,

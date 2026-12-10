@@ -376,13 +376,24 @@ func (s *Server) requestDeletion(w http.ResponseWriter, r *http.Request) {
 }
 
 // adminListDeletionRequests 返回全部注销申请。
-func (s *Server) adminListDeletionRequests(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) adminListDeletionRequests(w http.ResponseWriter, r *http.Request) {
+	db := s.DB()
+	page, size := pageParams(r)
+	tx := db.Model(&store.AccountDeletionRequest{})
+	switch r.URL.Query().Get("status") {
+	case "open":
+		tx = tx.Where("status = ?", "open")
+	case "handled":
+		tx = tx.Where("status <> ?", "open")
+	}
+	var total int64
+	tx.Count(&total)
 	var items []store.AccountDeletionRequest
-	s.DB().Preload("User").Order("status asc, id desc").Limit(200).Find(&items)
+	tx.Preload("User").Order("status asc, id desc").Offset((page - 1) * size).Limit(size).Find(&items)
 	if items == nil {
 		items = []store.AccountDeletionRequest{}
 	}
-	ok(w, map[string]any{"items": items})
+	ok(w, map[string]any{"items": items, "total": total, "page": page, "size": size})
 }
 
 // adminHandleDeletionRequest 审批注销申请：approved 执行匿名化，rejected 关闭申请。

@@ -51,6 +51,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/Spinner"
+import { Pager } from "@/components/Pager"
 import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
 import { useToast } from "@/components/Toast"
@@ -243,8 +244,6 @@ export function AdminPage() {
 
   const [stats, setStats] = useState<Stats | null>(null)
   const [cats, setCats] = useState<Category[]>([])
-  const [users, setUsers] = useState<User[]>([])
-  const [topics, setTopics] = useState<Topic[]>([])
   const [settings, setSettings] = useState({
     name: "",
     tagline: "",
@@ -313,10 +312,9 @@ export function AdminPage() {
         smtp: DEFAULT_SMTP_SETTINGS,
         emailAuth: DEFAULT_EMAIL_AUTH_SETTINGS,
       }
-      const [s, c, u, st] = await Promise.all([
+      const [s, c, st] = await Promise.all([
         api<Stats>("/admin/stats"),
         api<{ items: Category[] }>("/categories"),
-        hasPerm("members.manage") ? api<{ items: User[] }>("/admin/users") : Promise.resolve({ items: [] as User[] }),
         hasPerm("settings.manage")
           ? api<{
               name: string
@@ -350,7 +348,6 @@ export function AdminPage() {
       ])
       setStats(s)
       setCats(c.items || [])
-      setUsers(u.items || [])
       setSettings({
         ...st,
         uploads: st.uploads || DEFAULT_UPLOAD_SETTINGS,
@@ -367,17 +364,6 @@ export function AdminPage() {
   useEffect(() => {
     if (hasPerm("admin.access")) loadAll()
   }, [user, loadAll])
-
-  useEffect(() => {
-    if (!hasPerm("content.manage")) return
-    let alive = true
-    api<Paged<Topic>>("/topics?sort=latest&page=1&size=20")
-      .then((d) => alive && setTopics(d.items || []))
-      .catch(() => alive && setTopics([]))
-    return () => {
-      alive = false
-    }
-  }, [user])
 
   useEffect(() => {
     if (!hasPerm(["apps.manage", "apps.review"])) return
@@ -444,45 +430,8 @@ export function AdminPage() {
   }
 
   async function updateUser(u: User, patch: { groupId?: number; status?: string }) {
-    try {
-      await api(`/admin/users/${u.id}`, { method: "PUT", json: patch })
-      await loadAll()
-      toast.success("成员信息已更新")
-    } catch (e: any) {
-      toast.error(e.message || "操作失败")
-    }
-  }
-
-  async function moderateTopic(t: Topic, patch: { pinScope?: Topic["pinScope"]; locked?: boolean }) {
-    try {
-      const updated = await api<Topic>(`/admin/topics/${t.id}`, { method: "PUT", json: patch })
-      setTopics((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...updated } : x)))
-      toast.success("主题状态已更新")
-    } catch (e: any) {
-      toast.error(e.message || "操作失败")
-    }
-  }
-
-  async function editTopic(t: Topic, patch: { title: string; body: string; tags: string[]; categoryId?: number }) {
-    try {
-      const updated = await api<Topic>(`/admin/topics/${t.id}`, { method: "PUT", json: patch })
-      setTopics((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...updated } : x)))
-      toast.success("主题内容已更新")
-    } catch (e: any) {
-      toast.error(e.message || "保存失败")
-      throw e
-    }
-  }
-
-  async function removeTopic(t: Topic) {
-    if (!window.confirm(`确定删除主题「${t.title}」吗？`)) return
-    try {
-      await api(`/admin/topics/${t.id}`, { method: "DELETE" })
-      setTopics((prev) => prev.filter((x) => x.id !== t.id))
-      toast.success("主题已删除")
-    } catch (e: any) {
-      toast.error(e.message || "删除失败")
-    }
+    await api(`/admin/users/${u.id}`, { method: "PUT", json: patch })
+    toast.success("成员信息已更新")
   }
 
   async function saveSettings(e: React.FormEvent) {
@@ -581,7 +530,7 @@ export function AdminPage() {
           ) : section === "media" ? (
             <MediaSection />
           ) : section === "content" ? (
-            <ContentSection topics={topics} cats={cats} onRemove={removeTopic} onModerate={moderateTopic} onEdit={editTopic} />
+            <ContentSection cats={cats} />
           ) : section === "moderation" ? (
             <ModerationSection />
           ) : section === "categories" ? (
@@ -591,7 +540,7 @@ export function AdminPage() {
           ) : section === "emojis" ? (
             <EmojiSection />
           ) : section === "members" ? (
-            <MembersSection users={users} me={user} onUpdate={updateUser} onReload={loadAll} />
+            <MembersSection me={user} onUpdate={updateUser} />
           ) : section === "groups" ? (
             <GroupsSection />
           ) : section === "deletions" ? (
@@ -827,29 +776,24 @@ function Overview({ stats, settings, onGo }: { stats: Stats | null; settings: { 
   )
 }
 
-function ContentSection({
-  topics,
-  cats,
-  onRemove,
-  onModerate,
-  onEdit,
-}: {
-  topics: Topic[]
-  cats: Category[]
-  onRemove: (t: Topic) => void
-  onModerate: (t: Topic, patch: { pinScope?: Topic["pinScope"]; locked?: boolean }) => void
-  onEdit: (t: Topic, patch: { title: string; body: string; tags: string[]; categoryId?: number }) => Promise<void>
-}) {
+function ContentSection({ cats }: { cats: Category[] }) {
   const toast = useToast()
+  const size = 20
   const [tab, setTab] = useState<"topics" | "posts">("topics")
+  const [topics, setTopics] = useState<Topic[]>([])
   const [posts, setPosts] = useState<Post[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [q, setQ] = useState("")
   const [loading, setLoading] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [editTopic, setEditTopic] = useState<Topic | null>(null)
   const [editForm, setEditForm] = useState({ title: "", body: "", tags: "", categoryId: "" })
   const [editSaving, setEditSaving] = useState(false)
   const [editPost, setEditPost] = useState<Post | null>(null)
   const [postBody, setPostBody] = useState("")
   const [postSaving, setPostSaving] = useState(false)
+  const pages = Math.max(1, Math.ceil(total / size))
 
   function openTopicEdit(t: Topic) {
     setEditTopic(t)
@@ -866,17 +810,43 @@ function ContentSection({
     if (!editTopic) return
     setEditSaving(true)
     try {
-      await onEdit(editTopic, {
-        title: editForm.title,
-        body: editForm.body,
-        tags: editForm.tags.split(/[\s,，]+/).map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 5),
-        ...(editForm.categoryId ? { categoryId: Number(editForm.categoryId) } : {}),
+      await api(`/admin/topics/${editTopic.id}`, {
+        method: "PUT",
+        json: {
+          title: editForm.title,
+          body: editForm.body,
+          tags: editForm.tags.split(/[\s,，]+/).map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 5),
+          ...(editForm.categoryId ? { categoryId: Number(editForm.categoryId) } : {}),
+        },
       })
       setEditTopic(null)
-    } catch {
-      /* toast handled by parent */
+      toast.success("主题内容已更新")
+      setReloadKey((k) => k + 1)
+    } catch (e: any) {
+      toast.error(e.message || "保存失败")
     } finally {
       setEditSaving(false)
+    }
+  }
+
+  async function moderateTopic(t: Topic, patch: { pinScope?: Topic["pinScope"]; locked?: boolean }) {
+    try {
+      await api(`/admin/topics/${t.id}`, { method: "PUT", json: patch })
+      toast.success("主题状态已更新")
+      setReloadKey((k) => k + 1)
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
+    }
+  }
+
+  async function removeTopic(t: Topic) {
+    if (!window.confirm(`确定删除主题「${t.title}」吗？`)) return
+    try {
+      await api(`/admin/topics/${t.id}`, { method: "DELETE" })
+      toast.success("主题已删除")
+      setReloadKey((k) => k + 1)
+    } catch (e: any) {
+      toast.error(e.message || "删除失败")
     }
   }
 
@@ -886,9 +856,9 @@ function ContentSection({
     setPostSaving(true)
     try {
       await api(`/admin/posts/${editPost.id}`, { method: "PUT", json: { body: postBody } })
-      setPosts((prev) => prev.map((x) => (x.id === editPost.id ? { ...x, rawBody: postBody } : x)))
       setEditPost(null)
       toast.success("回复内容已更新")
+      setReloadKey((k) => k + 1)
     } catch (e: any) {
       toast.error(e.message || "保存失败")
     } finally {
@@ -897,39 +867,55 @@ function ContentSection({
   }
 
   useEffect(() => {
-    if (tab !== "posts") return
     let alive = true
     setLoading(true)
-    api<Paged<Post>>("/admin/posts?size=50")
-      .then((d) => alive && setPosts(d.items || []))
-      .catch(() => alive && setPosts([]))
-      .finally(() => alive && setLoading(false))
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ page: String(page), size: String(size) })
+      if (q.trim()) params.set("q", q.trim())
+      const req =
+        tab === "topics"
+          ? api<Paged<Topic>>(`/admin/topics?${params.toString()}`).then((d) => {
+              if (!alive) return
+              setTopics(d.items || [])
+              setTotal(d.total || 0)
+            })
+          : api<Paged<Post>>(`/admin/posts?${params.toString()}`).then((d) => {
+              if (!alive) return
+              setPosts(d.items || [])
+              setTotal(d.total || 0)
+            })
+      req.catch(() => alive && (tab === "topics" ? setTopics([]) : setPosts([]))).finally(() => alive && setLoading(false))
+    }, 220)
     return () => {
       alive = false
+      clearTimeout(timer)
     }
-  }, [tab])
+  }, [tab, page, q, reloadKey])
 
   async function removePost(p: Post) {
     if (!window.confirm("确定删除这条回复吗？")) return
     try {
       await api(`/admin/posts/${p.id}`, { method: "DELETE" })
-      setPosts((prev) => prev.filter((x) => x.id !== p.id))
       toast.success("回复已删除")
+      setReloadKey((k) => k + 1)
     } catch (e: any) {
       toast.error(e.message || "删除失败")
     }
   }
 
   return (
-    <div>
-      <div className="mb-4 flex items-center gap-1.5">
+    <div className="space-y-4">
+      <div className="flex items-center gap-1.5">
         {[
           { key: "topics" as const, label: "主题" },
           { key: "posts" as const, label: "回复" },
         ].map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              setTab(t.key)
+              setPage(1)
+            }}
             className={cn(
               "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
               tab === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -940,12 +926,27 @@ function ContentSection({
         ))}
       </div>
 
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
+            placeholder={tab === "topics" ? "搜索主题标题或正文" : "搜索回复内容"}
+            className="h-9 pl-9 text-[13px]"
+          />
+        </div>
+        <span className="shrink-0 text-xs text-muted-foreground">{total} 条</span>
+      </div>
+
       {tab === "topics" ? (
+        loading ? (
+          <Spinner />
+        ) : (
         <div>
-          <div className="flex items-end justify-between gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-            <span>最近主题</span>
-            <span>{topics.length} 条</span>
-          </div>
           <div className="divide-y divide-border">
             {topics.map((t) => (
               <div key={t.id} className="flex items-start gap-3 py-3.5">
@@ -973,7 +974,7 @@ function ContentSection({
                   </button>
                   <select
                     value={t.pinScope || (t.pinned ? "global" : "none")}
-                    onChange={(e) => onModerate(t, { pinScope: e.target.value as Topic["pinScope"] })}
+                    onChange={(e) => moderateTopic(t, { pinScope: e.target.value as Topic["pinScope"] })}
                     className="h-8 max-w-[92px] rounded-lg border border-border bg-background px-1.5 text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground"
                     aria-label="置顶范围"
                   >
@@ -982,7 +983,7 @@ function ContentSection({
                     <option value="global">全站置顶</option>
                   </select>
                   <button
-                    onClick={() => onModerate(t, { locked: !t.locked })}
+                    onClick={() => moderateTopic(t, { locked: !t.locked })}
                     className={cn(
                       "flex h-8 items-center gap-1 rounded-lg px-2 text-[12px] transition-colors",
                       t.locked
@@ -995,7 +996,7 @@ function ContentSection({
                     <span className="hidden sm:inline">{t.locked ? "解锁" : "锁定"}</span>
                   </button>
                   <button
-                    onClick={() => onRemove(t)}
+                    onClick={() => removeTopic(t)}
                     className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
                     aria-label="删除主题"
                   >
@@ -1007,6 +1008,7 @@ function ContentSection({
             {topics.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">暂无主题</p>}
           </div>
         </div>
+        )
       ) : loading ? (
         <Spinner />
       ) : (
@@ -1049,6 +1051,8 @@ function ContentSection({
           {posts.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">暂无回复</p>}
         </div>
       )}
+
+      <Pager page={page} pages={pages} total={total} onChange={setPage} />
 
       <Dialog open={!!editTopic} onOpenChange={(v) => !v && setEditTopic(null)}>
         <DialogContent className="sm:max-w-[640px]">
@@ -1969,17 +1973,21 @@ function GroupsSection() {
 }
 
 function MembersSection({
-  users,
   me,
   onUpdate,
-  onReload,
 }: {
-  users: User[]
   me: User
-  onUpdate: (u: User, p: { groupId?: number; status?: string }) => void
-  onReload: () => void | Promise<void>
+  onUpdate: (u: User, p: { groupId?: number; status?: string }) => Promise<void>
 }) {
   const toast = useToast()
+  const size = 20
+  const [users, setUsers] = useState<User[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [q, setQ] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [reloadKey, setReloadKey] = useState(0)
+  const pages = Math.max(1, Math.ceil(total / size))
   const [resetUser, setResetUser] = useState<User | null>(null)
   const [password, setPassword] = useState("")
   const [saving, setSaving] = useState(false)
@@ -2000,6 +2008,40 @@ function MembersSection({
       .catch(() => setGroups([]))
   }, [])
 
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ page: String(page), size: String(size) })
+      if (q.trim()) params.set("q", q.trim())
+      api<{ items: User[]; total: number }>(`/admin/users?${params.toString()}`)
+        .then((d) => {
+          if (!alive) return
+          setUsers(d.items || [])
+          setTotal(d.total || 0)
+        })
+        .catch(() => alive && setUsers([]))
+        .finally(() => alive && setLoading(false))
+    }, 220)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [page, q, reloadKey])
+
+  function reload() {
+    setReloadKey((k) => k + 1)
+  }
+
+  async function updateMember(u: User, patch: { groupId?: number; status?: string }) {
+    try {
+      await onUpdate(u, patch)
+      reload()
+    } catch (e: any) {
+      toast.error(e.message || "操作失败")
+    }
+  }
+
   async function createMember(e: React.FormEvent) {
     e.preventDefault()
     setCreating(true)
@@ -2018,7 +2060,7 @@ function MembersSection({
       toast.success(`成员 ${createForm.nickname || createForm.username} 已创建`)
       setCreateOpen(false)
       setCreateForm({ username: "", nickname: "", email: "", password: "", qq: "", groupId: createForm.groupId })
-      await onReload()
+      reload()
     } catch (e: any) {
       toast.error(e.message || "创建失败")
     } finally {
@@ -2034,7 +2076,7 @@ function MembersSection({
       await api(`/admin/users/${editUser.id}`, { method: "PUT", json: editForm })
       toast.success("成员资料已更新")
       setEditUser(null)
-      await onReload()
+      reload()
     } catch (e: any) {
       toast.error(e.message || "保存失败")
     } finally {
@@ -2047,7 +2089,7 @@ function MembersSection({
     try {
       await api(`/admin/users/${u.id}`, { method: "DELETE" })
       toast.success("成员已删除")
-      await onReload()
+      reload()
     } catch (e: any) {
       toast.error(e.message || "删除失败")
     }
@@ -2070,9 +2112,21 @@ function MembersSection({
   }
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-[13px] text-muted-foreground">共 {users.length} 位成员</p>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
+            placeholder="搜索用户名、昵称或邮箱"
+            className="h-9 pl-9 text-[13px]"
+          />
+        </div>
+        <span className="shrink-0 text-xs text-muted-foreground">共 {total} 位成员</span>
         <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
           <Plus className="size-3.5" /> 新增成员
         </Button>
@@ -2084,7 +2138,11 @@ function MembersSection({
         <span>加入时间</span>
         <span className="text-right">操作</span>
       </div>
+      {loading ? (
+        <Spinner />
+      ) : (
       <div className="divide-y divide-border">
+        {users.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">没有找到成员</p>}
         {users.map((u) => (
           <div
             key={u.id}
@@ -2114,7 +2172,7 @@ function MembersSection({
               <span className="w-12 shrink-0 text-[11px] text-muted-foreground md:hidden">用户组</span>
               <select
                 value={u.groupId || u.group?.id || 0}
-                onChange={(e) => onUpdate(u, { groupId: Number(e.target.value) })}
+                onChange={(e) => updateMember(u, { groupId: Number(e.target.value) })}
                 disabled={u.id === me.id}
                 className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-[13px] disabled:opacity-60 md:w-full md:px-1.5"
               >
@@ -2159,7 +2217,7 @@ function MembersSection({
                 size="sm"
                 className="h-8 flex-1 rounded-lg px-2 text-[12px] md:flex-none md:px-2.5"
                 disabled={u.id === me.id}
-                onClick={() => onUpdate(u, { status: u.status === "active" ? "banned" : "active" })}
+                onClick={() => updateMember(u, { status: u.status === "active" ? "banned" : "active" })}
               >
                 {u.status === "active" ? "禁用" : "启用"}
               </Button>
@@ -2176,8 +2234,10 @@ function MembersSection({
             </div>
           </div>
         ))}
-        {users.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">暂无成员</p>}
       </div>
+      )}
+
+      <Pager page={page} pages={pages} total={total} onChange={setPage} unit="位" />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-[540px]">
@@ -2331,27 +2391,40 @@ function MembersSection({
 
 function ReportsSection() {
   const toast = useToast()
+  const size = 20
   const [status, setStatus] = useState("open")
   const [items, setItems] = useState<Report[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
-
-  const load = useCallback(() => {
-    setLoading(true)
-    api<Paged<Report>>(`/admin/reports?status=${status}&size=50`)
-      .then((d) => setItems(d.items || []))
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false))
-  }, [status])
+  const [reloadKey, setReloadKey] = useState(0)
+  const pages = Math.max(1, Math.ceil(total / size))
 
   useEffect(() => {
-    load()
-  }, [load])
+    let alive = true
+    setLoading(true)
+    api<Paged<Report>>(`/admin/reports?status=${status}&page=${page}&size=${size}`)
+      .then((d) => {
+        if (!alive) return
+        setItems(d.items || [])
+        setTotal(d.total || 0)
+      })
+      .catch(() => alive && setItems([]))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
+    }
+  }, [status, page, reloadKey])
+
+  function reload() {
+    setReloadKey((k) => k + 1)
+  }
 
   async function act(id: number, next: "resolved" | "dismissed") {
     try {
       await api(`/admin/reports/${id}`, { method: "PUT", json: { status: next } })
-      setItems((prev) => prev.filter((x) => x.id !== id))
       toast.success(next === "resolved" ? "已标记为已处理" : "已忽略该举报")
+      reload()
     } catch (e: any) {
       toast.error(e.message || "操作失败")
     }
@@ -2361,8 +2434,8 @@ function ReportsSection() {
     if (!window.confirm("确定删除这条举报记录吗？删除后不会影响被举报内容。")) return
     try {
       await api(`/admin/reports/${r.id}`, { method: "DELETE" })
-      setItems((prev) => prev.filter((x) => x.id !== r.id))
       toast.success("举报记录已删除")
+      reload()
     } catch (e: any) {
       toast.error(e.message || "删除失败")
     }
@@ -2379,7 +2452,10 @@ function ReportsSection() {
         ].map((t) => (
           <button
             key={t.key}
-            onClick={() => setStatus(t.key)}
+            onClick={() => {
+              setStatus(t.key)
+              setPage(1)
+            }}
             className={cn(
               "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
               status === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -2388,6 +2464,7 @@ function ReportsSection() {
             {t.label}
           </button>
         ))}
+        <span className="ml-auto text-xs text-muted-foreground">{total} 条</span>
       </div>
       {loading ? (
         <Spinner />
@@ -2438,6 +2515,7 @@ function ReportsSection() {
           ))}
         </div>
       )}
+      <Pager page={page} pages={pages} total={total} onChange={setPage} />
     </div>
   )
 }
@@ -3452,25 +3530,35 @@ type DeletionRequest = {
 
 function DeletionRequestsSection() {
   const toast = useToast()
+  const size = 20
+  const [view, setView] = useState<"open" | "handled">("open")
   const [items, setItems] = useState<DeletionRequest[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState<number | null>(null)
-
-  async function load() {
-    setLoading(true)
-    try {
-      const res = await api<{ items: DeletionRequest[] }>("/admin/deletion-requests")
-      setItems(res.items || [])
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "加载失败")
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [reloadKey, setReloadKey] = useState(0)
+  const pages = Math.max(1, Math.ceil(total / size))
 
   useEffect(() => {
-    load()
-  }, [])
+    let alive = true
+    setLoading(true)
+    api<{ items: DeletionRequest[]; total: number }>(`/admin/deletion-requests?status=${view}&page=${page}&size=${size}`)
+      .then((res) => {
+        if (!alive) return
+        setItems(res.items || [])
+        setTotal(res.total || 0)
+      })
+      .catch((err) => alive && toast.error(err instanceof Error ? err.message : "加载失败"))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
+    }
+  }, [view, page, reloadKey, toast])
+
+  function reload() {
+    setReloadKey((k) => k + 1)
+  }
 
   async function act(id: number, action: "approve" | "reject") {
     if (action === "approve" && !window.confirm("确定批准注销吗？该用户身份将被匿名化，全部登录被吊销，此操作不可恢复。")) {
@@ -3480,7 +3568,7 @@ function DeletionRequestsSection() {
     try {
       await api(`/admin/deletion-requests/${id}`, { method: "POST", json: { action } })
       toast.success(action === "approve" ? "已批准并执行注销" : "已驳回申请")
-      await load()
+      reload()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "操作失败")
     } finally {
@@ -3488,24 +3576,48 @@ function DeletionRequestsSection() {
     }
   }
 
-  if (loading) return <Spinner />
-
-  const pending = items.filter((i) => i.status === "open")
-  const handled = items.filter((i) => i.status !== "open")
-
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">注销审核</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">共 {items.length} 条申请，{pending.length} 条待审批。</p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          共 {total} 条{view === "open" ? "待审批申请" : "历史记录"}。
+        </p>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 rounded-lg border border-border p-0.5">
+            {[
+              { key: "open" as const, label: "待审批" },
+              { key: "handled" as const, label: "历史记录" },
+            ].map((t) => (
+              <button
+                key={t.key}
+                onClick={() => {
+                  setView(t.key)
+                  setPage(1)
+                }}
+                className={cn(
+                  "rounded-md px-2.5 py-1.5 text-[12px] transition-colors",
+                  view === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <Button variant="outline" size="sm" onClick={reload}>
+            刷新
+          </Button>
         </div>
-        <Button variant="outline" size="sm" onClick={load}>刷新</Button>
       </div>
 
-      {pending.length > 0 ? (
+      {loading ? (
+        <Spinner />
+      ) : items.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          {view === "open" ? "暂无待审批的注销申请。" : "暂无历史记录。"}
+        </p>
+      ) : view === "open" ? (
         <div className="space-y-3">
-          {pending.map((r) => (
+          {items.map((r) => (
             <div key={r.id} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -3530,26 +3642,21 @@ function DeletionRequestsSection() {
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">暂无待审批的注销申请。</p>
-      )}
-
-      {handled.length > 0 && (
-        <div>
-          <h3 className="mb-2 text-sm font-medium text-muted-foreground">历史记录</h3>
-          <div className="space-y-2">
-            {handled.map((r) => (
-              <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
-                <div className="flex items-center gap-2">
-                  <UserAvatar user={r.user} className="size-6" />
-                  <span>{r.user?.nickname || `UID ${r.userId}`}</span>
-                  <Badge variant={r.status === "approved" ? "secondary" : "outline"}>{r.status === "approved" ? "已注销" : "已驳回"}</Badge>
-                </div>
-                <span className="text-xs text-muted-foreground">{r.handledAt ? new Date(r.handledAt).toLocaleString() : ""}</span>
+        <div className="space-y-2">
+          {items.map((r) => (
+            <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+              <div className="flex items-center gap-2">
+                <UserAvatar user={r.user} className="size-6" />
+                <span>{r.user?.nickname || `UID ${r.userId}`}</span>
+                <Badge variant={r.status === "approved" ? "secondary" : "outline"}>{r.status === "approved" ? "已注销" : "已驳回"}</Badge>
               </div>
-            ))}
-          </div>
+              <span className="text-xs text-muted-foreground">{r.handledAt ? new Date(r.handledAt).toLocaleString() : ""}</span>
+            </div>
+          ))}
         </div>
       )}
+
+      <Pager page={page} pages={pages} total={total} onChange={setPage} />
     </div>
   )
 }
