@@ -24,6 +24,7 @@ const (
 	VersionPending   = "pending"
 	VersionPublished = "published"
 	VersionRejected  = "rejected"
+	VersionArchived  = "archived"
 
 	ModeClient = "client"
 	ModeHub    = "hub"

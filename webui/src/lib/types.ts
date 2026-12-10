@@ -416,7 +416,7 @@ export interface AppCenterAppVersionRecord {
   downloadUrl: string
   sha256: string
   changelog: string
-  status: "pending" | "published" | "rejected"
+  status: "pending" | "published" | "rejected" | "archived"
   reviewNote: string
   reviewedAt?: string
   publishedAt?: string

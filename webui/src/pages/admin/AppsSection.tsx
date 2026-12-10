@@ -44,6 +44,12 @@ const APP_STATUS: Record<string, { label: string; tone: string }> = {
   rejected: { label: "未通过", tone: "text-destructive" },
   archived: { label: "已归档", tone: "text-muted-foreground" },
 }
+const VERSION_STATUS: Record<string, { label: string; tone: string }> = {
+  pending: { label: "待审核", tone: "text-amber-600 dark:text-amber-400" },
+  published: { label: "已发布", tone: "text-emerald-600 dark:text-emerald-400" },
+  rejected: { label: "未通过", tone: "text-destructive" },
+  archived: { label: "已下架", tone: "text-muted-foreground" },
+}
 const DEV_STATUS: Record<string, { label: string; tone: string }> = {
   pending: { label: "待审核", tone: "text-amber-600 dark:text-amber-400" },
   approved: { label: "已认证", tone: "text-emerald-600 dark:text-emerald-400" },
@@ -103,6 +109,19 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
       toast.success(next.featured ? "已设为推荐" : "已取消推荐")
     } catch (error: any) {
       toast.error(error.message || "更新推荐状态失败")
+    } finally {
+      setSaving("")
+    }
+  }
+
+  async function archiveVersion(app: AppCenterAppRecord, version: NonNullable<AppCenterAppRecord["versions"]>[number]) {
+    setSaving(`archive-${version.id}`)
+    try {
+      await api(`${BASE}/admin/apps/${app.id}/versions/${version.id}/archive`, { method: "PUT" })
+      toast.success(`已下架 v${version.version}`)
+      await load()
+    } catch (error: any) {
+      toast.error(error.message || "下架版本失败")
     } finally {
       setSaving("")
     }
@@ -222,6 +241,28 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
                           /{app.slug} · {app.owner?.nickname || app.owner?.username || "未知作者"} · {numberShort(app.downloads)} 下载
                         </p>
                         <p className="mt-1.5 break-words text-xs text-muted-foreground">{app.summary}</p>
+                        {app.versions && app.versions.length > 0 && (
+                          <div className="mt-2 space-y-1">
+                            {app.versions.map((version) => (
+                              <div key={version.id} className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                                <span className="font-mono">v{version.version}</span>
+                                <span className={VERSION_STATUS[version.status]?.tone || ""}>{VERSION_STATUS[version.status]?.label || version.status}</span>
+                                {(version.status === "published" || version.status === "rejected") && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-6 px-2 text-[11px]"
+                                    disabled={saving === `archive-${version.id}`}
+                                    onClick={() => archiveVersion(app, version)}
+                                  >
+                                    下架
+                                  </Button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className={`grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap ${app.status === "published" ? "grid-cols-2" : "grid-cols-1"}`}>
                         <Button

@@ -208,6 +208,34 @@ func TestHubDeveloperPublishReviewAndDownload(t *testing.T) {
 	if published != 2 {
 		t.Fatalf("published versions = %d", published)
 	}
+
+	var v100 AppVersion
+	if err := db.Where("app_id = ? AND version = ?", app.ID, "1.0.0").First(&v100).Error; err != nil {
+		t.Fatal(err)
+	}
+	rec = request(t, svc, adminRT, http.MethodPut, fmt.Sprintf("/admin/apps/%d/versions/%d/archive", app.ID, v100.ID), nil)
+	responseData(t, rec)
+	if err := db.First(&v100, v100.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if v100.Status != VersionArchived {
+		t.Fatalf("archived status = %s", v100.Status)
+	}
+	again := request(t, svc, adminRT, http.MethodPut, fmt.Sprintf("/admin/apps/%d/versions/%d/archive", app.ID, v100.ID), nil)
+	if again.Code != http.StatusConflict {
+		t.Fatalf("re-archive status = %d", again.Code)
+	}
+	db.Model(&AppVersion{}).Where("app_id = ? AND status = ?", app.ID, VersionPublished).Count(&published)
+	if published != 1 {
+		t.Fatalf("published versions after archive = %d", published)
+	}
+	catalog = responseData(t, request(t, svc, publicRT, http.MethodGet, "/hub/catalog", nil))
+	if items := catalog["items"].([]any); len(items) != 1 || items[0].(map[string]any)["latestVersion"] != "1.1.0" {
+		t.Fatalf("catalog after archive = %+v", items)
+	}
+	if gone := request(t, svc, memberRT, http.MethodGet, "/apps/tide-minimal/download?version=1.0.0", nil); gone.Code != http.StatusNotFound {
+		t.Fatalf("archived download = %d", gone.Code)
+	}
 }
 
 func TestClientModeIsReadOnlyAndRequiresHub(t *testing.T) {

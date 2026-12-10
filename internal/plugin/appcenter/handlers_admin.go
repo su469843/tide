@@ -362,6 +362,42 @@ func (s *service) adminReviewVersion(w http.ResponseWriter, req *http.Request, r
 	plugin.OK(w, map[string]any{"status": nextStatus})
 }
 
+func (s *service) adminArchiveVersion(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {
+	appID, ok := pathID(w, req, "id")
+	if !ok {
+		return
+	}
+	versionID, ok := pathID(w, req, "versionId")
+	if !ok {
+		return
+	}
+	db := s.DB(runtime)
+	var app App
+	if err := db.First(&app, appID).Error; err != nil {
+		plugin.Fail(w, http.StatusNotFound, "应用不存在")
+		return
+	}
+	var release AppVersion
+	if err := db.Where("id = ? AND app_id = ?", versionID, app.ID).First(&release).Error; err != nil {
+		plugin.Fail(w, http.StatusNotFound, "版本不存在")
+		return
+	}
+	if release.Status == VersionArchived {
+		plugin.Fail(w, http.StatusConflict, "版本已下架")
+		return
+	}
+	if release.Status == VersionPending {
+		plugin.Fail(w, http.StatusConflict, "待审版本请先完成审核")
+		return
+	}
+	if err := db.Model(&AppVersion{}).Where("id = ?", release.ID).Update("status", VersionArchived).Error; err != nil {
+		plugin.Fail(w, http.StatusInternalServerError, "版本下架失败")
+		return
+	}
+	trackAudit(db, currentUser(runtime).ID, "appcenter.version.archive", "appcenter_app", app.ID, "下架版本 "+release.Version)
+	plugin.OK(w, map[string]any{"status": VersionArchived})
+}
+
 func pathID(w http.ResponseWriter, req *http.Request, name string) (uint, bool) {
 	value, err := strconv.ParseUint(chi.URLParam(req, name), 10, 64)
 	if err != nil || value == 0 {

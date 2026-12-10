@@ -20,7 +20,7 @@ import (
 
 const (
 	ID             = "app-center"
-	Version        = "0.1.0"
+	Version        = "0.13.5"
 	NavigationPath = "/apps"
 
 	ConfigMode              = "mode"
@@ -139,6 +139,7 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}", func(w http.ResponseWriter, req *http.Request) { s.adminUpdateApp(w, req, runtime) })
 		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/review", func(w http.ResponseWriter, req *http.Request) { s.adminReviewApp(w, req, runtime) })
 		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/versions/{versionId}/review", func(w http.ResponseWriter, req *http.Request) { s.adminReviewVersion(w, req, runtime) })
+		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/versions/{versionId}/archive", func(w http.ResponseWriter, req *http.Request) { s.adminArchiveVersion(w, req, runtime) })
 	})
 
 	return r
