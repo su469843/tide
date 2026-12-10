@@ -12,7 +12,7 @@
 - 管理后台：内容、版块、成员、互动、主题、应用中心、行为验证、缓存、URL 跳转与系统设置
 - 首装向导 `/install`，支持 SQLite / MySQL / PostgreSQL
 - 单文件部署：前端构建产物通过 `//go:embed` 打进二进制
-- 内置主题库（潮汐 / 暖阳）与 JS 运行时插件（单 ZIP 热安装），默认无外部服务依赖
+- 内置主题库（潮汐）与 JS 运行时插件（单 ZIP 热安装），默认无外部服务依赖
 - 服务端 SEO 与 SPA 路由级 title、description、canonical、Open Graph、JSON-LD
 - 明暗双主题，极简黑白排版与响应式布局，SQLite 开箱即用
 

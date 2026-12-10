@@ -8,8 +8,6 @@ import (
 const (
 	// TideID identifies the original monochrome theme.
 	TideID = DefaultID
-	// WarmID identifies the warm variant of the Tide token system.
-	WarmID = "warm"
 )
 
 var tideLightTokens = Tokens{
@@ -70,43 +68,13 @@ var builtinDefinitions = []Definition{
 		Dark:        tideDarkTokens,
 		Defaults:    map[string]any{"radius": "0.75rem"},
 	},
-	{
-		ID:          WarmID,
-		Name:        "暖阳",
-		Source:      SourceBuiltin,
-		Description: "基于潮汐语义令牌的暖色阅读方案，保留熟悉的社区布局。",
-		Light: withOverrides(tideLightTokens, Tokens{
-			"background":         "#fffdf8",
-			"foreground":         "#241a12",
-			"primary":            "#8a4b2a",
-			"primary-foreground": "#ffffff",
-			"border":             "#eadfd2",
-		}),
-		Dark: withOverrides(tideDarkTokens, Tokens{
-			"background":         "#17110d",
-			"foreground":         "#f6eee6",
-			"primary":            "#e5b48a",
-			"primary-foreground": "#1a120c",
-			"border":             "#3a2c23",
-		}),
-		Defaults: map[string]any{"radius": "1rem"},
-	},
 }
 
 var builtinByID = map[string]Definition{
 	TideID: builtinDefinitions[0],
-	WarmID: builtinDefinitions[1],
 }
 
 var radiusPattern = regexp.MustCompile(`^(0|([0-9]+(\.[0-9]+)?|\.[0-9]+)(px|rem|em))$`)
-
-func withOverrides(base, overrides Tokens) Tokens {
-	tokens := cloneTokens(base)
-	for name, value := range overrides {
-		tokens[name] = value
-	}
-	return tokens
-}
 
 func normalizeRadius(value any, fallback string) string {
 	radius, ok := value.(string)

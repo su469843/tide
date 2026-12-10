@@ -215,8 +215,8 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 ## 主题与插件
 
-- 主题是编译进二进制的 Go 注册表，内置 `tide`、`warm`；公共主题只下发当前主题，不暴露其他主题令牌。
-- `PUT /api/admin/themes` body：`{ "activeId": "warm", "configs": { "warm": { "radius": "0.75rem" } } }`。未知主题回退 `tide`，非法圆角值会被拒绝。
+- 主题是编译进二进制的 Go 注册表，内置 `tide`；公共主题只下发当前主题，不暴露其他主题令牌。
+- `PUT /api/admin/themes` body：`{ "activeId": "tide", "configs": { "tide": { "radius": "0.75rem" } } }`。未知主题回退 `tide`，非法圆角值会被拒绝。
 - 后台「已安装插件」只展示系统组件与应用中心入口，以及运行时热安装的 JS 插件（`manifest.json` + `main.js`）；编译期功能模块内聚为核心能力，不作为插件出现。接口统一为 `/api/plugins/{id}/*`，响应包裹 `{ok,data}` 或 `{ok,error}`；停用插件后路由直接返回 404。详见 `docs/PLUGINS.md`。
 - 运行时插件管理（需 `apps.manage`）：`GET /api/admin/plugins/runtime` 列表，`POST /api/admin/plugins/runtime` 单字段 `file` 上传 ZIP 包并热安装，`DELETE /api/admin/plugins/runtime/{id}` 停用。
 - `GET /api/site` 返回的 `plugins` 字段列出已启用的运行时插件 ID，供前端按需展示扩展入口。

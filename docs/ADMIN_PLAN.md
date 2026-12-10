@@ -60,7 +60,7 @@
 
 ### 3.1 当前实现
 
-前台主题由编译期 Go 注册表提供，内置 `tide` 与 `warm`。每个主题声明名称、描述、light/dark 语义 CSS 令牌、默认配置和可选圆角；未知主题回退 `tide`。后台通过 `/api/admin/themes` 读取目录并启用主题，前台从 `/api/site` 的 `activeTheme` 直接应用令牌。
+前台主题由编译期 Go 注册表提供，内置 `tide`。每个主题声明名称、描述、light/dark 语义 CSS 令牌、默认配置和可选圆角；未知主题回退 `tide`。后台通过 `/api/admin/themes` 读取目录并启用主题，前台从 `/api/site` 的 `activeTheme` 直接应用令牌。
 
 | 设置键 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
