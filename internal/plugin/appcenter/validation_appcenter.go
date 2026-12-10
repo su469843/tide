@@ -137,3 +137,15 @@ func versionNumbers(value string) [3]int {
 	}
 	return out
 }
+
+// tideVersionCompatible reports whether the running Tide version satisfies the
+// declared [min, max] range. Empty bounds are treated as open.
+func tideVersionCompatible(min, max string) bool {
+	if min != "" && compareVersion(Version, min) < 0 {
+		return false
+	}
+	if max != "" && compareVersion(Version, max) > 0 {
+		return false
+	}
+	return true
+}

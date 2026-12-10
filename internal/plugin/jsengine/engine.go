@@ -3,6 +3,8 @@ package jsengine
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dop251/goja"
 )
@@ -62,8 +66,10 @@ func LoadDir(dir string) (*Plugin, error) {
 }
 
 // InstallZip validates a single ZIP package, compiles the entry script, then
-// persists manifest.json and assets under root/<id>. Any validation failure
-// happens before files are written, so a bad package never touches the disk.
+// persists manifest.json and assets under root/<id>. Validation and compilation
+// happen before any file is written; the payload is staged in a temp directory
+// and swapped in with a rename so a failed install never leaves a half-written
+// plugin behind or corrupts the currently running copy.
 func InstallZip(root string, data []byte) (*Plugin, error) {
 	if len(data) == 0 {
 		return nil, errors.New("插件包为空")
@@ -121,10 +127,24 @@ func InstallZip(root string, data []byte) (*Plugin, error) {
 	if err != nil {
 		return nil, fmt.Errorf("脚本编译失败: %w", err)
 	}
-	dir := filepath.Join(root, manifest.ID)
+
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return nil, err
+	}
+	staging, err := os.MkdirTemp(root, ".staging-")
+	if err != nil {
+		return nil, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = os.RemoveAll(staging)
+		}
+	}()
+
 	for name, content := range files {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		if !strings.HasPrefix(path, dir+string(os.PathSeparator)) {
+		path := filepath.Join(staging, filepath.FromSlash(name))
+		if !strings.HasPrefix(path, staging+string(os.PathSeparator)) {
 			return nil, errors.New("插件包包含非法路径")
 		}
 		if err := writeFileAtomic(path, content); err != nil {
@@ -135,10 +155,36 @@ func InstallZip(root string, data []byte) (*Plugin, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := writeFileAtomic(filepath.Join(dir, manifestFileName), normalized); err != nil {
+	if err := writeFileAtomic(filepath.Join(staging, manifestFileName), normalized); err != nil {
 		return nil, err
 	}
+
+	final := filepath.Join(root, manifest.ID)
+	var backup string
+	if _, statErr := os.Stat(final); statErr == nil {
+		backup = final + ".bak-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+		if err := os.Rename(final, backup); err != nil {
+			return nil, err
+		}
+	}
+	if err := os.Rename(staging, final); err != nil {
+		if backup != "" {
+			_ = os.Rename(backup, final)
+		}
+		return nil, err
+	}
+	committed = true
+	if backup != "" {
+		_ = os.RemoveAll(backup)
+	}
 	return New(manifest, prog), nil
+}
+
+// SHA256Hex returns the lowercase hex SHA-256 digest of data. It lets the
+// install path verify an uploaded package against a previously published hash.
+func SHA256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 func safeZipPath(name string) bool {

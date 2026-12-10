@@ -205,10 +205,10 @@ function handle(req) {
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/api/admin/plugins/runtime` | 列出运行时插件及启用状态 |
-| `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，单个字段 `file` 为 ZIP 包；校验清单、防路径穿越、编译脚本后落盘并立即启用 |
+| `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，`file` 为 ZIP 包，可选 `sha256` 用于校验包摘要；校验清单、防路径穿越、编译脚本后原子落盘（临时目录 + rename）并立即启用 |
 | `DELETE` | `/api/admin/plugins/runtime/{id}` | 停用并注销运行时插件，保留磁盘文件以便恢复 |
 
-ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员在后台「应用中心 → 已安装插件」上传安装、启停与卸载。
+ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员在后台「应用中心 → 已安装插件」上传安装、启停与卸载。上传时若提供 `sha256`，服务端会先核对包摘要，不匹配则拒绝安装；响应返回 `{ manifest, sha256 }` 便于记录。
 
 ## 插件 API 版本与兼容承诺
 

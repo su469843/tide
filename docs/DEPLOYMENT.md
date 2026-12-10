@@ -165,7 +165,7 @@ mv -f /opt/tide/tide.new /opt/tide/tide
 systemctl restart tide
 ```
 
-升级前备份数据目录。数据库结构由 `AutoMigrate` 自动补齐，回滚只需换回旧二进制与旧数据库。
+升级前备份数据目录。数据库结构由 `AutoMigrate` 自动补齐，回滚只需换回旧二进制与旧数据库。使用 `scripts/deploy-remote.sh` 部署时，替换后会轮询 `/api/readyz`，连续失败则自动回滚到 `tide.pre-deploy-<时间戳>` 并重启。
 
 ## SQLite 备份
 
@@ -173,9 +173,21 @@ systemctl restart tide
 # 一次性快照
 sqlite3 /opt/tide/data/tide.db ".backup '/opt/backup/tide-$(date +%F).db'"
 
-# 推荐：使用脚本，同时备份数据库与附件，并按份数自动清理
+# 推荐：使用脚本，备份数据库、附件、配置/插件/主题，并生成校验和
 ./scripts/backup.sh /opt/tide /opt/backup 14
 ```
+
+`backup.sh` 会产出 `tide-<时间戳>.db`、`tide-uploads-<时间戳>.tar.gz`、`tide-data-<时间戳>.tar.gz`（含 `config.json`、`plugins/`、`themes/`）以及 `tide-<时间戳>.sha256` 校验清单，并按保留份数清理旧备份。
+
+恢复时先停止服务，再按时间戳回放：
+
+```bash
+pm2 stop tide
+./scripts/restore.sh /opt/backup 20260101-030000 /opt/tide
+pm2 start tide
+```
+
+`restore.sh` 会先用校验清单验证完整性，再恢复数据库、附件与配置/插件/主题。
 
 在线备份请使用 `.backup`，不要直接复制正在写入的数据库文件。
 SQLite 默认已开启 WAL 与 busy_timeout，读写可并发，备份期间无需停站。

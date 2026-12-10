@@ -19,6 +19,7 @@ export function PluginsSection() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState("")
   const [zip, setZip] = useState<File | null>(null)
+  const [sha256, setSha256] = useState("")
   const [installing, setInstalling] = useState(false)
 
   async function load() {
@@ -43,11 +44,13 @@ export function PluginsSection() {
     }
     const form = new FormData()
     form.append("file", zip)
+    if (sha256.trim()) form.append("sha256", sha256.trim())
     setInstalling(true)
     try {
       await api("/admin/plugins/runtime", { method: "POST", body: form })
       toast.success("插件已安装并启用")
       setZip(null)
+      setSha256("")
       await load()
       await refreshSite()
     } catch (error: any) {
@@ -115,6 +118,17 @@ export function PluginsSection() {
           <Label htmlFor="plugin-zip">插件 ZIP 包</Label>
           <Input id="plugin-zip" type="file" accept=".zip,application/zip" onChange={(event) => setZip(event.target.files?.[0] ?? null)} />
           <p className="text-[11px] leading-relaxed text-muted-foreground">包内默认入口为 main.js；解压上限 8MB，文件数上限 128。</p>
+        </div>
+        <div className="mt-3 space-y-1.5">
+          <Label htmlFor="plugin-sha256">SHA-256（可选）</Label>
+          <Input
+            id="plugin-sha256"
+            value={sha256}
+            onChange={(event) => setSha256(event.target.value)}
+            placeholder="下载页提供的 64 位摘要，用于校验包完整性"
+            className="font-mono text-xs"
+            maxLength={64}
+          />
         </div>
         <Button size="sm" className="mt-3 w-full sm:w-auto" disabled={installing || !zip} onClick={install}>
           {installing ? "安装中…" : "安装并启用"}

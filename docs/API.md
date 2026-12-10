@@ -29,6 +29,7 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查，返回 `{"status":"up"}` |
+| GET | `/api/readyz` | 就绪检查，验证数据库连通性与上传目录可写；异常返回 503 |
 | GET | `/api/install/status` | `{"installed":bool}` |
 | POST | `/api/install/test` | 测试数据库连接 |
 | POST | `/api/install/run` | 执行安装 |

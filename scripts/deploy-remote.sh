@@ -23,7 +23,7 @@ REMOTE_SRC="${TIDE_REMOTE_SRC:-/opt/tide-build}"
 REMOTE_APP="${TIDE_REMOTE_APP:-/opt/tide}"
 PM2_APP="${PM2_APP:-tide}"
 PORT="${TIDE_PORT:-22}"
-HEALTH_URL="${TIDE_HEALTH_URL:-http://127.0.0.1:3910/api/health}"
+HEALTH_URL="${TIDE_HEALTH_URL:-http://127.0.0.1:3910/api/readyz}"
 
 SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=accept-new)
 if [ -n "${TIDE_SSH_KEY:-}" ]; then
@@ -89,23 +89,36 @@ go build -trimpath -ldflags "-s -w" -o "$REMOTE_SRC/tide" .
 EOF
 fi
 
-"${SSH_CMD[@]}" "$TIDE_HOST" bash -s <<EOF
+"${SSH_CMD[@]}" "$TIDE_HOST" REMOTE_APP="$REMOTE_APP" PM2_APP="$PM2_APP" HEALTH_URL="$HEALTH_URL" BUILD_OUT="$REMOTE_SRC/tide" bash -s <<'EOF'
 set -euo pipefail
-stamp=\$(date +%Y%m%d-%H%M%S)
+stamp=$(date +%Y%m%d-%H%M%S)
+rollback=""
 if [ -f "$REMOTE_APP/tide" ]; then
-    cp "$REMOTE_APP/tide" "$REMOTE_APP/tide.pre-deploy-\$stamp"
+    rollback="$REMOTE_APP/tide.pre-deploy-$stamp"
+    cp "$REMOTE_APP/tide" "$rollback"
 fi
-install -m 0755 "$REMOTE_SRC/tide" "$REMOTE_APP/tide"
+install -m 0755 "$BUILD_OUT" "$REMOTE_APP/tide"
 cd "$REMOTE_APP"
 pm2 restart "$PM2_APP" --update-env >/dev/null
-sleep 2
-pm2 status "$PM2_APP"
-if command -v wget >/dev/null 2>&1; then
-    wget -qO- "$HEALTH_URL"
-else
-    curl -fsS "$HEALTH_URL"
+pm2 status "$PM2_APP" || true
+
+ready=0
+for _ in $(seq 1 20); do
+    if wget -qO- "$HEALTH_URL" >/dev/null 2>&1; then ready=1; break; fi
+    if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then ready=1; break; fi
+    sleep 1
+done
+
+if [ "$ready" != "1" ]; then
+    echo "健康检查失败：$HEALTH_URL" >&2
+    if [ -n "$rollback" ] && [ -f "$rollback" ]; then
+        echo "回滚到 $rollback" >&2
+        install -m 0755 "$rollback" "$REMOTE_APP/tide"
+        pm2 restart "$PM2_APP" --update-env >/dev/null || true
+    fi
+    exit 1
 fi
-echo
+echo "health ok: $HEALTH_URL"
 EOF
 
 echo "部署完成：$TIDE_HOST $REMOTE_APP"

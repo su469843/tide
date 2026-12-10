@@ -175,6 +175,10 @@ func (s *service) download(w http.ResponseWriter, req *http.Request, runtime *pl
 		plugin.Fail(w, http.StatusNotFound, "下载地址不可用")
 		return
 	}
+	if !tideVersionCompatible(release.MinTideVersion, release.MaxTideVersion) {
+		plugin.Fail(w, http.StatusConflict, "该版本与当前 Tide 版本不兼容")
+		return
+	}
 	_ = db.Model(&App{}).Where("id = ?", app.ID).UpdateColumn("downloads", gorm.Expr("downloads + ?", 1)).Error
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, req, release.DownloadURL, http.StatusFound)

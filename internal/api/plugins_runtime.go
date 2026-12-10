@@ -53,6 +53,11 @@ func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "读取插件包失败")
 		return
 	}
+	computed := jsengine.SHA256Hex(data)
+	if expected := strings.ToLower(strings.TrimSpace(r.FormValue("sha256"))); expected != "" && expected != computed {
+		fail(w, http.StatusBadRequest, "插件包 SHA-256 校验失败")
+		return
+	}
 	p, err := jsengine.InstallZip(s.pluginDir, data)
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
@@ -70,7 +75,7 @@ func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "插件启用失败")
 		return
 	}
-	ok(w, p.Manifest())
+	ok(w, map[string]any{"manifest": p.Manifest(), "sha256": computed})
 }
 
 // updateRuntimePlugin enables or disables an installed ZIP plugin without
