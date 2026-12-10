@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Tide 远端一键部署：本地打包未推送提交 → 传到服务器源码目录 → 编译 → 备份旧二进制 → 热替换 → 重启 PM2 → 健康检查。
+# 依赖：本地 git；服务器源码目录（默认 /opt/tide-build）与运行目录（默认 /opt/tide）已就绪，PM2 管理目标进程。
+#
+# 用法：
+#   TIDE_HOST=root@example.com \
+#   TIDE_REMOTE_SRC=/opt/tide-build TIDE_REMOTE_APP=/opt/tide PM2_APP=tide \
+#   ./scripts/deploy-remote.sh
+#
+# 可选环境变量：
+#   TIDE_PORT         SSH 端口，默认 22
+#   TIDE_SSH_KEY      SSH 私钥路径（ssh -i）
+#   TIDE_BRANCH       部署分支，默认 main
+#   TIDE_SKIP_BUILD   设为 1 时跳过打包与编译，仅替换/重启现有二进制
+#   TIDE_HEALTH_URL   健康检查地址，默认 http://127.0.0.1:3910/api/health
+set -euo pipefail
+
+: "${TIDE_HOST:?需设置 TIDE_HOST，例如 TIDE_HOST=root@1.2.3.4}"
+
+BRANCH="${TIDE_BRANCH:-main}"
+REMOTE_SRC="${TIDE_REMOTE_SRC:-/opt/tide-build}"
+REMOTE_APP="${TIDE_REMOTE_APP:-/opt/tide}"
+PM2_APP="${PM2_APP:-tide}"
+PORT="${TIDE_PORT:-22}"
+HEALTH_URL="${TIDE_HEALTH_URL:-http://127.0.0.1:3910/api/health}"
+
+SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=accept-new)
+if [ -n "${TIDE_SSH_KEY:-}" ]; then
+    SSH_OPTS+=(-i "$TIDE_SSH_KEY")
+fi
+
+SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$SRC_DIR"
+
+if [ "${TIDE_SKIP_BUILD:-0}" != "1" ]; then
+    if ! git rev-parse --verify "origin/$BRANCH" >/dev/null 2>&1; then
+        echo "错误：本地缺少 origin/$BRANCH，无法计算增量提交" >&2
+        exit 1
+    fi
+    base="$(git rev-parse "origin/$BRANCH")"
+    send_bundle=0
+    if [ "$(git rev-parse HEAD)" != "$base" ]; then
+        send_bundle=1
+    fi
+
+    if [ "$send_bundle" = "1" ]; then
+        bundle="/tmp/tide-deploy-$$.bundle"
+        remote_bundle="$REMOTE_SRC/.deploy-$$.bundle"
+        trap 'rm -f "$bundle"' EXIT
+        git bundle create "$bundle" "$base..HEAD" >/dev/null
+        scp "${SSH_OPTS[@]}" "$bundle" "$TIDE_HOST:$remote_bundle"
+    fi
+
+    ssh "${SSH_OPTS[@]}" "$TIDE_HOST" bash -s <<EOF
+set -euo pipefail
+cd "$REMOTE_SRC"
+if [ "$send_bundle" = "1" ]; then
+    git fetch -q "$remote_bundle" "$BRANCH":refs/heads/_deploy
+    git checkout -q -B "$BRANCH" _deploy
+    rm -f "$remote_bundle"
+    if git remote get-url gitea >/dev/null 2>&1; then
+        git push -q gitea "$BRANCH":"$BRANCH"
+    fi
+fi
+export PATH=/usr/local/go/bin:\$PATH
+export GOTOOLCHAIN=local GOFLAGS=-mod=mod CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+export GOPROXY=https://goproxy.cn,direct GOSUMDB=off
+( cd webui && npm ci --no-audit --no-fund && npm run build )
+go build -trimpath -ldflags "-s -w" -o "$REMOTE_SRC/tide" .
+EOF
+fi
+
+ssh "${SSH_OPTS[@]}" "$TIDE_HOST" bash -s <<EOF
+set -euo pipefail
+stamp=\$(date +%Y%m%d-%H%M%S)
+if [ -f "$REMOTE_APP/tide" ]; then
+    cp "$REMOTE_APP/tide" "$REMOTE_APP/tide.pre-deploy-\$stamp"
+fi
+install -m 0755 "$REMOTE_SRC/tide" "$REMOTE_APP/tide"
+cd "$REMOTE_APP"
+pm2 restart "$PM2_APP" --update-env >/dev/null
+sleep 2
+pm2 status "$PM2_APP"
+if command -v wget >/dev/null 2>&1; then
+    wget -qO- "$HEALTH_URL"
+else
+    curl -fsS "$HEALTH_URL"
+fi
+echo
+EOF
+
+echo "部署完成：$TIDE_HOST $REMOTE_APP"
