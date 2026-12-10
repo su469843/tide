@@ -927,7 +927,7 @@ function ContentSection({ cats }: { cats: Category[] }) {
       </div>
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
+        <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
@@ -939,7 +939,7 @@ function ContentSection({ cats }: { cats: Category[] }) {
             className="h-9 pl-9 text-[13px]"
           />
         </div>
-        <span className="shrink-0 text-xs text-muted-foreground">{total} 条</span>
+        <span className="text-xs text-muted-foreground sm:ml-auto">{total} 条</span>
       </div>
 
       {tab === "topics" ? (
@@ -2114,7 +2114,7 @@ function MembersSection({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
+        <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
@@ -2126,7 +2126,7 @@ function MembersSection({
             className="h-9 pl-9 text-[13px]"
           />
         </div>
-        <span className="shrink-0 text-xs text-muted-foreground">共 {total} 位成员</span>
+        <span className="text-xs text-muted-foreground sm:ml-auto">共 {total} 位成员</span>
         <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
           <Plus className="size-3.5" /> 新增成员
         </Button>
@@ -2604,7 +2604,7 @@ function AuditSection() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
+        <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
@@ -2635,7 +2635,7 @@ function AuditSection() {
           <option value="tag">标签</option>
           <option value="emoji">表情</option>
         </select>
-        <span className="shrink-0 text-xs text-muted-foreground">{total} 条记录</span>
+        <span className="text-xs text-muted-foreground sm:ml-auto">{total} 条记录</span>
       </div>
 
       {loading ? (

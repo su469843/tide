@@ -78,7 +78,7 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
           )}
           {topic.locked && <Lock className="size-3.5" />}
         </div>
-        <h3 className="feed-title mt-1.5 text-[17px] font-semibold leading-[1.5] tracking-[0.01em]">{topic.title}</h3>
+        <h3 className="feed-title mt-1.5 truncate text-[17px] font-semibold leading-[1.5] tracking-[0.01em]" title={topic.title}>{topic.title}</h3>
         {excerpt && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{excerpt}</p>}
         {topic.tags && topic.tags.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">

@@ -117,8 +117,8 @@ export function MediaSection() {
         ))}
       </div>
 
-      <div className="flex flex-col gap-2.5 rounded-xl border border-border p-3 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
+      <div className="flex flex-col gap-2.5 rounded-xl border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
@@ -185,7 +185,7 @@ export function MediaSection() {
           size="sm"
           onClick={cleanup}
           disabled={cleaning || summary.unused === 0}
-          className="h-9 rounded-lg px-3 text-[12px]"
+          className="h-9 shrink-0 rounded-lg px-3 text-[12px] sm:ml-auto"
         >
           <Trash2 className="size-3.5" /> {cleaning ? "清理中…" : `清理未关联`}
         </Button>
