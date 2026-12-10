@@ -48,6 +48,14 @@ This file records user instructions, preferences, and teachings for reference in
   - 图片压缩、邮件模板、WHOIS、音乐搜索已改为 `plugins/tide_*` 运行时 JS 插件（0.13.4 起），构建不再需要 `-tags official`；`go:embed` 会首启释放到 `data/plugins/`（已存在不覆盖），也可手动复制或上传 ZIP。
   - 本机到 Gitea 的 SSH 22/443 被封，HTTPS 匿名只读；推送须在生产服务器执行：本机 `git bundle create` 后 scp 到服务器，在其 `/tmp/bbs_push_*` 克隆中 fetch bundle，再用 `GIT_SSH_COMMAND` 指定 `/root/.ssh/liuhe_deploy`、远端名 `gitea` 推送 main。
 
+- Date: 2026-12-10
+- Context: Discovered by Agent while wiring remote deploy for Tide 0.13.5
+- Category: Operations & Deployment
+- Instructions:
+  - 远端一键部署：`scripts/deploy-remote.sh`，环境变量 `TIDE_HOST`、`TIDE_PORT`、`TIDE_SSHPASS_FILE`（或 `TIDE_SSH_KEY`）、`TIDE_REMOTE_SRC=/opt/tide-build`、`TIDE_REMOTE_APP=/opt/tide`、`PM2_APP=tide`，直接运行即可完成打包→传包→编译→备份→替换→重启→健康检查。
+  - 服务器 `/opt/tide-build` 的 Git 远程名是 `origin`（不是 `gitea`）；该目录执行 `git push origin` 可能因缺 `/root/.ssh/liuhe_deploy` 私钥失败，脚本会告警但不中断部署。
+  - 服务器推送 Gitea 仍走 `/tmp/tidepush` 克隆 + `GIT_SSH_COMMAND='ssh -i /root/.ssh/liuhe_deploy' git push gitea`；`/opt/tide-build` 与 Gitea 不一致时用 bundle fetch 后 `git reset --hard` 对齐。
+
 ### Pending / Deferred
 
 - Date: 2026-12-09
