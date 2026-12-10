@@ -55,6 +55,7 @@ if [ "${TIDE_SKIP_BUILD:-0}" != "1" ]; then
         send_bundle=1
     fi
 
+    remote_bundle=""
     if [ "$send_bundle" = "1" ]; then
         bundle="/tmp/tide-deploy-$$.bundle"
         remote_bundle="$REMOTE_SRC/.deploy-$$.bundle"
@@ -76,8 +77,8 @@ if [ "$send_bundle" = "1" ]; then
     elif git remote get-url gitea >/dev/null 2>&1; then
         push_remote=gitea
     fi
-    if [ -n "$push_remote" ]; then
-        git push -q "$push_remote" "$BRANCH":"$BRANCH" || echo "warn: 推送 $push_remote 失败，已跳过（不影响本次部署）" >&2
+    if [ -n "\$push_remote" ]; then
+        git push -q "\$push_remote" "$BRANCH":"$BRANCH" || echo "warn: 推送 \$push_remote 失败，已跳过（不影响本次部署）" >&2
     fi
 fi
 export PATH=/usr/local/go/bin:\$PATH
