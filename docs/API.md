@@ -54,7 +54,7 @@ MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`�
 | --- | --- |
 | `installed` | 是否已完成安装 |
 | `theme` | 品牌、悬浮菜单、信息流配图、暗色动画等共享主题配置 |
-| `activeTheme` | 当前主题 `{id,name,description,light,dark,config}`，前台据此应用 CSS 令牌 |
+| `activeTheme` | 当前主题 `{id,name,description,source,version,author,light,dark,config,css?}`，前台据此应用 CSS 令牌与可选样式 |
 | `pluginNav` | 已启用插件声明的公开导航 `{pluginId,label,path,icon}` |
 | `security` | `enabled` 与 `login/register/topic/post` 场景开关；`enabled=false` 时服务端完全跳过验证 |
 | `seo` | 默认标题、描述、关键词、分享图、Twitter 账号与全局 noindex |
@@ -162,6 +162,8 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | PUT | `/api/admin/security` | 保存行为验证策略，立即清理站点配置缓存 |
 | GET | `/api/admin/themes` | 官方主题目录、当前主题与各主题配置 |
 | PUT | `/api/admin/themes` | 启用主题或保存 `activeId`、`configs` |
+| POST | `/api/admin/themes/reload` | 重新扫描 `data/themes`，返回目录与校验失败列表 `errors` |
+| POST | `/api/admin/themes/install` | 上传主题包（multipart `file`，zip），安装到 `data/themes/<id>` 并热加载 |
 | GET | `/api/admin/update` | 检查 Gitea 正式版本更新 |
 | POST | `/api/checkin` | 手动签到，body 可带 `captchaToken`；自动模式返回已结算状态 |
 | GET | `/api/admin/interactions` | 互动统计、签到配置、任务与最近签到 |

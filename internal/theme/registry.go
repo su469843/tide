@@ -5,37 +5,62 @@ import "strings"
 // DefaultID is the stable ID of the fallback theme.
 const DefaultID = "tide"
 
+const (
+	// SourceBuiltin marks themes compiled into the binary.
+	SourceBuiltin = "builtin"
+	// SourceExternal marks themes loaded from data/themes at runtime.
+	SourceExternal = "external"
+)
+
 // Tokens maps semantic CSS custom-property names, without the leading "--",
 // to their values.
 type Tokens map[string]string
 
-// Definition describes a built-in theme and its public configuration schema.
+// Definition describes a theme and its public configuration schema.
 type Definition struct {
 	ID          string         `json:"id"`
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
+	Version     string         `json:"version,omitempty"`
+	Author      string         `json:"author,omitempty"`
+	Homepage    string         `json:"homepage,omitempty"`
+	License     string         `json:"license,omitempty"`
+	Source      string         `json:"source,omitempty"`
 	Light       Tokens         `json:"light"`
 	Dark        Tokens         `json:"dark"`
 	Defaults    map[string]any `json:"defaults"`
+	// CSS holds an optional stylesheet bundled with an external theme. It is
+	// applied only for the active theme and is never part of the public catalog.
+	CSS string `json:"-"`
 }
 
-// Catalog returns every built-in theme in a stable display order. Returned
-// definitions are detached copies and can be safely modified by callers.
+// Catalog returns every theme (built-in first, then external sorted by ID) in a
+// stable display order. Returned definitions are detached copies and can be
+// safely modified by callers.
 func Catalog() []Definition {
-	catalog := make([]Definition, len(builtinDefinitions))
+	builtins := make([]Definition, len(builtinDefinitions))
 	for i, definition := range builtinDefinitions {
-		catalog[i] = cloneDefinition(definition)
+		builtins[i] = cloneDefinition(definition)
+	}
+	externals := externalSnapshot()
+	catalog := make([]Definition, 0, len(builtins)+len(externals))
+	catalog = append(catalog, builtins...)
+	for _, definition := range externals {
+		catalog = append(catalog, cloneDefinition(definition))
 	}
 	return catalog
 }
 
-// Lookup finds a built-in theme by ID. IDs are trimmed and case-insensitive.
+// Lookup finds a theme by ID. IDs are trimmed and case-insensitive. Built-in
+// themes take precedence over external ones sharing the same ID.
 func Lookup(id string) (Definition, bool) {
-	definition, ok := builtinByID[normalizeID(id)]
-	if !ok {
-		return Definition{}, false
+	if definition, ok := builtinByID[normalizeID(id)]; ok {
+		return cloneDefinition(definition), true
 	}
-	return cloneDefinition(definition), true
+	if definition, ok := externalLookup(normalizeID(id)); ok {
+		return cloneDefinition(definition), true
+	}
+	return Definition{}, false
 }
 
 // Resolve finds a theme by ID, falling back to Tide for an unknown ID.
@@ -51,9 +76,9 @@ func Resolve(id string) Definition {
 // Unsupported keys are omitted and radius values are normalized to safe CSS
 // lengths. An unknown theme ID returns Tide defaults without applying overrides.
 func Config(id string, stored map[string]any) map[string]any {
-	definition, ok := builtinByID[normalizeID(id)]
+	definition, ok := Lookup(id)
 	if !ok {
-		definition = builtinByID[DefaultID]
+		definition, _ = Lookup(DefaultID)
 		stored = nil
 	}
 

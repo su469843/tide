@@ -25,6 +25,7 @@ import (
 	"github.com/hk0/tide/internal/plugin/jsengine"
 	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
+	themeRegistry "github.com/hk0/tide/internal/theme"
 	"github.com/hk0/tide/webui"
 )
 
@@ -118,6 +119,7 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 		panic(err)
 	}
 	s.loadRuntimePlugins()
+	s.loadThemePackages()
 	s.refreshEmoji()
 	s.initCache()
 	return s
@@ -135,6 +137,13 @@ func (s *Server) loadRuntimePlugins() {
 		if err := s.plugins.Register(p.Build()); err != nil {
 			slog.Error("运行时插件注册失败", "id", p.Manifest().ID, "err", err)
 		}
+	}
+}
+
+// loadThemePackages registers runtime theme packages from data/themes.
+func (s *Server) loadThemePackages() {
+	if err := themeRegistry.LoadExternal(filepath.Join(config.Dir, "themes")); err != nil {
+		slog.Error("运行时主题加载失败", "err", err)
 	}
 }
 
@@ -278,6 +287,8 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermContent)).Delete("/admin/links/{id}", s.adminDeleteLink)
 				adm.With(perm(store.PermTheme)).Get("/admin/themes", s.adminThemes)
 				adm.With(perm(store.PermTheme)).Put("/admin/themes", s.updateThemes)
+				adm.With(perm(store.PermTheme)).Post("/admin/themes/reload", s.reloadThemes)
+				adm.With(perm(store.PermTheme)).Post("/admin/themes/install", s.installTheme)
 				adm.With(perm(store.PermTheme)).Get("/admin/theme", s.adminTheme)
 				adm.With(perm(store.PermTheme)).Put("/admin/theme", s.updateTheme)
 				adm.With(perm(store.PermContent)).Post("/admin/categories", s.createCategory)

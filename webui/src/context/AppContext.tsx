@@ -56,6 +56,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [site?.activeTheme, dark])
 
   useEffect(() => {
+    const id = "tide-theme-css"
+    const css = site?.activeTheme?.css || ""
+    let style = document.getElementById(id) as HTMLStyleElement | null
+    if (!css) {
+      style?.remove()
+      return
+    }
+    if (!style) {
+      style = document.createElement("style")
+      style.id = id
+      document.head.appendChild(style)
+    }
+    style.textContent = css
+  }, [site?.activeTheme?.css])
+
+  useEffect(() => {
     const href = site?.theme?.icon
     if (!href) return
     let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']")

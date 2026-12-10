@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react"
-import { ArrowRight, Check, Palette, Settings2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ArrowRight, Check, Palette, RefreshCw, Settings2, Upload } from "lucide-react"
 import { api } from "@/lib/api"
-import type { ThemeCatalogResponse } from "@/lib/types"
+import type { ThemeCatalogResponse, ThemeDefinition } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Button } from "@/components/ui/button"
@@ -21,10 +21,54 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
   const toast = useToast()
   const [data, setData] = useState<ThemeCatalogResponse | null>(null)
   const [saving, setSaving] = useState("")
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     api<ThemeCatalogResponse>("/admin/themes").then(setData).catch((e) => toast.error(e.message || "加载主题失败"))
   }, [])
+
+  async function reload() {
+    setSaving("reload")
+    try {
+      const next = await api<ThemeCatalogResponse>("/admin/themes/reload", { method: "POST" })
+      setData(next)
+      await refreshSite()
+      if (next.errors && next.errors.length > 0) {
+        toast.error(`已扫描，${next.errors.length} 个主题包未通过校验`)
+      } else {
+        toast.success("已重新扫描主题目录")
+      }
+    } catch (e: any) {
+      toast.error(e.message || "扫描主题失败")
+    } finally {
+      setSaving("")
+    }
+  }
+
+  async function install(file: File) {
+    setUploading(true)
+    try {
+      const form = new FormData()
+      form.append("file", file)
+      const result = await api<{ theme: ThemeDefinition; catalog: ThemeCatalogResponse; errors?: string[] }>(
+        "/admin/themes/install",
+        { method: "POST", body: form },
+      )
+      setData(result.catalog)
+      await refreshSite()
+      if (result.errors && result.errors.length > 0) {
+        toast.error(`主题已安装，${result.errors.length} 个主题包未通过校验`)
+      } else {
+        toast.success(`已安装主题「${result.theme.name}」`)
+      }
+    } catch (e: any) {
+      toast.error(e.message || "安装主题失败")
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ""
+    }
+  }
 
   async function save(request: { activeId?: string; themeId?: string; config?: { radius?: string } }, key: string) {
     setSaving(key)
@@ -44,6 +88,42 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
 
   return (
     <div className="max-w-4xl space-y-5">
+      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-4">
+        <Palette className="size-5 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">主题包</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            内置主题随程序发布；第三方主题以主题包（zip，含 theme.json）放入 data/themes 或在此上传，无需重新编译。
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={saving === "reload" || uploading} onClick={reload} className="h-9 rounded-lg px-3 text-[13px]">
+            <RefreshCw className={saving === "reload" ? "size-3.5 animate-spin" : "size-3.5"} /> 重新扫描
+          </Button>
+          <Button disabled={uploading} onClick={() => fileRef.current?.click()} className="h-9 rounded-lg px-3 text-[13px]">
+            <Upload className="size-3.5" /> {uploading ? "安装中…" : "上传主题包"}
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".zip,application/zip"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) void install(file)
+            }}
+          />
+        </div>
+      </section>
+
+      {data.errors && data.errors.length > 0 && (
+        <ul className="space-y-1 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-[12px] text-destructive">
+          {data.errors.map((message, index) => (
+            <li key={index} className="break-words [overflow-wrap:anywhere]">{message}</li>
+          ))}
+        </ul>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2">
         {data.items.map((theme) => {
           const active = data.activeId === theme.id
@@ -70,6 +150,11 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
               <div className="p-4">
                 <div className="flex items-center gap-2">
                   <h2 className="text-[15px] font-semibold">{theme.name}</h2>
+                  {theme.source === "external" && (
+                    <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
+                      第三方{theme.version ? ` · v${theme.version}` : ""}
+                    </span>
+                  )}
                   {active && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
                       <Check className="size-3" /> 当前启用
@@ -77,6 +162,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                   )}
                 </div>
                 <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-muted-foreground">{theme.description}</p>
+                {theme.author && <p className="mt-1 text-[11px] text-muted-foreground">作者：{theme.author}</p>}
                 <div className="mt-4 flex items-end gap-2">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <Label className="text-xs">圆角风格</Label>

@@ -140,12 +140,16 @@ export interface ActiveTheme {
   id: string
   name: string
   description: string
+  source?: "builtin" | "external"
+  version?: string
+  author?: string
   light: Record<string, string>
   dark: Record<string, string>
+  css?: string
   config: { radius?: string }
 }
 
-export interface ThemeDefinition extends Omit<ActiveTheme, "config"> {
+export interface ThemeDefinition extends Omit<ActiveTheme, "config" | "css"> {
   defaults: { radius?: string }
 }
 
@@ -153,6 +157,7 @@ export interface ThemeCatalogResponse {
   items: ThemeDefinition[]
   activeId: string
   configs: Record<string, { radius?: string }>
+  errors?: string[]
 }
 
 export interface PluginNavigation {

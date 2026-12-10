@@ -1,0 +1,13 @@
+/* 可选样式：仅在启用该主题时注入，用于令牌无法覆盖的细节。 */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-image: radial-gradient(circle at 50% 0%, var(--secondary) 0%, transparent 55%);
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}

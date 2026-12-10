@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "aurora",
+  "name": "极光",
+  "version": "1.0.0",
+  "author": "your-name",
+  "homepage": "https://example.com/aurora",
+  "license": "MIT",
+  "description": "低饱和蓝紫的极光配色，夜间阅读护眼，适合长时间浏览。",
+  "radius": "0.9rem",
+  "tokens": {
+    "light": {
+      "background": "#f7fbff",
+      "foreground": "#0f1b26",
+      "primary": "#3a6ea5",
+      "primary-foreground": "#ffffff",
+      "secondary": "#eef4fb",
+      "muted": "#eef4fb",
+      "muted-foreground": "#5b6b7a",
+      "border": "#dbe6f1",
+      "coral": "#e5484d"
+    },
+    "dark": {
+      "background": "#0c1220",
+      "foreground": "#e8f0fb",
+      "primary": "#7fb0e0",
+      "primary-foreground": "#0a1018",
+      "secondary": "#141c2e",
+      "muted": "#141c2e",
+      "muted-foreground": "#9fb0c4",
+      "border": "#25324a",
+      "coral": "#ff6b7a"
+    }
+  },
+  "css": "theme.css"
+}

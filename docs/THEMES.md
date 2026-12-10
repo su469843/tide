@@ -2,11 +2,16 @@
 
 界面采用极简的黑白阅读流：纯白／纯黑底、发丝线分隔、单列 720px 版心、顶部 60px 固定导航、移动端底部 dock。视觉语言参考了开源主题 [naigoucn/bang](https://github.com/naigoucn/bang)，并在 shadcn/ui 组件体系上实现。
 
-所有颜色、圆角、字体通过 CSS 变量集中管理，组件只使用语义化工具类。当前主题由编译期 Go Registry 提供，内置 `tide` 与 `warm`，后台可在线预览、启用并调整圆角。
+所有颜色、圆角、字体通过 CSS 变量集中管理，组件只使用语义化工具类。
+
+主题分两类：
+
+- **内置主题**：编译进二进制，位于 `internal/theme/builtins.go`，目前有 `tide` 与 `warm`。
+- **主题包**：运行时可装载，放在 `data/themes/<id>/`，由后台「主题外观」在线预览、启用与上传安装，**无需重新编译**。
 
 ## 令牌位置
 
-主题令牌定义在 `internal/theme/builtins.go`，由 `/api/site` 下发并经 `AppContext` 写入根元素；`webui/src/index.css` 提供无主题时的默认令牌与安全回退：
+主题令牌由 `/api/site` 下发并经 `AppContext` 写入根元素；`webui/src/index.css` 提供无主题时的默认令牌与安全回退：
 
 ```css
 :root {
@@ -38,9 +43,9 @@
 }
 ```
 
-`@theme inline` 把变量映射为 Tailwind 工具类，例如 `bg-background`、`text-muted-foreground`、`border-border`、`bg-primary`。
+`@theme inline` 把变量映射为 Tailwind 工具类，例如 `bg-background`、`text-muted-foreground`、`border-border`、`bg-primary`。组件中只使用语义类、不写死色值，主题切换才能整体生效。
 
-组件中只使用语义类，不写死色值，主题切换才能整体生效。
+主题包可选附带一份 `theme.css`，仅在启用该主题时注入到页面 `<head>`，用于令牌覆盖不到的细节（字体、背景纹理、选区颜色等）。
 
 ## 排版与节奏
 
@@ -66,59 +71,78 @@
 
 断点：`md`（768px）以上显示完整顶栏与页脚，以下显示玻璃质感的底部 dock；版心在移动端保持单列，仅收窄边距。
 
-## 交互细节
-
-- 信息流悬停：整行浅灰底，标题出现 1px 下划线。
-- 过渡统一使用 `cubic-bezier(0.22, 0.8, 0.22, 1)`，时长 0.2–0.28s。
-- `prefers-reduced-motion` 下关闭入场动画与悬停过渡。
-- 搜索支持 `Ctrl/⌘ + K` 唤起。
-
 ## 暗色模式
 
 - `html` 上的 `dark` 类触发 `@custom-variant dark`。
 - `AppContext` 把用户选择写入 `localStorage["tide-theme"]`，无记录时跟随系统 `prefers-color-scheme`。
+- 主题为 `light` 与 `dark` 各提供一套完整令牌，切换时整站同步。
 - 新增组件优先使用语义类，其次才用 `dark:` 变体。
 
-## 内置主题清单
+## 主题包格式（推荐）
 
-| ID | 名称 | 风格 | 默认圆角 |
-| --- | --- | --- | --- |
-| `tide` | 潮汐 | 黑白阅读流，克制高对比 | `0.75rem` |
-| `warm` | 暖阳 | 暖白纸张与棕橙强调 | `1rem` |
+一个主题包就是一个目录（或一个 zip），最小结构：
 
-每个主题定义 `light` 与 `dark` 两套完整的语义令牌：`background`、`foreground`、`card`、`primary`、`primary-foreground`、`secondary`、`muted`、`muted-foreground`、`border`、`ring`、`coral`。缺省值由 Registry 归一化，未知主题回退 `tide`。
+```
+aurora/
+├── theme.json     # 必需
+└── theme.css      # 可选，字段 css 指向它
+```
 
-## 新增一套主题
+`theme.json` 示例（完整可运行版本见仓库 `examples/themes/aurora/`）：
 
-1. 在 `internal/theme/builtins.go` 的注册表中追加 `theme.Definition`：
-
-```go
+```json
 {
-    ID:          "forest",
-    Name:        "森林",
-    Description: "低饱和绿色强调，适合长时间阅读。",
-    Light: theme.Tokens{
-        "background": "#fbfdf9",
-        "foreground": "#142016",
-        "primary": "#2f6b45",
-        "primary-foreground": "#ffffff",
-        "border": "#dce8df",
-        "coral": "#d9534f",
-    },
-    Dark: theme.Tokens{
-        "background": "#0d1510",
-        "foreground": "#eef6ef",
-        "primary": "#8fca9f",
-        "primary-foreground": "#102016",
-        "border": "#25342a",
-        "coral": "#ff6b7a",
-    },
-    Defaults: map[string]any{"radius": "0.75rem"},
+  "schemaVersion": 1,
+  "id": "aurora",
+  "name": "极光",
+  "version": "1.0.0",
+  "author": "your-name",
+  "homepage": "https://example.com/aurora",
+  "license": "MIT",
+  "description": "低饱和蓝紫的极光配色，夜间阅读护眼。",
+  "radius": "0.9rem",
+  "tokens": {
+    "light": { "background": "#f7fbff", "primary": "#3a6ea5" },
+    "dark": { "background": "#0c1220", "primary": "#7fb0e0" }
+  },
+  "css": "theme.css"
 }
 ```
 
-2. 在 `internal/theme/registry_test.go` 补充令牌完整性与未知主题回退测试。
-3. 构建后主题自动出现在 `/api/admin/themes`；管理员启用后，`/api/site` 的 `activeTheme` 会下发新令牌。
-4. 圆角配置由 `site.theme_configs` 保存，非法 CSS 值会被拒绝。
+### 字段说明
 
-主题只覆盖视觉令牌，不包含业务逻辑。功能差异应进入核心或插件。外部 `data/themes` 主题包仍是后续规划，当前不接受运行时主题代码。
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 2–32 位小写字母、数字、`-` 或 `_`，大小写会被归一化为小写；不能与内置主题（`tide`、`warm`）重名 |
+| `name` | 是 | 展示名称，最长 64 字 |
+| `description` | 否 | 一句话介绍，最长 500 字 |
+| `version` / `author` / `homepage` / `license` | 否 | 展示与溯源信息 |
+| `tokens.light` / `tokens.dark` | 否 | 只需覆盖想改的令牌，缺省项自动回退到 `tide` |
+| `radius` 或 `defaults.radius` | 否 | 默认圆角，仅接受 `0` 或带 `px/rem/em` 的数值，默认 `0.75rem` |
+| `css` | 否 | 指向包内样式文件的相对路径，文件不超过 256KB |
+
+### 可覆盖的语义令牌
+
+`background`、`foreground`、`card`、`card-foreground`、`popover`、`popover-foreground`、`primary`、`primary-foreground`、`secondary`、`secondary-foreground`、`muted`、`muted-foreground`、`accent`、`accent-foreground`、`destructive`、`destructive-foreground`、`border`、`input`、`ring`、`coral`、`surface`。
+
+列表之外的令牌名会被忽略；单个值超过 96 字符或包含 `; { } < > \`、`url(`、`expression(`、`javascript:` 时会被丢弃并回退到默认值。`theme.css` 内禁止 `<script`、`javascript:`、`expression(` 与 `@import`。
+
+## 安装与启用主题包
+
+三种方式任选：
+
+1. **后台上传（最省事）**：进入后台「主题外观」，点「上传主题包」选择 zip。zip 可直接把 `theme.json` 放在根目录，也可包一层同名文件夹，系统会自动剥离。安装后立即出现在列表，点「启用」即可。
+2. **手工放入**：把主题目录复制到 `data/themes/<id>/`，进入后台点「重新扫描」。
+3. **开发时**：把 `examples/themes/aurora` 复制到 `data/themes/aurora`，改完 `theme.json`／`theme.css` 后在后台点「重新扫描」即可热更新，无需重启。
+
+启用后，`/api/site` 的 `activeTheme` 会下发该主题的令牌、配置与可选样式；前端自动切换并注入 `theme.css`。单个主题包校验失败只会被跳过并在后台提示，不影响其它主题与站点运行。
+
+## 新增内置主题
+
+内置主题适合随版本一起分发的官方配色，需要重新编译：
+
+1. 在 `internal/theme/builtins.go` 的 `builtinDefinitions` 追加 `theme.Definition`，并把 `Source` 设为 `SourceBuiltin`。
+2. 在 `internal/theme/registry_test.go` 补充令牌完整性与回退测试。
+3. 构建后主题自动出现在 `/api/admin/themes`，启用逻辑与主题包一致。
+
+主题只覆盖视觉令牌与可选样式，不包含业务逻辑。功能差异应进入核心或插件；运行时主题不执行任何脚本代码。

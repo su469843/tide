@@ -64,6 +64,7 @@ var builtinDefinitions = []Definition{
 	{
 		ID:          TideID,
 		Name:        "Tide",
+		Source:      SourceBuiltin,
 		Description: "延续潮汐的黑白阅读体验，保持清晰、克制的内容层次。",
 		Light:       tideLightTokens,
 		Dark:        tideDarkTokens,
@@ -72,6 +73,7 @@ var builtinDefinitions = []Definition{
 	{
 		ID:          WarmID,
 		Name:        "暖阳",
+		Source:      SourceBuiltin,
 		Description: "基于潮汐语义令牌的暖色阅读方案，保留熟悉的社区布局。",
 		Light: withOverrides(tideLightTokens, Tokens{
 			"background":         "#fffdf8",

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -190,11 +191,16 @@ func activeThemeID(db *gorm.DB) string {
 func readActiveTheme(db *gorm.DB) map[string]any {
 	id := activeThemeID(db)
 	definition := themeRegistry.Resolve(id)
-	return map[string]any{
+	out := map[string]any{
 		"id": id, "name": definition.Name, "description": definition.Description,
+		"source": definition.Source, "version": definition.Version, "author": definition.Author,
 		"light": definition.Light, "dark": definition.Dark,
 		"config": themeRegistry.Config(id, readThemeConfigs(db)[id]),
 	}
+	if definition.CSS != "" {
+		out["css"] = definition.CSS
+	}
+	return out
 }
 
 func adminThemeCatalog(db *gorm.DB) map[string]any {
@@ -249,4 +255,56 @@ func (s *Server) updateThemes(w http.ResponseWriter, r *http.Request) {
 	s.audit(currentUser(r).ID, "theme.select", "theme", 0, "更新主题选择或独立配置")
 	s.invalidateSite()
 	ok(w, adminThemeCatalog(db))
+}
+
+const maxThemeUploadBytes = 4 << 20
+
+func (s *Server) reloadThemes(w http.ResponseWriter, r *http.Request) {
+	err := themeRegistry.ReloadExternal()
+	s.invalidateSite()
+	data := adminThemeCatalog(s.DB())
+	data["errors"] = themeLoadErrors(err)
+	ok(w, data)
+}
+
+func (s *Server) installTheme(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxThemeUploadBytes+(1<<20))
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		fail(w, http.StatusBadRequest, "请选择要上传的主题包（zip）")
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxThemeUploadBytes+1))
+	if err != nil || len(data) == 0 {
+		fail(w, http.StatusBadRequest, "读取主题包失败")
+		return
+	}
+	definition, installErr := themeRegistry.InstallZip(themeRegistry.ExternalDir(), data)
+	s.invalidateSite()
+	if definition.ID == "" {
+		fail(w, http.StatusBadRequest, installErr.Error())
+		return
+	}
+	s.audit(currentUser(r).ID, "theme.install", "theme", 0, "安装主题 "+definition.ID)
+	result := map[string]any{
+		"theme":   definition,
+		"catalog": adminThemeCatalog(s.DB()),
+		"errors":  themeLoadErrors(installErr),
+	}
+	ok(w, result)
+}
+
+func themeLoadErrors(err error) []string {
+	if err == nil {
+		return []string{}
+	}
+	parts := strings.Split(err.Error(), "\n")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
