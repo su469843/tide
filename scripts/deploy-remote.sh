@@ -77,7 +77,7 @@ if [ "$send_bundle" = "1" ]; then
         push_remote=gitea
     fi
     if [ -n "$push_remote" ]; then
-        git push -q "$push_remote" "$BRANCH":"$BRANCH"
+        git push -q "$push_remote" "$BRANCH":"$BRANCH" || echo "warn: 推送 $push_remote 失败，已跳过（不影响本次部署）" >&2
     fi
 fi
 export PATH=/usr/local/go/bin:\$PATH
