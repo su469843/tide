@@ -70,8 +70,14 @@ if [ "$send_bundle" = "1" ]; then
     git fetch -q "$remote_bundle" "$BRANCH":refs/heads/_deploy
     git checkout -q -B "$BRANCH" _deploy
     rm -f "$remote_bundle"
-    if git remote get-url gitea >/dev/null 2>&1; then
-        git push -q gitea "$BRANCH":"$BRANCH"
+    push_remote=""
+    if git remote get-url origin >/dev/null 2>&1; then
+        push_remote=origin
+    elif git remote get-url gitea >/dev/null 2>&1; then
+        push_remote=gitea
+    fi
+    if [ -n "$push_remote" ]; then
+        git push -q "$push_remote" "$BRANCH":"$BRANCH"
     fi
 fi
 export PATH=/usr/local/go/bin:\$PATH
