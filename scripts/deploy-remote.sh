@@ -10,6 +10,7 @@
 # 可选环境变量：
 #   TIDE_PORT         SSH 端口，默认 22
 #   TIDE_SSH_KEY      SSH 私钥路径（ssh -i）
+#   TIDE_SSHPASS_FILE 密码文件路径（无密钥时用 sshpass -f 读取）
 #   TIDE_BRANCH       部署分支，默认 main
 #   TIDE_SKIP_BUILD   设为 1 时跳过打包与编译，仅替换/重启现有二进制
 #   TIDE_HEALTH_URL   健康检查地址，默认 http://127.0.0.1:3910/api/health
@@ -27,6 +28,17 @@ HEALTH_URL="${TIDE_HEALTH_URL:-http://127.0.0.1:3910/api/health}"
 SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=accept-new)
 if [ -n "${TIDE_SSH_KEY:-}" ]; then
     SSH_OPTS+=(-i "$TIDE_SSH_KEY")
+fi
+
+SSH_CMD=(ssh "${SSH_OPTS[@]}")
+SCP_CMD=(scp -P "$PORT" -o StrictHostKeyChecking=accept-new)
+if [ -n "${TIDE_SSH_KEY:-}" ]; then
+    SCP_CMD=("${SCP_CMD[@]}" -i "$TIDE_SSH_KEY")
+fi
+if [ -n "${TIDE_SSHPASS_FILE:-}" ]; then
+    command -v sshpass >/dev/null 2>&1 || { echo "错误：未安装 sshpass" >&2; exit 1; }
+    SSH_CMD=(sshpass -f "$TIDE_SSHPASS_FILE" "${SSH_CMD[@]}")
+    SCP_CMD=(sshpass -f "$TIDE_SSHPASS_FILE" "${SCP_CMD[@]}")
 fi
 
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,11 +59,11 @@ if [ "${TIDE_SKIP_BUILD:-0}" != "1" ]; then
         bundle="/tmp/tide-deploy-$$.bundle"
         remote_bundle="$REMOTE_SRC/.deploy-$$.bundle"
         trap 'rm -f "$bundle"' EXIT
-        git bundle create "$bundle" "$base..HEAD" >/dev/null
-        scp "${SSH_OPTS[@]}" "$bundle" "$TIDE_HOST:$remote_bundle"
+        git bundle create "$bundle" "$base..$BRANCH" >/dev/null
+        "${SCP_CMD[@]}" "$bundle" "$TIDE_HOST:$remote_bundle"
     fi
 
-    ssh "${SSH_OPTS[@]}" "$TIDE_HOST" bash -s <<EOF
+    "${SSH_CMD[@]}" "$TIDE_HOST" bash -s <<EOF
 set -euo pipefail
 cd "$REMOTE_SRC"
 if [ "$send_bundle" = "1" ]; then
@@ -70,7 +82,7 @@ go build -trimpath -ldflags "-s -w" -o "$REMOTE_SRC/tide" .
 EOF
 fi
 
-ssh "${SSH_OPTS[@]}" "$TIDE_HOST" bash -s <<EOF
+"${SSH_CMD[@]}" "$TIDE_HOST" bash -s <<EOF
 set -euo pipefail
 stamp=\$(date +%Y%m%d-%H%M%S)
 if [ -f "$REMOTE_APP/tide" ]; then
