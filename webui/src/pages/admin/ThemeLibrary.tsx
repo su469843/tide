@@ -87,20 +87,22 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
   if (!data) return <Spinner />
 
   return (
-    <div className="max-w-4xl space-y-5">
-      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-4">
-        <Palette className="size-5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">主题包</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            内置主题随程序发布；第三方主题以主题包（zip，含 theme.json）放入 data/themes 或在此上传，无需重新编译。
-          </p>
+    <div className="w-full min-w-0 max-w-4xl space-y-5">
+      <section className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:items-center">
+          <Palette className="mt-0.5 size-5 shrink-0 text-muted-foreground sm:mt-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">主题包</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              内置主题随程序发布；第三方主题以主题包（zip，含 theme.json）放入 data/themes 或在此上传，无需重新编译。
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={saving === "reload" || uploading} onClick={reload} className="h-9 rounded-lg px-3 text-[13px]">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <Button variant="outline" disabled={saving === "reload" || uploading} onClick={reload} className="h-9 w-full rounded-lg px-3 text-[13px] sm:w-auto">
             <RefreshCw className={saving === "reload" ? "size-3.5 animate-spin" : "size-3.5"} /> 重新扫描
           </Button>
-          <Button disabled={uploading} onClick={() => fileRef.current?.click()} className="h-9 rounded-lg px-3 text-[13px]">
+          <Button disabled={uploading} onClick={() => fileRef.current?.click()} className="h-9 w-full rounded-lg px-3 text-[13px] sm:w-auto">
             <Upload className="size-3.5" /> {uploading ? "安装中…" : "上传主题包"}
           </Button>
           <input
@@ -124,7 +126,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
         </ul>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         {data.items.map((theme) => {
           const active = data.activeId === theme.id
           const config = data.configs[theme.id] || theme.defaults
@@ -148,7 +150,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                 </div>
               </div>
               <div className="p-4">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-[15px] font-semibold">{theme.name}</h2>
                   {theme.source === "external" && (
                     <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
@@ -163,7 +165,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                 </div>
                 <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-muted-foreground">{theme.description}</p>
                 {theme.author && <p className="mt-1 text-[11px] text-muted-foreground">作者：{theme.author}</p>}
-                <div className="mt-4 flex items-end gap-2">
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <Label className="text-xs">圆角风格</Label>
                     <select
@@ -181,7 +183,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                     variant={active ? "outline" : "default"}
                     disabled={active || saving !== ""}
                     onClick={() => save({ activeId: theme.id }, `${theme.id}-active`)}
-                    className="h-9 rounded-lg px-3"
+                    className="h-9 w-full rounded-lg px-3 sm:w-auto"
                   >
                     {saving === `${theme.id}-active` ? "启用中…" : active ? "已启用" : "启用"}
                   </Button>
@@ -192,13 +194,15 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
         })}
       </div>
 
-      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-4">
-        <Palette className="size-5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">全站共享外观</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">品牌、悬浮菜单、信息流配图和动效继续作为站点共享配置。</p>
+      <section className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:items-center">
+          <Palette className="mt-0.5 size-5 shrink-0 text-muted-foreground sm:mt-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">全站共享外观</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">品牌、悬浮菜单、信息流配图和动效继续作为站点共享配置。</p>
+          </div>
         </div>
-        <Button variant="outline" onClick={onOpen} className="h-9 rounded-lg px-3 text-[13px]">
+        <Button variant="outline" onClick={onOpen} className="h-9 w-full rounded-lg px-3 text-[13px] sm:w-auto">
           <Settings2 className="size-3.5" /> 共享设置 <ArrowRight className="size-3.5" />
         </Button>
       </section>
