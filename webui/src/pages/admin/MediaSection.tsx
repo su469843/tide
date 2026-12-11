@@ -117,16 +117,7 @@ export function MediaSection() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
-        <CollapsibleSearch
-          value={q}
-          onChange={(v) => {
-            setQ(v)
-            setPage(1)
-          }}
-          placeholder="搜索文件名或路径"
-          className="w-full sm:w-56"
-        />
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-1 rounded-lg border border-border p-0.5">
           {[
             { key: "all", label: "全部" },
@@ -186,6 +177,17 @@ export function MediaSection() {
         >
           <Trash2 className="size-3.5" /> {cleaning ? "清理中…" : `清理未关联`}
         </Button>
+        <div className="ml-auto">
+          <CollapsibleSearch
+            value={q}
+            onChange={(v) => {
+              setQ(v)
+              setPage(1)
+            }}
+            placeholder="搜索文件名或路径"
+            className="w-full sm:w-56"
+          />
+        </div>
       </div>
 
       {loading && items.length === 0 ? (

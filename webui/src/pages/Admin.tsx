@@ -905,7 +905,7 @@ function ContentSection({ cats }: { cats: Category[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-1">
           {[
             { key: "topics" as const, label: "主题" },
@@ -919,7 +919,7 @@ function ContentSection({ cats }: { cats: Category[] }) {
               }}
               className={cn(
                 "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
-                tab === t.key ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                tab === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {t.label}
@@ -927,6 +927,7 @@ function ContentSection({ cats }: { cats: Category[] }) {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2.5">
+          <span className="shrink-0 text-xs text-muted-foreground">{total} 条</span>
           <CollapsibleSearch
             value={q}
             onChange={(v) => {
@@ -936,7 +937,6 @@ function ContentSection({ cats }: { cats: Category[] }) {
             placeholder={tab === "topics" ? "搜索主题标题或正文" : "搜索回复内容"}
             className="w-full sm:w-56"
           />
-          <span className="shrink-0 text-xs text-muted-foreground">{total} 条</span>
         </div>
       </div>
 
@@ -1288,20 +1288,20 @@ function TagsSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
+      <div className="flex flex-wrap items-center gap-2">
         <form onSubmit={create} className="flex flex-1 items-center gap-2 sm:flex-none">
           <Input
             value={newTag}
             onChange={(e) => setNewTag(e.target.value)}
             placeholder="新建标签名称"
             maxLength={20}
-            className="h-9 w-full bg-background sm:w-48"
+            className="h-9 w-full sm:w-48"
           />
           <Button type="submit" size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" disabled={creating || !newTag.trim()}>
             <Plus className="size-3.5" /> {creating ? "创建中…" : "新建标签"}
           </Button>
         </form>
-        <div className="flex items-center gap-2 sm:ml-auto">
+        <div className="ml-auto">
           <CollapsibleSearch
             value={q}
             onChange={(v) => {
@@ -2150,20 +2150,22 @@ function MembersSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
-        <CollapsibleSearch
-          value={q}
-          onChange={(v) => {
-            setQ(v)
-            setPage(1)
-          }}
-          placeholder="搜索用户名、昵称或邮箱"
-          className="w-full sm:w-56"
-        />
-        <span className="text-xs text-muted-foreground sm:ml-auto">共 {total} 位成员</span>
-        <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
-          <Plus className="size-3.5" /> 新增成员
-        </Button>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="text-xs text-muted-foreground">共 {total} 位成员</span>
+        <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
+            <Plus className="size-3.5" /> 新增成员
+          </Button>
+          <CollapsibleSearch
+            value={q}
+            onChange={(v) => {
+              setQ(v)
+              setPage(1)
+            }}
+            placeholder="搜索用户名、昵称或邮箱"
+            className="w-full sm:w-56"
+          />
+        </div>
       </div>
       <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_112px_72px_96px_208px]">
         <span>成员</span>
@@ -2637,16 +2639,7 @@ function AuditSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
-        <CollapsibleSearch
-          value={q}
-          onChange={(v) => {
-            setQ(v)
-            setPage(1)
-          }}
-          placeholder="搜索操作、目标或详情"
-          className="w-full sm:w-56"
-        />
+      <div className="flex flex-wrap items-center gap-2.5">
         <select
           value={action}
           onChange={(e) => {
@@ -2654,7 +2647,7 @@ function AuditSection() {
             setPage(1)
           }}
           aria-label="按操作类型筛选"
-          className="h-9 w-full rounded-md border border-input bg-background px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
+          className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
         >
           <option value="all">全部操作</option>
           <option value="topic">主题</option>
@@ -2666,7 +2659,18 @@ function AuditSection() {
           <option value="tag">标签</option>
           <option value="emoji">表情</option>
         </select>
-        <span className="text-xs text-muted-foreground sm:ml-auto">{total} 条记录</span>
+        <div className="ml-auto flex items-center gap-2.5">
+          <span className="shrink-0 text-xs text-muted-foreground">{total} 条记录</span>
+          <CollapsibleSearch
+            value={q}
+            onChange={(v) => {
+              setQ(v)
+              setPage(1)
+            }}
+            placeholder="搜索操作、目标或详情"
+            className="w-full sm:w-56"
+          />
+        </div>
       </div>
 
       {loading ? (

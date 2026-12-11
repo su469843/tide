@@ -49,7 +49,7 @@ export function CollapsibleSearch({
 
   if (!open) {
     // 折叠态显示轻量图标按钮：不套用宽度类（调用方的 className 仅供展开态输入框使用），
-    // 且去掉独立方框，融入外层工具条；hover 或已有搜索词时抬升为浅色底 + 细边框作为反馈。
+    // 无边框、无背景，hover 或已有搜索词时给浅色圆角底作为反馈。
     return (
       <button
         type="button"
@@ -57,8 +57,8 @@ export function CollapsibleSearch({
         title={buttonLabel || placeholder}
         onClick={() => setOpen(true)}
         className={cn(
-          "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          value.trim() && "border-border bg-background text-foreground",
+          "inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          value.trim() && "bg-secondary text-foreground",
         )}
       >
         <Search className="size-4" />
