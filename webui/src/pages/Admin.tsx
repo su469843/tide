@@ -905,38 +905,39 @@ function ContentSection({ cats }: { cats: Category[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-1.5">
-        {[
-          { key: "topics" as const, label: "主题" },
-          { key: "posts" as const, label: "回复" },
-        ].map((t) => (
-          <button
-            key={t.key}
-            onClick={() => {
-              setTab(t.key)
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
+        <div className="flex items-center gap-1">
+          {[
+            { key: "topics" as const, label: "主题" },
+            { key: "posts" as const, label: "回复" },
+          ].map((t) => (
+            <button
+              key={t.key}
+              onClick={() => {
+                setTab(t.key)
+                setPage(1)
+              }}
+              className={cn(
+                "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
+                tab === t.key ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-2.5">
+          <CollapsibleSearch
+            value={q}
+            onChange={(v) => {
+              setQ(v)
               setPage(1)
             }}
-            className={cn(
-              "rounded-lg px-2.5 py-1.5 text-[13px] transition-colors",
-              tab === t.key ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2.5">
-        <CollapsibleSearch
-          value={q}
-          onChange={(v) => {
-            setQ(v)
-            setPage(1)
-          }}
-          placeholder={tab === "topics" ? "搜索主题标题或正文" : "搜索回复内容"}
-          className="w-full sm:w-64"
-        />
-        <span className="text-xs text-muted-foreground sm:ml-auto">{total} 条</span>
+            placeholder={tab === "topics" ? "搜索主题标题或正文" : "搜索回复内容"}
+            className="w-full sm:w-56"
+          />
+          <span className="shrink-0 text-xs text-muted-foreground">{total} 条</span>
+        </div>
       </div>
 
       {tab === "topics" ? (
@@ -1287,14 +1288,14 @@ function TagsSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
         <form onSubmit={create} className="flex flex-1 items-center gap-2 sm:flex-none">
           <Input
             value={newTag}
             onChange={(e) => setNewTag(e.target.value)}
             placeholder="新建标签名称"
             maxLength={20}
-            className="h-9 w-full sm:w-48"
+            className="h-9 w-full bg-background sm:w-48"
           />
           <Button type="submit" size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" disabled={creating || !newTag.trim()}>
             <Plus className="size-3.5" /> {creating ? "创建中…" : "新建标签"}
@@ -1308,7 +1309,7 @@ function TagsSection() {
               setPage(1)
             }}
             placeholder="搜索标签名称或标识"
-            className="w-full sm:w-48"
+            className="w-full sm:w-44"
           />
         </div>
       </div>
@@ -2149,7 +2150,7 @@ function MembersSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
         <CollapsibleSearch
           value={q}
           onChange={(v) => {
@@ -2157,7 +2158,7 @@ function MembersSection({
             setPage(1)
           }}
           placeholder="搜索用户名、昵称或邮箱"
-          className="w-full sm:w-64"
+          className="w-full sm:w-56"
         />
         <span className="text-xs text-muted-foreground sm:ml-auto">共 {total} 位成员</span>
         <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
@@ -2636,7 +2637,7 @@ function AuditSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
         <CollapsibleSearch
           value={q}
           onChange={(v) => {
@@ -2644,7 +2645,7 @@ function AuditSection() {
             setPage(1)
           }}
           placeholder="搜索操作、目标或详情"
-          className="w-full sm:w-64"
+          className="w-full sm:w-56"
         />
         <select
           value={action}
@@ -2653,7 +2654,7 @@ function AuditSection() {
             setPage(1)
           }}
           aria-label="按操作类型筛选"
-          className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
+          className="h-9 w-full rounded-md border border-input bg-background px-2 text-[12px] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
         >
           <option value="all">全部操作</option>
           <option value="topic">主题</option>

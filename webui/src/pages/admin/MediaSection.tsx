@@ -117,7 +117,7 @@ export function MediaSection() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-border p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-2">
         <CollapsibleSearch
           value={q}
           onChange={(v) => {
