@@ -14,8 +14,8 @@
 发版只需改一处：
 
 ```bash
-echo 0.13.7 > VERSION
-grep -rn "0\.13\.6" --include=*.go --include=*.md --include=*.yml . | grep -v node_modules | grep -v /dist/
+echo 0.13.8 > VERSION
+grep -rn "0\.13\.8" --include=*.go --include=*.md --include=*.yml . | grep -v node_modules | grep -v /dist/
 ```
 
 第二条命令用于核对 Docker 示例等文档里的版本标签是否需要一并更新（这些不是运行时来源，但应与发版号一致）。
@@ -26,20 +26,21 @@ grep -rn "0\.13\.6" --include=*.go --include=*.md --include=*.yml . | grep -v no
 2. **全量校验**：
    ```bash
    cd /workspace/tide
-   go vet ./... && go test ./...          # 含 main.TestEmbeddedVersionMatchesFile
-   cd webui && npx tsc -b && npm run build # 有前端改动时必须
+   ./scripts/preflight.sh            # 版本/文档/硬编码扫描 + go vet + go test + tsc
    ```
 3. **编译**：
    ```bash
    go build -trimpath -ldflags "-s -w" -o /tmp/tide-new .
    ```
 4. **部署（生产 `bbs.hk0.cc`，端口 3910）**：
-   - 备份 `data/tide.db` 与旧二进制到 `/opt/backup/`、`/opt/tide/tide.pre-*`
-   - 上传新二进制 → `chmod +x` → `mv` 原子替换 → `kill` 旧进程 → `setsid` 启动
-   - 备份路径与命名带时间戳
+   ```bash
+   TIDE_HOST=root@103.236.84.161 ./scripts/deploy-remote.sh
+   ```
+   脚本会在替换前调用 `scripts/backup.sh` 做数据库快照（失败即中止），健康检查通过后核对
+   `/api/site` 版本与 `VERSION`，不一致自动回滚。手动部署时仍需备份 `data/tide.db` 与旧二进制。
 5. **验证**：
    ```bash
-   curl -s http://127.0.0.1:3910/health                 # 200
+   curl -s http://127.0.0.1:3910/api/readyz              # 200，checks 含 db/uploads/cache
    curl -s https://bbs.hk0.cc/api/site | python3 -m json.tool | grep version
    curl -s https://bbs.hk0.cc/ | grep -oE "index-[A-Za-z0-9_-]+\.js" | head -1   # 与本地 dist 一致
    pgrep -af "/opt/tide/tide -port 3910"                 # 进程唯一

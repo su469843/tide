@@ -13,7 +13,10 @@
 #   TIDE_SSHPASS_FILE 密码文件路径（无密钥时用 sshpass -f 读取）
 #   TIDE_BRANCH       部署分支，默认 main
 #   TIDE_SKIP_BUILD   设为 1 时跳过打包与编译，仅替换/重启现有二进制
-#   TIDE_HEALTH_URL   健康检查地址，默认 http://127.0.0.1:3910/api/health
+#   TIDE_HEALTH_URL   健康检查地址，默认 http://127.0.0.1:3910/api/readyz
+#   TIDE_SITE_URL    用于部署后核对版本号，默认 http://127.0.0.1:3910/api/site
+#   TIDE_BACKUP_DIR   部署前数据库快照目录，默认 /opt/backup
+#   TIDE_SKIP_BACKUP  设为 1 时跳过部署前备份（不建议）
 set -euo pipefail
 
 : "${TIDE_HOST:?需设置 TIDE_HOST，例如 TIDE_HOST=root@1.2.3.4}"
@@ -24,6 +27,8 @@ REMOTE_APP="${TIDE_REMOTE_APP:-/opt/tide}"
 PM2_APP="${PM2_APP:-tide}"
 PORT="${TIDE_PORT:-22}"
 HEALTH_URL="${TIDE_HEALTH_URL:-http://127.0.0.1:3910/api/readyz}"
+SITE_URL="${TIDE_SITE_URL:-http://127.0.0.1:3910/api/site}"
+BACKUP_DIR="${TIDE_BACKUP_DIR:-/opt/backup}"
 
 SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=accept-new)
 if [ -n "${TIDE_SSH_KEY:-}" ]; then
@@ -89,10 +94,44 @@ go build -trimpath -ldflags "-s -w" -o "$REMOTE_SRC/tide" .
 EOF
 fi
 
-"${SSH_CMD[@]}" "$TIDE_HOST" REMOTE_APP="$REMOTE_APP" PM2_APP="$PM2_APP" HEALTH_URL="$HEALTH_URL" BUILD_OUT="$REMOTE_SRC/tide" bash -s <<'EOF'
+"${SSH_CMD[@]}" "$TIDE_HOST" REMOTE_APP="$REMOTE_APP" REMOTE_SRC="$REMOTE_SRC" PM2_APP="$PM2_APP" \
+    HEALTH_URL="$HEALTH_URL" SITE_URL="$SITE_URL" BACKUP_DIR="$BACKUP_DIR" \
+    SKIP_BACKUP="${TIDE_SKIP_BACKUP:-0}" BUILD_OUT="$REMOTE_SRC/tide" bash -s <<'EOF'
 set -euo pipefail
+
 stamp=$(date +%Y%m%d-%H%M%S)
 rollback=""
+
+rollback_and_exit() {
+    if [ -n "$rollback" ] && [ -f "$rollback" ]; then
+        echo "回滚到 $rollback" >&2
+        install -m 0755 "$rollback" "$REMOTE_APP/tide"
+        pm2 restart "$PM2_APP" --update-env >/dev/null || true
+    else
+        echo "没有可回滚的旧二进制" >&2
+    fi
+    exit 1
+}
+
+# 部署前数据库快照：失败即中止，避免在无备份的情况下替换二进制。
+if [ "$SKIP_BACKUP" = "1" ]; then
+    echo "warn: 已按 TIDE_SKIP_BACKUP=1 跳过部署前备份" >&2
+else
+    backup_script=""
+    for candidate in "$REMOTE_SRC/scripts/backup.sh" "$REMOTE_APP/scripts/backup.sh"; do
+        if [ -x "$candidate" ]; then backup_script="$candidate"; break; fi
+    done
+    if [ -z "$backup_script" ]; then
+        echo "error: 未找到 backup.sh，无法在部署前备份数据库（可用 TIDE_SKIP_BACKUP=1 强制跳过）" >&2
+        exit 1
+    fi
+    echo "部署前备份：$backup_script -> $BACKUP_DIR"
+    if ! sh "$backup_script" "$REMOTE_APP" "$BACKUP_DIR" 14; then
+        echo "error: 备份失败，已中止部署（可用 TIDE_SKIP_BACKUP=1 强制跳过）" >&2
+        exit 1
+    fi
+fi
+
 if [ -f "$REMOTE_APP/tide" ]; then
     rollback="$REMOTE_APP/tide.pre-deploy-$stamp"
     cp "$REMOTE_APP/tide" "$rollback"
@@ -111,14 +150,24 @@ done
 
 if [ "$ready" != "1" ]; then
     echo "健康检查失败：$HEALTH_URL" >&2
-    if [ -n "$rollback" ] && [ -f "$rollback" ]; then
-        echo "回滚到 $rollback" >&2
-        install -m 0755 "$rollback" "$REMOTE_APP/tide"
-        pm2 restart "$PM2_APP" --update-env >/dev/null || true
-    fi
-    exit 1
+    rollback_and_exit
 fi
 echo "health ok: $HEALTH_URL"
+
+# 版本一致性：构建产物内嵌的 VERSION 必须与运行中站点一致，防止「代码更新了但版本号没跟上」。
+expected=""
+if [ -f "$REMOTE_SRC/VERSION" ]; then
+    expected=$(tr -d '[:space:]' < "$REMOTE_SRC/VERSION")
+fi
+actual=$(curl -fsS "$SITE_URL" 2>/dev/null | grep -o '"version":"[^"]*"' | head -1 | cut -d'"' -f4 || true)
+if [ -z "$expected" ]; then
+    echo "warn: 未找到 $REMOTE_SRC/VERSION，跳过版本核对" >&2
+elif [ "$actual" != "$expected" ]; then
+    echo "版本不一致：期望 $expected，线上 $actual（$SITE_URL）" >&2
+    rollback_and_exit
+else
+    echo "version ok: $actual"
+fi
 EOF
 
 echo "部署完成：$TIDE_HOST $REMOTE_APP"

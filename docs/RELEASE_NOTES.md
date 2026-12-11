@@ -1,5 +1,15 @@
 # 更新说明
 
+## 0.13.8
+
+### 就绪探针
+- `/api/readyz` 新增缓存状态检查：返回 `cache` 字段（`memory` / `none` / `redis`）。内存驱动与未配置缓存视为就绪；Redis 驱动会执行带 1 秒超时的 `PING`，连接失败时整体返回 503 `degraded`，避免反代或监控在缓存故障时仍把流量打进实例。
+
+### 发布与部署
+- 新增 `scripts/preflight.sh` 发布预检：校验 `VERSION` 格式、`RELEASE_NOTES.md` 是否有对应条目、运行时版本是否有硬编码残留、工作区是否干净，并执行 `go vet`、`go test ./...` 与前端 `tsc -b`；支持 `--strict`、`--skip-webui`、`--skip-test`。
+- `scripts/deploy-remote.sh` 升级为带保险的一键部署：替换二进制前自动调用 `scripts/backup.sh` 做数据库快照，备份失败即中止；健康检查通过后核对 `/api/site` 返回的版本与 `VERSION` 是否一致，不一致会自动回滚到部署前的二进制。
+- 部署脚本新增 `TIDE_SITE_URL`、`TIDE_BACKUP_DIR`、`TIDE_SKIP_BACKUP` 环境变量；健康检查默认使用 `/api/readyz`。
+
 ## 0.13.7
 
 ### 运维与可靠性

@@ -165,7 +165,16 @@ mv -f /opt/tide/tide.new /opt/tide/tide
 systemctl restart tide
 ```
 
-升级前备份数据目录。数据库结构由 `AutoMigrate` 自动补齐，回滚只需换回旧二进制与旧数据库。使用 `scripts/deploy-remote.sh` 部署时，替换后会轮询 `/api/readyz`，连续失败则自动回滚到 `tide.pre-deploy-<时间戳>` 并重启。
+升级前备份数据目录。数据库结构由 `AutoMigrate` 自动补齐，回滚只需换回旧二进制与旧数据库。
+
+推荐用脚本完成「预检 → 备份 → 构建 → 替换 → 重启 → 验证」：
+
+```bash
+./scripts/preflight.sh                                  # 版本、文档、测试、类型检查
+TIDE_HOST=root@103.236.84.161 ./scripts/deploy-remote.sh
+```
+
+`deploy-remote.sh` 在替换前调用 `scripts/backup.sh` 快照数据库（失败即中止），重启后轮询 `/api/readyz`；健康检查连续失败或 `/api/site` 版本与 `VERSION` 不一致时，自动回滚到 `tide.pre-deploy-<时间戳>` 并重启。备份目录默认 `/opt/backup`，可用 `TIDE_BACKUP_DIR` 修改。
 
 ## SQLite 备份
 
