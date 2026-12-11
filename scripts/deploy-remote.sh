@@ -50,14 +50,19 @@ SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$SRC_DIR"
 
 if [ "${TIDE_SKIP_BUILD:-0}" != "1" ]; then
-    if ! git rev-parse --verify "origin/$BRANCH" >/dev/null 2>&1; then
-        echo "错误：本地缺少 origin/$BRANCH，无法计算增量提交" >&2
-        exit 1
-    fi
-    base="$(git rev-parse "origin/$BRANCH")"
+    local_head="$(git rev-parse HEAD)"
+    # 以远端源码目录实际所在提交为基准，而不是本地 origin —— 推送后再部署时 origin 已等于 HEAD，
+    # 只看 origin 会误判“无需传输”，导致远端用旧代码构建。
+    remote_head="$("${SSH_CMD[@]}" "$TIDE_HOST" "cd '$REMOTE_SRC' 2>/dev/null && git rev-parse HEAD 2>/dev/null" || true)"
     send_bundle=0
-    if [ "$(git rev-parse HEAD)" != "$base" ]; then
+    base=""
+    if [ "$remote_head" != "$local_head" ]; then
         send_bundle=1
+        if [ -n "$remote_head" ]; then
+            base="$remote_head"
+        else
+            base="$(git rev-list --max-parents=0 HEAD | head -1)"
+        fi
     fi
 
     remote_bundle=""
@@ -65,16 +70,20 @@ if [ "${TIDE_SKIP_BUILD:-0}" != "1" ]; then
         bundle="/tmp/tide-deploy-$$.bundle"
         remote_bundle="$REMOTE_SRC/.deploy-$$.bundle"
         trap 'rm -f "$bundle"' EXIT
-        git bundle create "$bundle" "$base..$BRANCH" >/dev/null
+        git bundle create "$bundle" "$base..HEAD" >/dev/null
         "${SCP_CMD[@]}" "$bundle" "$TIDE_HOST:$remote_bundle"
     fi
 
     "${SSH_CMD[@]}" "$TIDE_HOST" bash -s <<EOF
 set -euo pipefail
+mkdir -p "$REMOTE_SRC"
+if [ ! -d "$REMOTE_SRC/.git" ]; then
+    git init -q "$REMOTE_SRC"
+fi
 cd "$REMOTE_SRC"
 if [ "$send_bundle" = "1" ]; then
-    git fetch -q "$remote_bundle" "$BRANCH":refs/heads/_deploy
-    git checkout -q -B "$BRANCH" _deploy
+    git fetch -q "$remote_bundle" HEAD:refs/heads/_deploy
+    git checkout -q -f -B "$BRANCH" _deploy
     rm -f "$remote_bundle"
     push_remote=""
     if git remote get-url origin >/dev/null 2>&1; then
