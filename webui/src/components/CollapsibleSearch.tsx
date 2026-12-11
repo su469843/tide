@@ -48,6 +48,9 @@ export function CollapsibleSearch({
   }
 
   if (!open) {
+    // 折叠态只显示固定尺寸的小按钮，不套用宽度类：
+    // 调用方传入的 className（如 w-full sm:w-64）仅供展开态输入框使用，
+    // 若应用在按钮上会被 tailwind-merge 覆盖 size-9 的 width，导致手机端撑满整行。
     return (
       <button
         type="button"
@@ -57,7 +60,6 @@ export function CollapsibleSearch({
         className={cn(
           "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-input text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           value.trim() && "border-foreground/40 text-foreground",
-          className,
         )}
       >
         <Search className="size-4" />
