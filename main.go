@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -67,6 +68,8 @@ func seedBundledPlugins(dir string) {
 }
 
 func main() {
+	initLogging()
+
 	portFlag := flag.Int("port", 0, "override listen port")
 	flag.Parse()
 
@@ -160,4 +163,19 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// initLogging 配置结构化日志级别，可用 TIDE_LOG_LEVEL=debug|info|warn|error 覆盖。
+// 访问日志在 info 级别下只输出慢请求与 5xx，debug 级别才逐条打印。
+func initLogging() {
+	level := slog.LevelInfo
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_LOG_LEVEL"))) {
+	case "debug":
+		level = slog.LevelDebug
+	case "warn":
+		level = slog.LevelWarn
+	case "error":
+		level = slog.LevelError
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
 }

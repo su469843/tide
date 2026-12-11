@@ -23,8 +23,20 @@ fi
 DB_BACKUP="$BACKUP_DIR/tide-$STAMP.db"
 if [ -f "$DB_BACKUP" ]; then
     mkdir -p "$TIDE_DIR/data"
+    # 恢复前校验备份自身完整性，避免用损坏文件覆盖生产库
+    CHECK="$(sqlite3 "$DB_BACKUP" 'PRAGMA integrity_check;')"
+    if [ "$CHECK" != "ok" ]; then
+        echo "error: backup integrity_check failed: $CHECK" >&2
+        exit 1
+    fi
+    # 覆盖前留存当前库，便于回滚
+    if [ -f "$TIDE_DIR/data/tide.db" ]; then
+        KEEP="$TIDE_DIR/data/tide.db.pre-restore-$(date +%Y%m%d-%H%M%S)"
+        cp "$TIDE_DIR/data/tide.db" "$KEEP"
+        echo "current db kept: $KEEP"
+    fi
     install -m 0644 "$DB_BACKUP" "$TIDE_DIR/data/tide.db"
-    echo "restored db"
+    echo "restored db (integrity ok)"
 fi
 
 UPLOADS="$BACKUP_DIR/tide-uploads-$STAMP.tar.gz"

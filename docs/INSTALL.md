@@ -58,10 +58,10 @@ test -w /opt/tide/data
 
 ```bash
 # 构建本地镜像
-docker build -t docker.io/xkd/tide:0.13.6 .
+docker build -t docker.io/xkd/tide:0.13.7 .
 
 # 或用脚本构建，支持多架构并推送到仓库
-IMAGE=docker.io/xkd/tide TAG=0.13.6 PUSH=1 ./scripts/docker-build.sh
+IMAGE=docker.io/xkd/tide TAG=0.13.7 PUSH=1 ./scripts/docker-build.sh
 ```
 
 运行容器：
@@ -72,7 +72,7 @@ docker run -d --name tide --restart unless-stopped \
   -p 3910:3910 \
   -v /opt/tide/data:/app/data \
   -e TZ=Asia/Shanghai \
-  docker.io/xkd/tide:0.13.6
+  docker.io/xkd/tide:0.13.7
 ```
 
 或使用自带的 `docker-compose.yml`：

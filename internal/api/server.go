@@ -167,6 +167,7 @@ func (s *Server) Router() http.Handler {
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
+	r.Use(accessLog)
 	r.Use(middleware.Compress(5,
 		"text/html", "text/css", "text/plain", "text/javascript",
 		"application/javascript", "application/json", "image/svg+xml",

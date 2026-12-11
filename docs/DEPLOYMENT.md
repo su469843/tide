@@ -177,7 +177,7 @@ sqlite3 /opt/tide/data/tide.db ".backup '/opt/backup/tide-$(date +%F).db'"
 ./scripts/backup.sh /opt/tide /opt/backup 14
 ```
 
-`backup.sh` 会产出 `tide-<时间戳>.db`、`tide-uploads-<时间戳>.tar.gz`、`tide-data-<时间戳>.tar.gz`（含 `config.json`、`plugins/`、`themes/`）以及 `tide-<时间戳>.sha256` 校验清单，并按保留份数清理旧备份。
+`backup.sh` 会产出 `tide-<时间戳>.db`、`tide-uploads-<时间戳>.tar.gz`、`tide-data-<时间戳>.tar.gz`（含 `config.json`、`plugins/`、`themes/`）以及 `tide-<时间戳>.sha256` 校验清单，并按保留份数清理旧备份。数据库快照后立即执行 `PRAGMA integrity_check`，校验不通过会中止并删除残缺文件。
 
 恢复时先停止服务，再按时间戳回放：
 
@@ -187,7 +187,9 @@ pm2 stop tide
 pm2 start tide
 ```
 
-`restore.sh` 会先用校验清单验证完整性，再恢复数据库、附件与配置/插件/主题。
+`restore.sh` 会先用校验清单验证完整性、再对备份库执行 `PRAGMA integrity_check`，通过后恢复数据库、附件与配置/插件/主题；覆盖前会把当前库另存为 `data/tide.db.pre-restore-<时间戳>`，误恢复可直接换回。
+
+建议恢复后启动服务并访问 `/api/readyz` 确认依赖正常。本仓库已在生产备份上完整演练过：恢复实例可正常启动、用户与主题行数与生产一致。
 
 在线备份请使用 `.backup`，不要直接复制正在写入的数据库文件。
 SQLite 默认已开启 WAL 与 busy_timeout，读写可并发，备份期间无需停站。
@@ -201,6 +203,18 @@ crontab 每日 03:30 执行：
 迁移到 MySQL/PostgreSQL 时，修改 `data/config.json` 的 `db.driver` 与 `db.dsn` 后重启，首次启动会建表，但历史数据需自行迁移。
 
 ## 日志与排查
+
+访问日志为结构化输出：`method`、`path`、`status`、`bytes`、`ms`、`ip`。5xx 记 `error`，慢请求记 `warn`，其余记 `debug`。
+
+```bash
+# 默认 info：只看到慢请求与 5xx
+TIDE_LOG_LEVEL=info /opt/tide/tide -port 3910
+
+# 排查时临时打开逐请求日志
+TIDE_LOG_LEVEL=debug TIDE_SLOW_REQUEST_MS=200 /opt/tide/tide -port 3910
+```
+
+`TIDE_SLOW_REQUEST_MS` 控制慢请求阈值（默认 500ms）；`/api/health`、`/api/readyz` 与 `/assets/` 静态资源不产生访问日志。
 
 ```bash
 pm2 logs tide --lines 100

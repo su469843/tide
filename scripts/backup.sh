@@ -16,7 +16,13 @@ mkdir -p "$BACKUP_DIR"
 if [ -f "$DB_FILE" ]; then
     # .backup 在线快照，避免复制到写入中的数据库文件
     sqlite3 "$DB_FILE" ".backup '$BACKUP_DIR/tide-$STAMP.db'"
-    echo "db snapshot: $BACKUP_DIR/tide-$STAMP.db"
+    CHECK="$(sqlite3 "$BACKUP_DIR/tide-$STAMP.db" 'PRAGMA integrity_check;')"
+    if [ "$CHECK" != "ok" ]; then
+        echo "error: integrity_check failed: $CHECK" >&2
+        rm -f "$BACKUP_DIR/tide-$STAMP.db"
+        exit 1
+    fi
+    echo "db snapshot: $BACKUP_DIR/tide-$STAMP.db (integrity ok)"
     FILES="$FILES tide-$STAMP.db"
 else
     echo "warn: $DB_FILE not found, skip db snapshot" >&2

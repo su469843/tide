@@ -99,6 +99,7 @@ func metricsMiddleware(next http.Handler) http.Handler {
 type statusWriter struct {
 	http.ResponseWriter
 	code    int
+	bytes   int64
 	wrote   bool
 	flusher http.Flusher
 }
@@ -113,7 +114,9 @@ func (w *statusWriter) WriteHeader(code int) {
 
 func (w *statusWriter) Write(b []byte) (int, error) {
 	w.wrote = true
-	return w.ResponseWriter.Write(b)
+	n, err := w.ResponseWriter.Write(b)
+	w.bytes += int64(n)
+	return n, err
 }
 
 func (w *statusWriter) Flush() {
