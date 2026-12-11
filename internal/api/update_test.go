@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 )
@@ -265,12 +264,17 @@ func TestFetchLatestUpdateFailsWhenAllSourcesFail(t *testing.T) {
 	}
 }
 
-func TestVersionFileMatchesAppVersion(t *testing.T) {
-	body, err := os.ReadFile("../../VERSION")
-	if err != nil {
-		t.Fatalf("read VERSION: %v", err)
+func TestSetAppVersionTrimsAndIgnoresEmpty(t *testing.T) {
+	original := appVersion
+	t.Cleanup(func() { appVersion = original })
+
+	SetAppVersion(" 1.2.3\n")
+	if appVersion != "1.2.3" {
+		t.Fatalf("appVersion = %q, want 1.2.3", appVersion)
 	}
-	if got := strings.TrimSpace(string(body)); got != appVersion {
-		t.Fatalf("VERSION = %q, appVersion = %q", got, appVersion)
+
+	SetAppVersion("   ")
+	if appVersion != "1.2.3" {
+		t.Fatalf("empty SetAppVersion should keep previous value, got %q", appVersion)
 	}
 }

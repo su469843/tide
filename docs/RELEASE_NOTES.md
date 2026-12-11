@@ -11,6 +11,8 @@
 
 ### 版本与更新
 - 修正站点版本号显示不一致：`internal/api/forum.go` 的 `appVersion` 与 `VERSION` 保持同步，关于页与后台「系统版本」正确显示 0.13.6。
+- 版本号改为单一来源：`main.go` 在编译期嵌入 `VERSION` 并注入，全站版本号不再有任何硬编码副本，从机制上避免发版漏改。
+- 新增 `docs/RELEASE_CHECKLIST.md` 发布检查清单，固化发版与验收步骤。
 - 后台「系统更新」检查不再误报有新版本（此前本地版本落后于仓库导致 `updateAvailable` 为 true）。
 
 ## 0.13.5

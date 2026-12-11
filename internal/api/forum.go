@@ -17,7 +17,17 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.13.6"
+// appVersion 是站点版本号，由 main 包在启动时从编译期嵌入的 VERSION 文件
+// 调用 SetAppVersion 注入。全站版本号因此只有 VERSION 一个来源，避免多处
+// 硬编码导致漏改（例如关于页、系统版本、更新检查与实际发版不一致）。
+var appVersion = "0.0.0-dev"
+
+// SetAppVersion 注入站点版本号；空白值会被忽略，保留占位版本以便排查注入遗漏。
+func SetAppVersion(v string) {
+	if v = strings.TrimSpace(v); v != "" {
+		appVersion = v
+	}
+}
 
 // publicPluginNav returns the plugin navigation shown in the public menus.
 // The app center is an administrator-facing surface on self-hosted (client)

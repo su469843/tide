@@ -29,6 +29,9 @@ import (
 //go:embed all:plugins
 var bundledPlugins embed.FS
 
+//go:embed VERSION
+var versionFile string
+
 // seedBundledPlugins copies the plugins/ tree embedded at build time into the
 // runtime plugins directory the first time each plugin is missing. Existing
 // installs keep their on-disk copy so local edits or newer uploads win.
@@ -66,6 +69,9 @@ func seedBundledPlugins(dir string) {
 func main() {
 	portFlag := flag.Int("port", 0, "override listen port")
 	flag.Parse()
+
+	// 版本号唯一来源：编译期嵌入的 VERSION 文件。
+	api.SetAppVersion(versionFile)
 
 	cfg := config.Load()
 	port := cfg.Port
