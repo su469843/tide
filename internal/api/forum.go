@@ -17,7 +17,7 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
-const appVersion = "0.13.5"
+const appVersion = "0.13.6"
 
 // publicPluginNav returns the plugin navigation shown in the public menus.
 // The app center is an administrator-facing surface on self-hosted (client)
