@@ -67,7 +67,9 @@ export function CollapsibleSearch({
   }
 
   return (
-    <div ref={wrapRef} className={cn("relative w-full", className)}>
+    // 展开态宽度完全由调用方 className 控制，并禁止被 flex 挤压；
+    // 不再硬编码 w-full，避免手机端撑满整行挤压同行按钮/文字。
+    <div ref={wrapRef} className={cn("relative shrink-0", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={inputRef}

@@ -185,7 +185,7 @@ export function MediaSection() {
               setPage(1)
             }}
             placeholder="搜索文件名或路径"
-            className="w-full sm:w-56"
+            className="w-40 sm:w-56"
           />
         </div>
       </div>

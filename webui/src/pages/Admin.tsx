@@ -935,7 +935,7 @@ function ContentSection({ cats }: { cats: Category[] }) {
               setPage(1)
             }}
             placeholder={tab === "topics" ? "搜索主题标题或正文" : "搜索回复内容"}
-            className="w-full sm:w-56"
+            className="w-40 sm:w-56"
           />
         </div>
       </div>
@@ -1309,7 +1309,7 @@ function TagsSection() {
               setPage(1)
             }}
             placeholder="搜索标签名称或标识"
-            className="w-full sm:w-44"
+            className="w-40 sm:w-44"
           />
         </div>
       </div>
@@ -2163,7 +2163,7 @@ function MembersSection({
               setPage(1)
             }}
             placeholder="搜索用户名、昵称或邮箱"
-            className="w-full sm:w-56"
+            className="w-40 sm:w-56"
           />
         </div>
       </div>
@@ -2668,7 +2668,7 @@ function AuditSection() {
               setPage(1)
             }}
             placeholder="搜索操作、目标或详情"
-            className="w-full sm:w-56"
+            className="w-40 sm:w-56"
           />
         </div>
       </div>
