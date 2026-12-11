@@ -168,7 +168,14 @@ expected=""
 if [ -f "$REMOTE_SRC/VERSION" ]; then
     expected=$(tr -d '[:space:]' < "$REMOTE_SRC/VERSION")
 fi
-actual=$(curl -fsS "$SITE_URL" 2>/dev/null | grep -o '"version":"[^"]*"' | head -1 | cut -d'"' -f4 || true)
+actual=""
+if command -v python3 >/dev/null 2>&1; then
+    actual=$(curl -fsS "$SITE_URL" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("data",{}).get("version",""))' 2>/dev/null || true)
+fi
+if [ -z "$actual" ]; then
+    # /api/site 中主题对象也带 version（可能为空），这里只取数字开头的最后一个匹配。
+    actual=$(curl -fsS "$SITE_URL" 2>/dev/null | grep -o '"version":"[0-9][^"]*"' | tail -1 | cut -d'"' -f4 || true)
+fi
 if [ -z "$expected" ]; then
     echo "warn: 未找到 $REMOTE_SRC/VERSION，跳过版本核对" >&2
 elif [ "$actual" != "$expected" ]; then
