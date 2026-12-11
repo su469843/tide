@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -46,11 +47,36 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 	} else {
 		checks["uploads"] = "ok"
 	}
+	if err := s.checkCache(r.Context()); err != nil {
+		checks["cache"] = "error: " + err.Error()
+		status = http.StatusServiceUnavailable
+	} else {
+		checks["cache"] = s.cacheState()
+	}
 	body := map[string]any{"ok": status == http.StatusOK, "status": "up", "checks": checks}
 	if status != http.StatusOK {
 		body["status"] = "degraded"
 	}
 	writeJSON(w, status, body)
+}
+
+// checkCache 探测缓存可用性：未配置或内存驱动直接视为就绪，Redis 驱动需 PING 成功。
+func (s *Server) checkCache(ctx context.Context) error {
+	c := s.Cache()
+	if c == nil {
+		return nil
+	}
+	cctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	return c.Ping(cctx)
+}
+
+// cacheState 返回当前缓存驱动，作为就绪探针的可读状态。
+func (s *Server) cacheState() string {
+	if c := s.Cache(); c != nil {
+		return c.Driver()
+	}
+	return "none"
 }
 
 func checkUploadsWritable() error {

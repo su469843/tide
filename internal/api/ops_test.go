@@ -221,3 +221,41 @@ func TestDeletionRejectKeepsAccount(t *testing.T) {
 		t.Fatalf("account should stay active after reject, got %s", fresh.Status)
 	}
 }
+
+func TestReadyzReportsCacheState(t *testing.T) {
+	server, _, _ := newTestServer(t)
+	w := httptest.NewRecorder()
+	server.readyz(w, httptest.NewRequest("GET", "/api/readyz", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", w.Code, w.Body)
+	}
+	var body struct {
+		OK     bool              `json:"ok"`
+		Checks map[string]string `json:"checks"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode readyz: %v", err)
+	}
+	state, ok := body.Checks["cache"]
+	if !ok {
+		t.Fatalf("readyz should report cache state, got %v", body.Checks)
+	}
+	if state != "none" && state != "memory" {
+		t.Fatalf("unexpected cache state %q", state)
+	}
+}
+
+func TestReadyzCacheNilIsHealthy(t *testing.T) {
+	server, _, _ := newTestServer(t)
+	server.cacheMu.Lock()
+	server.cache = nil
+	server.cacheMu.Unlock()
+	w := httptest.NewRecorder()
+	server.readyz(w, httptest.NewRequest("GET", "/api/readyz", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("missing cache should not degrade readiness, got %d body=%s", w.Code, w.Body)
+	}
+	if got := server.cacheState(); got != "none" {
+		t.Fatalf("cacheState should be none, got %q", got)
+	}
+}
