@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, ImageOff, Search, Trash2 } from "lucide-react"
+import { AlertTriangle, ImageOff, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/Spinner"
 import { Pager } from "@/components/Pager"
+import { CollapsibleSearch } from "@/components/CollapsibleSearch"
 import { useToast } from "@/components/Toast"
 import { cn } from "@/lib/utils"
 
@@ -117,19 +117,16 @@ export function MediaSection() {
         ))}
       </div>
 
-      <div className="flex flex-col gap-2.5 rounded-xl border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative w-full sm:w-56">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              setPage(1)
-            }}
-            placeholder="搜索文件名或路径"
-            className="h-9 pl-9 text-[13px]"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-border p-3">
+        <CollapsibleSearch
+          value={q}
+          onChange={(v) => {
+            setQ(v)
+            setPage(1)
+          }}
+          placeholder="搜索文件名或路径"
+          className="w-full sm:w-56"
+        />
         <div className="flex items-center gap-1 rounded-lg border border-border p-0.5">
           {[
             { key: "all", label: "全部" },

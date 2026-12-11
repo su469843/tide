@@ -24,7 +24,6 @@ import {
   KeyRound,
   Unlock,
   ChevronDown,
-  Search,
   Palette,
   Images,
   ExternalLink,
@@ -52,6 +51,7 @@ import {
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/Spinner"
 import { Pager } from "@/components/Pager"
+import { CollapsibleSearch } from "@/components/CollapsibleSearch"
 import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, timeAgo } from "@/lib/format"
 import { useToast } from "@/components/Toast"
@@ -926,19 +926,16 @@ function ContentSection({ cats }: { cats: Category[] }) {
         ))}
       </div>
 
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              setPage(1)
-            }}
-            placeholder={tab === "topics" ? "搜索主题标题或正文" : "搜索回复内容"}
-            className="h-9 pl-9 text-[13px]"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <CollapsibleSearch
+          value={q}
+          onChange={(v) => {
+            setQ(v)
+            setPage(1)
+          }}
+          placeholder={tab === "topics" ? "搜索主题标题或正文" : "搜索回复内容"}
+          className="w-full sm:w-64"
+        />
         <span className="text-xs text-muted-foreground sm:ml-auto">{total} 条</span>
       </div>
 
@@ -1203,24 +1200,47 @@ function CategorySection({
 
 function TagsSection() {
   const toast = useToast()
+  const size = 20
   const [items, setItems] = useState<Tag[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [q, setQ] = useState("")
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<number | null>(null)
   const [draft, setDraft] = useState("")
   const [newTag, setNewTag] = useState("")
   const [creating, setCreating] = useState(false)
-
-  const load = useCallback(() => {
-    setLoading(true)
-    api<{ items: Tag[] }>("/admin/tags")
-      .then((d) => setItems(d.items || []))
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false))
-  }, [])
+  const [reloadKey, setReloadKey] = useState(0)
+  const pages = Math.max(1, Math.ceil(total / size))
 
   useEffect(() => {
-    load()
-  }, [load])
+    let alive = true
+    setLoading(true)
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    if (q.trim()) params.set("q", q.trim())
+    const timer = setTimeout(() => {
+      api<{ items: Tag[]; total: number }>(`/admin/tags?${params.toString()}`)
+        .then((d) => {
+          if (!alive) return
+          setItems(d.items || [])
+          setTotal(d.total || 0)
+        })
+        .catch(() => {
+          if (!alive) return
+          setItems([])
+          setTotal(0)
+        })
+        .finally(() => alive && setLoading(false))
+    }, q ? 220 : 0)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [page, q, reloadKey])
+
+  function reload() {
+    setReloadKey((k) => k + 1)
+  }
 
   async function save(t: Tag) {
     try {
@@ -1239,10 +1259,12 @@ function TagsSection() {
     if (!name) return
     setCreating(true)
     try {
-      const created = await api<Tag>("/admin/tags", { method: "POST", json: { name } })
-      setItems((prev) => [created, ...prev])
+      await api<Tag>("/admin/tags", { method: "POST", json: { name } })
       setNewTag("")
-      toast.success(`标签「${created.name}」已创建`)
+      setPage(1)
+      setQ("")
+      reload()
+      toast.success(`标签「${name}」已创建`)
     } catch (e: any) {
       toast.error(e.message || "创建失败")
     } finally {
@@ -1254,7 +1276,7 @@ function TagsSection() {
     if (!window.confirm(`确定删除标签「${t.name}」吗？主题将保留，但不再关联该标签。`)) return
     try {
       await api(`/admin/tags/${t.id}`, { method: "DELETE" })
-      setItems((prev) => prev.filter((x) => x.id !== t.id))
+      reload()
       toast.success("标签已删除")
     } catch (e: any) {
       toast.error(e.message || "删除失败")
@@ -1265,18 +1287,31 @@ function TagsSection() {
 
   return (
     <div className="space-y-4">
-      <form onSubmit={create} className="flex items-center gap-2">
-        <Input
-          value={newTag}
-          onChange={(e) => setNewTag(e.target.value)}
-          placeholder="新建标签名称"
-          maxLength={20}
-          className="h-9 max-w-[240px]"
-        />
-        <Button type="submit" size="sm" className="h-9 rounded-lg px-3 text-[13px]" disabled={creating || !newTag.trim()}>
-          <Plus className="size-3.5" /> {creating ? "创建中…" : "新建标签"}
-        </Button>
-      </form>
+      <div className="flex flex-wrap items-center gap-2">
+        <form onSubmit={create} className="flex flex-1 items-center gap-2 sm:flex-none">
+          <Input
+            value={newTag}
+            onChange={(e) => setNewTag(e.target.value)}
+            placeholder="新建标签名称"
+            maxLength={20}
+            className="h-9 w-full sm:w-48"
+          />
+          <Button type="submit" size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" disabled={creating || !newTag.trim()}>
+            <Plus className="size-3.5" /> {creating ? "创建中…" : "新建标签"}
+          </Button>
+        </form>
+        <div className="flex items-center gap-2 sm:ml-auto">
+          <CollapsibleSearch
+            value={q}
+            onChange={(v) => {
+              setQ(v)
+              setPage(1)
+            }}
+            placeholder="搜索标签名称或标识"
+            className="w-full sm:w-48"
+          />
+        </div>
+      </div>
       <div className="divide-y divide-border rounded-xl border border-border">
       {items.map((t) => (
         <div key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -1325,8 +1360,9 @@ function TagsSection() {
           )}
         </div>
       ))}
-      {items.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">还没有标签</p>}
+      {items.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">{q ? "没有匹配的标签" : "还没有标签"}</p>}
       </div>
+      <Pager page={page} pages={pages} total={total} onChange={setPage} unit="个标签" />
     </div>
   )
 }
@@ -2113,19 +2149,16 @@ function MembersSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              setPage(1)
-            }}
-            placeholder="搜索用户名、昵称或邮箱"
-            className="h-9 pl-9 text-[13px]"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <CollapsibleSearch
+          value={q}
+          onChange={(v) => {
+            setQ(v)
+            setPage(1)
+          }}
+          placeholder="搜索用户名、昵称或邮箱"
+          className="w-full sm:w-64"
+        />
         <span className="text-xs text-muted-foreground sm:ml-auto">共 {total} 位成员</span>
         <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
           <Plus className="size-3.5" /> 新增成员
@@ -2603,19 +2636,16 @@ function AuditSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              setPage(1)
-            }}
-            placeholder="搜索操作、目标或详情"
-            className="h-9 pl-9 text-[13px]"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <CollapsibleSearch
+          value={q}
+          onChange={(v) => {
+            setQ(v)
+            setPage(1)
+          }}
+          placeholder="搜索操作、目标或详情"
+          className="w-full sm:w-64"
+        />
         <select
           value={action}
           onChange={(e) => {

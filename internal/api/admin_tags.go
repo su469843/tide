@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/store"
 )
@@ -20,14 +21,24 @@ type adminTagRow struct {
 func (s *Server) adminTags(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
 	q := trim(r.URL.Query().Get("q"))
-	tx := db.Table("tags")
-	if q != "" {
-		tx = tx.Where("name LIKE ? OR slug LIKE ?", "%"+q+"%", "%"+q+"%")
+	page, size := pageParams(r)
+	build := func() *gorm.DB {
+		tx := db.Table("tags")
+		if q != "" {
+			tx = tx.Where("name LIKE ? OR slug LIKE ?", "%"+q+"%", "%"+q+"%")
+		}
+		return tx
 	}
+	var total int64
+	build().Count(&total)
 	var tags []adminTagRow
-	tx.Select("tags.id, tags.name, tags.slug, tags.created_at, (SELECT COUNT(*) FROM topic_tags WHERE topic_tags.tag_id = tags.id) AS topic_count").
-		Order("name asc").Scan(&tags)
-	ok(w, map[string]any{"items": tags})
+	build().
+		Select("tags.id, tags.name, tags.slug, tags.created_at, (SELECT COUNT(*) FROM topic_tags WHERE topic_tags.tag_id = tags.id) AS topic_count").
+		Order("name asc").Offset((page - 1) * size).Limit(size).Scan(&tags)
+	if tags == nil {
+		tags = []adminTagRow{}
+	}
+	ok(w, map[string]any{"items": tags, "total": total, "page": page, "size": size})
 }
 
 type tagReq struct {
