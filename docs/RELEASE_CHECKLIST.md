@@ -48,6 +48,7 @@ grep -rn "0\.13\.8" --include=*.go --include=*.md --include=*.yml . | grep -v no
    UI 改动需用服务器 chromium 截图核对手机与桌面。
 6. **推送与同步**：
    - `git push origin main`（Gitea 密钥 `/root/.ssh/gitea_deploy`）
+   - 打标签：`git tag -a v$VERSION -m "$VERSION" && git push origin v$VERSION`
    - 服务器源码 `/opt/tide-build` 执行 `git fetch && git reset --hard origin/main`
 7. **文档与帖子**：
    - 更新 `docs/RELEASE_NOTES.md`
