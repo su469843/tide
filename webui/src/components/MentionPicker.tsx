@@ -88,7 +88,7 @@ export function MentionPicker({
         <AtSign className="size-3.5" />
       </button>
       {open && (
-        <div className="fixed inset-x-3 bottom-4 z-[60] w-auto overflow-hidden rounded-xl border border-border bg-popover shadow-xl sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-2 sm:w-64">
+        <div className="fixed inset-x-3 bottom-4 z-[60] w-auto overflow-hidden rounded-xl border border-border bg-popover shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:mt-2 sm:w-64">
           <div className="flex items-center gap-2 border-b border-border px-2.5 py-2">
             <Search className="size-3.5 shrink-0 text-muted-foreground" />
             <input
