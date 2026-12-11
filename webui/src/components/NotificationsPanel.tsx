@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, Bell, CheckCheck, Coins, Heart, MessageSquare } from "lucide-react"
+import { ArrowLeft, AtSign, Bell, CheckCheck, Coins, Heart, MessageSquare } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Notification } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -32,6 +32,14 @@ function notificationTarget(n: Notification) {
   if (n.type === "message") return `/chat?dm=${n.actorId}`
   if (n.type === "chat_reply") return `/chat?msg=${n.postId}`
   return topicHashPath(n.topicId, n.postId)
+}
+
+function NotificationIcon({ type }: { type: string }) {
+  if (type.includes("like")) return <Heart className="size-3.5" />
+  if (type === "tip" || type === "redpacket") return <Coins className="size-3.5" />
+  if (type === "mention") return <AtSign className="size-3.5" />
+  if (type.includes("reply") || type === "message") return <MessageSquare className="size-3.5" />
+  return <Bell className="size-3.5" />
 }
 
 export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
@@ -96,13 +104,6 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
   ) : (
     <div className="divide-y divide-border">
       {items.map((n) => {
-        const Icon = n.type.includes("like")
-          ? Heart
-          : n.type === "tip" || n.type === "redpacket"
-            ? Coins
-            : n.type.includes("reply") || n.type === "message"
-              ? MessageSquare
-              : Bell
         return (
           <Link
             key={n.id}
@@ -124,7 +125,7 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
               </p>
               {n.topic && <p className="mt-1 truncate text-sm font-medium">{n.topic.title}</p>}
               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Icon className="size-3.5" /> {timeAgo(n.createdAt)}
+                <NotificationIcon type={n.type} /> {timeAgo(n.createdAt)}
               </p>
             </div>
           </Link>

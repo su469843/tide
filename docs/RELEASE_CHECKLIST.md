@@ -14,7 +14,7 @@
 发版只需改一处：
 
 ```bash
-echo 0.13.8 > VERSION
+echo 0.13.9 > VERSION
 grep -rn "0\.13\.8" --include=*.go --include=*.md --include=*.yml . | grep -v node_modules | grep -v /dist/
 ```
 

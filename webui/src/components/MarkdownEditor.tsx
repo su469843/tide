@@ -25,6 +25,7 @@ import { api } from "@/lib/api"
 import { EmojiPicker } from "@/components/EmojiPicker"
 import { MediaDialog } from "@/components/MediaDialog"
 import { Markdown } from "@/components/Markdown"
+import { MentionPicker } from "@/components/MentionPicker"
 import { useToast } from "@/components/Toast"
 import { useApp } from "@/context/AppContext"
 import { cn } from "@/lib/utils"
@@ -362,6 +363,7 @@ export function MarkdownEditor({
         >
           <ListTree className="size-3.5" />
         </button>
+        <MentionPicker onPick={insertText} disabled={mode === "preview"} />
         <EmojiPicker onPick={insertText} />
         <span className="ml-auto hidden pr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground sm:block">
           Markdown
