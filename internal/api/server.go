@@ -217,6 +217,7 @@ func (s *Server) Router() http.Handler {
 
 			pub.Group(func(auth chi.Router) {
 				auth.Use(s.requireUser)
+				auth.Get("/users/search", s.searchUsers)
 				auth.Post("/preview", s.previewMarkdown)
 				auth.Post("/uploads", s.uploadImage)
 				auth.Post("/checkin", s.createCheckin)

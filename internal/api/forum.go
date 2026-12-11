@@ -482,6 +482,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	s.bumpFeed()
 	s.invalidateSite()
+	s.notifyMentions(req.Body, u.ID, topic.ID, 0, map[uint]bool{u.ID: true})
 	ok(w, topic)
 }
 
@@ -571,6 +572,11 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 	if replyTo != nil && replyTo.UserID != topic.UserID {
 		s.notify(replyTo.UserID, u.ID, "post_reply", topic.ID, post.ID)
 	}
+	mentionSkip := map[uint]bool{topic.UserID: true, u.ID: true}
+	if replyTo != nil {
+		mentionSkip[replyTo.UserID] = true
+	}
+	s.notifyMentions(req.Body, u.ID, topic.ID, post.ID, mentionSkip)
 	s.bumpFeed()
 	s.invalidateSite()
 	post.User = u
