@@ -289,6 +289,8 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermSettings)).Get("/admin/mail-logs", s.adminMailLogs)
 				adm.With(perm(store.PermSettings)).Get("/admin/backups", s.adminListBackups)
 				adm.With(perm(store.PermSettings)).Post("/admin/backups", s.adminCreateBackup)
+				adm.With(perm(store.PermSettings)).Get("/admin/backups/schedule", s.adminBackupSchedule)
+				adm.With(perm(store.PermSettings)).Put("/admin/backups/schedule", s.adminUpdateBackupSchedule)
 				adm.With(perm(store.PermSettings)).Get("/admin/backups/{name}/download", s.adminDownloadBackup)
 				adm.With(perm(store.PermSettings)).Post("/admin/backups/{name}/restore", s.adminRestoreBackup)
 				adm.With(perm(store.PermSettings)).Delete("/admin/backups/{name}", s.adminDeleteBackup)

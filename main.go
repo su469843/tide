@@ -110,6 +110,8 @@ func main() {
 	defer cancelJobs()
 	if cfg.Installed {
 		jobs.Start(jobsCtx, srv.DB())
+		// 定时备份由管理员在后台开关，这里只负责按设置的间隔唤醒检查。
+		jobs.StartBackupScheduler(jobsCtx, srv.DB(), config.Dir, func() string { return versionFile })
 	}
 
 	if !cfg.Installed && os.Getenv("TIDE_AUTO_INSTALL") == "1" {

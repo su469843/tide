@@ -95,8 +95,16 @@ func Root(dataDir string) string { return filepath.Join(dataDir, "backups") }
 // RestoreDir 返回恢复暂存目录。
 func RestoreDir(dataDir string) string { return filepath.Join(dataDir, "restore") }
 
-// Create 生成一份新备份。仅支持 SQLite，其它驱动返回 ErrUnsupported。
+// Create 生成一份新备份，保留份数取默认的 Keep。仅支持 SQLite，其它驱动返回 ErrUnsupported。
 func Create(db *gorm.DB, dataDir, version string) (Manifest, error) {
+	return CreateWithKeep(db, dataDir, version, Keep)
+}
+
+// CreateWithKeep 生成一份新备份并按 keep 清理旧备份。keep <= 0 时回落到默认值。
+func CreateWithKeep(db *gorm.DB, dataDir, version string, keep int) (Manifest, error) {
+	if keep <= 0 {
+		keep = Keep
+	}
 	var m Manifest
 	if db == nil || db.Dialector == nil || db.Dialector.Name() != "sqlite" {
 		return m, ErrUnsupported
@@ -156,7 +164,7 @@ func Create(db *gorm.DB, dataDir, version string) (Manifest, error) {
 	}
 	cleanup = false
 	// 创建成功后再清理旧备份；正在写入的临时目录前缀为 "."，不会被选中。
-	prune(root, Keep)
+	prune(root, keep)
 	return m, nil
 }
 

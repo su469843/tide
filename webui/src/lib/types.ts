@@ -650,6 +650,14 @@ export interface BackupEntry {
   version: string
 }
 
+export interface BackupSchedule {
+  enabled: boolean
+  intervalHours: number
+  keep: number
+  lastAt?: string | null
+  nextAt?: string | null
+}
+
 export interface MailLog {
   id: number
   userId?: number

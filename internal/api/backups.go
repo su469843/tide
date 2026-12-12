@@ -2,12 +2,16 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/backup"
+	"github.com/hk0/tide/internal/jobs"
 )
 
 // dataDirPath 返回运行数据目录，默认 data/，测试可覆盖。
@@ -28,9 +32,10 @@ func (s *Server) adminListBackups(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"items": items})
 }
 
-// adminCreateBackup 创建一份新备份并返回 manifest。
+// adminCreateBackup 创建一份新备份并返回 manifest。保留份数与定时备份共用同一设置。
 func (s *Server) adminCreateBackup(w http.ResponseWriter, r *http.Request) {
-	m, err := backup.Create(s.DB(), s.dataDirPath(), appVersion)
+	keep := jobs.ReadBackupSchedule(s.DB()).Keep
+	m, err := backup.CreateWithKeep(s.DB(), s.dataDirPath(), appVersion, keep)
 	if err != nil {
 		switch {
 		case errors.Is(err, backup.ErrUnsupported):
@@ -98,4 +103,55 @@ func (s *Server) adminRestoreBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(currentUser(r).ID, "backup.restore", "backup", 0, name+"（重启生效）")
 	ok(w, map[string]any{"restartRequired": true, "pending": pending})
+}
+
+// backupScheduleResponse 是定时备份的读接口返回体，附带最近与下次执行时间。
+type backupScheduleResponse struct {
+	Enabled       bool       `json:"enabled"`
+	IntervalHours int        `json:"intervalHours"`
+	Keep          int        `json:"keep"`
+	LastAt        *time.Time `json:"lastAt"`
+	NextAt        *time.Time `json:"nextAt"`
+}
+
+func (s *Server) scheduleResponse(db *gorm.DB) backupScheduleResponse {
+	sched := jobs.ReadBackupSchedule(db)
+	resp := backupScheduleResponse{
+		Enabled:       sched.Enabled,
+		IntervalHours: sched.IntervalHours,
+		Keep:          sched.Keep,
+	}
+	last, has := jobs.LastBackupAt(s.dataDirPath())
+	if has {
+		t := last
+		resp.LastAt = &t
+	}
+	if next, okNext := jobs.NextBackupAt(sched, last, has, time.Now()); okNext {
+		t := next
+		resp.NextAt = &t
+	}
+	return resp
+}
+
+// adminBackupSchedule 返回定时备份配置。
+func (s *Server) adminBackupSchedule(w http.ResponseWriter, r *http.Request) {
+	ok(w, s.scheduleResponse(s.DB()))
+}
+
+// adminUpdateBackupSchedule 保存定时备份配置。开关一开就按当前时间判定是否该立刻备份，
+// 但不会在请求里同步执行备份——真正执行交给后台任务，避免请求超时。
+func (s *Server) adminUpdateBackupSchedule(w http.ResponseWriter, r *http.Request) {
+	var req jobs.BackupSchedule
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式不正确")
+		return
+	}
+	if err := jobs.SaveBackupSchedule(s.DB(), req); err != nil {
+		fail(w, http.StatusInternalServerError, "保存失败："+err.Error())
+		return
+	}
+	saved := jobs.ReadBackupSchedule(s.DB())
+	s.audit(currentUser(r).ID, "backup.schedule", "backup", 0,
+		fmt.Sprintf("enabled=%t interval=%dh keep=%d", saved.Enabled, saved.IntervalHours, saved.Keep))
+	ok(w, s.scheduleResponse(s.DB()))
 }
