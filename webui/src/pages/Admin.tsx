@@ -2240,7 +2240,16 @@ function MembersSection({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">共 {total} 位成员</span>
-          <Button size="sm" className="ml-auto h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto h-9 shrink-0 rounded-lg px-3 text-[13px] md:hidden"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            <SlidersHorizontal className="size-3.5" /> 筛选{activeFilters > 0 ? ` · ${activeFilters}` : ""}
+          </Button>
+          <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px] md:ml-auto" onClick={() => setCreateOpen(true)}>
             <Plus className="size-3.5" /> 新增成员
           </Button>
         </div>
@@ -2254,15 +2263,6 @@ function MembersSection({
             placeholder="搜索用户名、昵称或邮箱"
             className="min-w-0 flex-1 md:max-w-[280px]"
           />
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 shrink-0 rounded-lg px-3 text-[13px] md:hidden"
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((v) => !v)}
-          >
-            <SlidersHorizontal className="size-3.5" /> 筛选{activeFilters > 0 ? ` · ${activeFilters}` : ""}
-          </Button>
           <div className="hidden items-center gap-2 md:flex">{filterControls}</div>
         </div>
         {filtersOpen && (
