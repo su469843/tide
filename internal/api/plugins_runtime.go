@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -32,6 +33,22 @@ func (s *Server) listRuntimePlugins(w http.ResponseWriter, r *http.Request) {
 	ok(w, items)
 }
 
+// inspectRuntimePlugin parses an uploaded ZIP and reports its manifest and
+// requested permissions without writing anything to disk.
+func (s *Server) inspectRuntimePlugin(w http.ResponseWriter, r *http.Request) {
+	data, err := readRuntimeUpload(w, r)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "读取插件包失败")
+		return
+	}
+	result, err := jsengine.InspectZip(data)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ok(w, result)
+}
+
 // installRuntimePlugin accepts a single ZIP package containing manifest.json
 // and the entry script, validates and compiles it, persists it under
 // data/plugins, and hot-registers it without restarting Tide.
@@ -40,25 +57,44 @@ func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusServiceUnavailable, "插件目录不可用")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxRuntimeUpload)
-	if err := r.ParseMultipartForm(2 << 20); err != nil {
-		fail(w, http.StatusBadRequest, "上传内容无法解析")
-		return
-	}
-	if r.MultipartForm != nil {
-		defer r.MultipartForm.RemoveAll()
-	}
-	data, err := readUploadedFile(r, "file", maxRuntimeUpload)
+	data, err := readRuntimeUpload(w, r)
 	if err != nil {
 		fail(w, http.StatusBadRequest, "读取插件包失败")
 		return
 	}
 	computed := jsengine.SHA256Hex(data)
-	if expected := strings.ToLower(strings.TrimSpace(r.FormValue("sha256"))); expected != "" && expected != computed {
-		fail(w, http.StatusBadRequest, "插件包 SHA-256 校验失败")
+	expected := strings.ToLower(strings.TrimSpace(r.FormValue("expectedSha256")))
+	if expected == "" {
+		expected = strings.ToLower(strings.TrimSpace(r.FormValue("sha256")))
+	}
+	if expected != "" && expected != computed {
+		fail(w, http.StatusBadRequest, "插件包 SHA-256 校验失败，请重新下载")
 		return
 	}
-	p, err := jsengine.InstallZip(s.pluginDir, data)
+	inspected, err := jsengine.InspectZip(data)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !inspected.Compatible {
+		fail(w, http.StatusBadRequest, "插件 API 版本不兼容，请升级 Tide 或使用兼容版本")
+		return
+	}
+	accept := r.FormValue("acceptPermissions")
+	if len(inspected.Manifest.Permissions) > 0 && accept != "true" && accept != "1" {
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"ok":          false,
+			"error":       "该插件申请以下权限，需确认后才能安装",
+			"permissions": inspected.Manifest.Permissions,
+			"warnings":    inspected.Warnings,
+		})
+		return
+	}
+
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+
+	p, info, err := jsengine.InstallZipWithInfo(s.pluginDir, data)
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
@@ -75,7 +111,81 @@ func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "插件启用失败")
 		return
 	}
-	ok(w, map[string]any{"manifest": p.Manifest(), "sha256": computed})
+	action := "plugin.install"
+	if info.Replaced {
+		action = "plugin.upgrade"
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"id": id, "version": p.Manifest().Version, "sha256": computed,
+		"previousVersion": info.PreviousVersion, "backup": info.Backup,
+	})
+	s.auditPlugin(r, action, string(detail))
+	ok(w, map[string]any{
+		"manifest": p.Manifest(), "sha256": computed, "upgraded": info.Replaced,
+		"previousVersion": info.PreviousVersion, "backup": info.Backup,
+	})
+}
+
+// listRuntimePluginBackups returns retained copies of replaced versions.
+func (s *Server) listRuntimePluginBackups(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	if s.pluginDir == "" {
+		fail(w, http.StatusServiceUnavailable, "插件目录不可用")
+		return
+	}
+	items, err := jsengine.ListBackups(s.pluginDir, id)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ok(w, map[string]any{"items": items})
+}
+
+// rollbackRuntimePlugin restores a retained backup and re-enables the plugin.
+func (s *Server) rollbackRuntimePlugin(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	if s.pluginDir == "" {
+		fail(w, http.StatusServiceUnavailable, "插件目录不可用")
+		return
+	}
+	var input struct {
+		Backup string `json:"backup"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&input); err != nil && err != io.EOF {
+		fail(w, http.StatusBadRequest, "请求内容无法解析")
+		return
+	}
+
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+
+	p, err := jsengine.Rollback(s.pluginDir, id, strings.TrimSpace(input.Backup))
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if _, exists := s.plugins.Lookup(id); exists {
+		s.plugins.Unregister(id)
+	}
+	if err := s.plugins.Register(p.Build()); err != nil {
+		fail(w, http.StatusInternalServerError, "插件注册失败")
+		return
+	}
+	if err := s.plugins.SetEnabled(id, true); err != nil {
+		fail(w, http.StatusInternalServerError, "插件启用失败")
+		return
+	}
+	detail, _ := json.Marshal(map[string]any{"id": id, "version": p.Manifest().Version, "backup": input.Backup})
+	s.auditPlugin(r, "plugin.rollback", string(detail))
+	ok(w, map[string]any{"manifest": p.Manifest()})
+}
+
+// runtimePluginLogs returns recent in-memory route and hook diagnostics.
+func (s *Server) runtimePluginLogs(w http.ResponseWriter, r *http.Request) {
+	pluginID := strings.TrimSpace(r.URL.Query().Get("pluginId"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	items := jsengine.RecentLogs(pluginID, limit)
+	ok(w, map[string]any{"items": items})
 }
 
 // updateRuntimePlugin enables or disables an installed ZIP plugin without
@@ -121,6 +231,28 @@ func (s *Server) uninstallRuntimePlugin(w http.ResponseWriter, r *http.Request) 
 	}
 	s.plugins.Unregister(id)
 	ok(w, map[string]any{"id": id})
+}
+
+func readRuntimeUpload(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxRuntimeUpload)
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		return nil, err
+	}
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+	return readUploadedFile(r, "file", maxRuntimeUpload)
+}
+
+func (s *Server) auditPlugin(r *http.Request, action, detail string) {
+	if s.DB() == nil {
+		return
+	}
+	var actorID uint
+	if u := currentUser(r); u != nil {
+		actorID = u.ID
+	}
+	s.audit(actorID, action, "plugin", 0, detail)
 }
 
 func readUploadedFile(r *http.Request, field string, limit int64) ([]byte, error) {

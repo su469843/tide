@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/dop251/goja"
@@ -125,7 +126,20 @@ func (p *Plugin) hookContent(ctx context.Context, rt *plugin.Context, raw any) (
 	return p.callHook(ctx, rt, plugin.HookContentBeforePublish, raw)
 }
 
-func (p *Plugin) callHook(ctx context.Context, rt *plugin.Context, name string, raw any) (any, error) {
+func (p *Plugin) callHook(ctx context.Context, rt *plugin.Context, name string, raw any) (result any, err error) {
+	start := time.Now()
+	defer func() {
+		entry := LogEntry{At: start, PluginID: p.manifest.ID, Kind: "hook", Name: name, Status: 200, DurationMs: time.Since(start).Milliseconds()}
+		if err != nil {
+			entry.Error = err.Error()
+			if strings.Contains(entry.Error, "超时") {
+				entry.Status = 504
+			} else {
+				entry.Status = 500
+			}
+		}
+		recordLog(entry)
+	}()
 	payload, err := hookPayloadJSON(name, raw)
 	if err != nil {
 		return nil, err

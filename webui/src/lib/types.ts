@@ -182,6 +182,44 @@ export interface OfficialApp {
   navigation?: PluginNavigation
 }
 
+export interface PluginInspectManifest {
+  id: string
+  name: string
+  version: string
+  apiVersion: number
+  description?: string
+  permissions: string[]
+  limits?: {
+    timeoutMs?: number
+    maxRequestBytes?: number
+    maxResponseBytes?: number
+    concurrency?: number
+  }
+}
+
+export interface PluginInspect {
+  sha256: string
+  manifest: PluginInspectManifest
+  compatible: boolean
+  warnings: string[]
+}
+
+export interface PluginBackup {
+  name: string
+  version: string
+  createdAt: string
+}
+
+export interface PluginLogEntry {
+  at: string
+  pluginId: string
+  kind: "route" | "hook" | string
+  name: string
+  status: number
+  durationMs: number
+  error?: string
+}
+
 export interface UpdateInfo {
   currentVersion: string
   latestVersion: string
