@@ -89,7 +89,7 @@ func TestNotifyMentionsSkipsSelfAndDuplicates(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 mention notification, got %d", len(rows))
 	}
-	if rows[0].UserID != target.ID || rows[0].ActorID != actor.ID || rows[0].TopicID != 1 || rows[0].PostID != 2 {
+	if rows[0].UserID != target.ID || rows[0].ActorID != actor.ID || rows[0].TopicID == nil || *rows[0].TopicID != 1 || rows[0].PostID != 2 {
 		t.Fatalf("unexpected notification: %+v", rows[0])
 	}
 }

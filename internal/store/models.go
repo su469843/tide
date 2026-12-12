@@ -309,11 +309,12 @@ type Bookmark struct {
 }
 
 type Notification struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	UserID    uint      `gorm:"index:idx_notification_user_read" json:"-"`
-	ActorID   uint      `gorm:"index" json:"actorId"`
-	Type      string    `gorm:"size:24;index" json:"type"`
-	TopicID   uint      `gorm:"index" json:"topicId"`
+	ID      uint   `gorm:"primaryKey" json:"id"`
+	UserID  uint   `gorm:"index:idx_notification_user_read" json:"-"`
+	ActorID uint   `gorm:"index" json:"actorId"`
+	Type    string `gorm:"size:24;index" json:"type"`
+	// TopicID 可空：私信、群聊等通知没有主题，不能再用 0 触发外键。
+	TopicID   *uint     `gorm:"index" json:"topicId,omitempty"`
 	PostID    uint      `json:"postId"`
 	Title     string    `gorm:"size:120" json:"title,omitempty"`
 	Body      string    `gorm:"size:500" json:"body,omitempty"`

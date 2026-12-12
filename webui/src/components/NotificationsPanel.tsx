@@ -32,7 +32,7 @@ function notificationTarget(n: Notification) {
   if (n.target) return n.target
   if (n.type === "message") return `/chat?dm=${n.actorId}`
   if (n.type === "chat_reply") return `/chat?msg=${n.postId}`
-  return topicHashPath(n.topicId, n.postId)
+  return topicHashPath(n.topicId ?? 0, n.postId)
 }
 
 function isSystemNotification(n: Notification) {

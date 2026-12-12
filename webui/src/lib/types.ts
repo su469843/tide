@@ -325,7 +325,7 @@ export interface Notification {
   id: number
   actorId: number
   type: "reply" | "post_reply" | "topic_like" | "post_like" | "mention" | string
-  topicId: number
+  topicId?: number
   postId: number
   title?: string
   body?: string

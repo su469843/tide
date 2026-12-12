@@ -527,9 +527,13 @@ func (s *Server) notify(base string, userID, actorID uint, typ string, topicID, 
 	if userID == 0 || userID == actorID {
 		return
 	}
+	var topicRef *uint
+	if topicID != 0 {
+		topicRef = &topicID
+	}
 	s.DB().Create(&store.Notification{
 		UserID: userID, ActorID: actorID, Type: typ,
-		TopicID: topicID, PostID: postID, CreatedAt: time.Now(),
+		TopicID: topicRef, PostID: postID, CreatedAt: time.Now(),
 	})
 	s.sendNotificationMail(base, userID, actorID, typ, topicID, postID)
 }
