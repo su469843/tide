@@ -379,6 +379,17 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 		like := "%" + q + "%"
 		tx = tx.Where("username LIKE ? OR email LIKE ? OR nickname LIKE ?", like, like, like)
 	}
+	switch strings.ToLower(trim(r.URL.Query().Get("status"))) {
+	case "active":
+		tx = tx.Where("status = ?", "active")
+	case "inactive":
+		tx = tx.Where("status <> ?", "active")
+	}
+	if raw := trim(r.URL.Query().Get("groupId")); raw != "" {
+		if gid, err := strconv.Atoi(raw); err == nil && gid > 0 {
+			tx = tx.Where("group_id = ?", gid)
+		}
+	}
 	// 成员列表默认按注册顺序；newest 让管理员先看到新成员，active 看最近活跃。
 	order := "id asc"
 	switch strings.ToLower(trim(r.URL.Query().Get("sort"))) {

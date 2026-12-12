@@ -35,6 +35,8 @@ import {
   Coins,
   DatabaseBackup,
   Mail,
+  Ban,
+  Check,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AppCenterMeta, AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
@@ -2053,6 +2055,8 @@ function MembersSection({
   const [page, setPage] = useState(1)
   const [q, setQ] = useState("")
   const [sort, setSort] = useState("newest")
+  const [status, setStatus] = useState("all")
+  const [groupFilter, setGroupFilter] = useState("all")
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const pages = Math.max(1, Math.ceil(total / size))
@@ -2082,6 +2086,8 @@ function MembersSection({
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ page: String(page), size: String(size), sort })
       if (q.trim()) params.set("q", q.trim())
+      if (status !== "all") params.set("status", status)
+      if (groupFilter !== "all") params.set("groupId", groupFilter)
       api<{ items: User[]; total: number }>(`/admin/users?${params.toString()}`)
         .then((d) => {
           if (!alive) return
@@ -2095,7 +2101,7 @@ function MembersSection({
       alive = false
       clearTimeout(timer)
     }
-  }, [page, q, sort, reloadKey])
+  }, [page, q, sort, status, groupFilter, reloadKey])
 
   function reload() {
     setReloadKey((k) => k + 1)
@@ -2181,25 +2187,14 @@ function MembersSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <span className="text-xs text-muted-foreground">共 {total} 位成员</span>
-        <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">共 {total} 位成员</span>
+          <Button size="sm" className="ml-auto h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
             <Plus className="size-3.5" /> 新增成员
           </Button>
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value)
-              setPage(1)
-            }}
-            aria-label="成员排序"
-            className="h-9 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
-          >
-            <option value="newest">最新注册</option>
-            <option value="oldest">最早注册</option>
-            <option value="active">最近活跃</option>
-          </select>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <CollapsibleSearch
             value={q}
             onChange={(v) => {
@@ -2207,11 +2202,53 @@ function MembersSection({
               setPage(1)
             }}
             placeholder="搜索用户名、昵称或邮箱"
-            className="w-40 sm:w-56"
+            className="min-w-[180px] flex-1 sm:max-w-[280px]"
           />
+          <select
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value)
+              setPage(1)
+            }}
+            aria-label="成员排序"
+            className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
+          >
+            <option value="newest">最新注册</option>
+            <option value="oldest">最早注册</option>
+            <option value="active">最近活跃</option>
+          </select>
+          <select
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value)
+              setPage(1)
+            }}
+            aria-label="账号状态"
+            className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
+          >
+            <option value="all">全部状态</option>
+            <option value="active">正常</option>
+            <option value="inactive">已停用</option>
+          </select>
+          <select
+            value={groupFilter}
+            onChange={(e) => {
+              setGroupFilter(e.target.value)
+              setPage(1)
+            }}
+            aria-label="用户组"
+            className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
+          >
+            <option value="all">全部用户组</option>
+            {groups.map((g) => (
+              <option key={g.id} value={String(g.id)}>
+                {g.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
-      <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_112px_72px_96px_208px]">
+      <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_128px_64px_96px_152px]">
         <span>成员</span>
         <span>用户组</span>
         <span>状态</span>
@@ -2226,7 +2263,7 @@ function MembersSection({
         {users.map((u) => (
           <div
             key={u.id}
-            className="flex flex-col gap-3 py-4 md:grid md:grid-cols-[minmax(0,1fr)_112px_72px_96px_208px] md:items-center md:gap-3 md:py-3.5"
+            className="flex flex-col gap-3 py-4 md:grid md:grid-cols-[minmax(0,1fr)_128px_64px_96px_152px] md:items-center md:gap-3 md:py-3.5"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <UserAvatar user={u} className="size-9 md:size-8" />
@@ -2246,6 +2283,9 @@ function MembersSection({
                   UID {u.id}
                   {u.username ? ` · @${u.username}` : ""}
                 </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground md:hidden">
+                    加入 {new Date(u.createdAt).toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
+                  </p>
               </div>
             </div>
             <div className="flex items-center gap-2 md:block">
@@ -2269,42 +2309,49 @@ function MembersSection({
             <div className="hidden text-xs text-muted-foreground md:block">
               {new Date(u.createdAt).toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
             </div>
-            <div className="flex items-center gap-1 border-t border-border/60 pt-3 md:w-full md:justify-end md:border-0 md:pt-0">
+            <div className="flex items-center justify-end gap-1 border-t border-border/60 pt-3 md:w-full md:border-0 md:pt-0">
               <Button
                 variant="ghost"
-                size="sm"
-                className="h-8 flex-1 rounded-lg px-2 text-[12px] md:flex-none md:px-2.5"
+                size="icon"
+                className="size-8 rounded-lg"
+                title="编辑资料"
+                aria-label={`编辑 ${displayName(u)}`}
                 onClick={() => {
                   setEditUser(u)
                   setEditForm({ nickname: u.nickname || "", email: u.email || "" })
                 }}
               >
-                <Pencil className="size-3.5" /> 编辑
+                <Pencil className="size-3.5" />
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
-                className="h-8 flex-1 rounded-lg px-2 text-[12px] md:flex-none md:px-2.5"
+                size="icon"
+                className="size-8 rounded-lg"
+                title="重置密码"
+                aria-label={`重置 ${displayName(u)} 的密码`}
                 onClick={() => {
                   setPassword("")
                   setResetUser(u)
                 }}
               >
-                <KeyRound className="size-3.5" /> 密码
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 flex-1 rounded-lg px-2 text-[12px] md:flex-none md:px-2.5"
-                disabled={u.id === me.id}
-                onClick={() => updateMember(u, { status: u.status === "active" ? "banned" : "active" })}
-              >
-                {u.status === "active" ? "禁用" : "启用"}
+                <KeyRound className="size-3.5" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-destructive"
+                className="size-8 rounded-lg"
+                title={u.status === "active" ? "禁用账号" : "启用账号"}
+                aria-label={`${u.status === "active" ? "禁用" : "启用"} ${displayName(u)}`}
+                disabled={u.id === me.id}
+                onClick={() => updateMember(u, { status: u.status === "active" ? "banned" : "active" })}
+              >
+                {u.status === "active" ? <Ban className="size-3.5" /> : <Check className="size-3.5" />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
+                title="删除成员"
                 aria-label={`删除 ${displayName(u)}`}
                 disabled={u.id === me.id}
                 onClick={() => deleteMember(u)}
