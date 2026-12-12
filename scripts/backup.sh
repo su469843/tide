@@ -29,7 +29,8 @@ else
 fi
 
 if [ -d "$TIDE_DIR/data/uploads" ]; then
-    tar -czf "$BACKUP_DIR/tide-uploads-$STAMP.tar.gz" -C "$TIDE_DIR/data" uploads
+    # 缩略图缓存可随时重建，不纳入备份。
+    tar -czf "$BACKUP_DIR/tide-uploads-$STAMP.tar.gz" -C "$TIDE_DIR/data" --exclude='uploads/.thumbs' uploads
     echo "uploads archive: $BACKUP_DIR/tide-uploads-$STAMP.tar.gz"
     FILES="$FILES tide-uploads-$STAMP.tar.gz"
 fi

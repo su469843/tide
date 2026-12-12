@@ -436,9 +436,10 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 }
 
 type profileReq struct {
-	Nickname string `json:"nickname"`
-	Bio      string `json:"bio"`
-	Avatar   string `json:"avatar"`
+	Nickname    string `json:"nickname"`
+	Bio         string `json:"bio"`
+	Avatar      string `json:"avatar"`
+	EmailNotify *bool  `json:"emailNotify"`
 }
 
 func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
@@ -463,11 +464,44 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "头像地址需为 http(s) 链接或站内上传文件")
 		return
 	}
-	s.DB().Model(u).Updates(map[string]any{"nickname": req.Nickname, "bio": req.Bio, "avatar": avatar})
+	updates := map[string]any{"nickname": req.Nickname, "bio": req.Bio, "avatar": avatar}
+	if req.EmailNotify != nil {
+		if *req.EmailNotify && !u.EmailVerified {
+			fail(w, http.StatusBadRequest, "请先验证邮箱再开启邮件提醒")
+			return
+		}
+		updates["email_notify"] = *req.EmailNotify
+		u.EmailNotify = *req.EmailNotify
+	}
+	s.DB().Model(u).Updates(updates)
 	u.Nickname = req.Nickname
 	u.Bio = req.Bio
 	u.Avatar = avatar
 	ok(w, u)
+}
+
+type emailNotifyReq struct {
+	Enabled bool `json:"enabled"`
+}
+
+// updateEmailNotify 单独保存邮件提醒开关，避免和昵称、签名等资料一起全量提交。
+func (s *Server) updateEmailNotify(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var req emailNotifyReq
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if req.Enabled && !u.EmailVerified {
+		fail(w, http.StatusBadRequest, "请先验证邮箱再开启邮件提醒")
+		return
+	}
+	if err := s.DB().Model(u).Update("email_notify", req.Enabled).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "保存失败，请稍后再试")
+		return
+	}
+	u.EmailNotify = req.Enabled
+	ok(w, map[string]any{"emailNotify": req.Enabled})
 }
 
 type passwordReq struct {

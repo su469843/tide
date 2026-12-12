@@ -92,6 +92,7 @@ type User struct {
 	Bio           string     `gorm:"size:255" json:"bio"`
 	Status        string     `gorm:"size:16;default:active" json:"status"`
 	EmailVerified bool       `gorm:"not null;default:true" json:"-"`
+	EmailNotify   bool       `gorm:"not null;default:false" json:"emailNotify"`
 	AuthVersion   uint       `gorm:"not null;default:1" json:"-"`
 	TopicCount    int        `json:"topicCount"`
 	PostCount     int        `json:"postCount"`

@@ -523,7 +523,7 @@ func tagSlug(name string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-func (s *Server) notify(userID, actorID uint, typ string, topicID, postID uint) {
+func (s *Server) notify(base string, userID, actorID uint, typ string, topicID, postID uint) {
 	if userID == 0 || userID == actorID {
 		return
 	}
@@ -531,6 +531,7 @@ func (s *Server) notify(userID, actorID uint, typ string, topicID, postID uint) 
 		UserID: userID, ActorID: actorID, Type: typ,
 		TopicID: topicID, PostID: postID, CreatedAt: time.Now(),
 	})
+	s.sendNotificationMail(base, userID, actorID, typ, topicID, postID)
 }
 
 func (s *Server) audit(actorID uint, action, targetType string, targetID uint, detail string) {

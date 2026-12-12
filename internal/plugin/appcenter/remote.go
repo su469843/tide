@@ -18,29 +18,31 @@ type remoteCacheEntry struct {
 }
 
 type CatalogItem struct {
-	Slug           string     `json:"slug"`
-	Kind           string     `json:"kind"`
-	Name           string     `json:"name"`
-	Summary        string     `json:"summary"`
-	Description    string     `json:"description"`
-	Homepage       string     `json:"homepage"`
-	RepoURL        string     `json:"repoUrl"`
-	License        string     `json:"license"`
-	OwnerName      string     `json:"ownerName"`
-	LatestVersion  string     `json:"latestVersion"`
-	MinTideVersion string     `json:"minTideVersion"`
-	MaxTideVersion string     `json:"maxTideVersion"`
-	DownloadURL    string     `json:"downloadUrl"`
-	SHA256         string     `json:"sha256"`
-	Downloads      int64      `json:"downloads"`
-	Featured       bool       `json:"featured"`
-	PriceCoins     int        `json:"priceCoins"`
-	PublishedAt    *time.Time `json:"publishedAt,omitempty"`
-	Compiled       bool       `json:"compiled"`
-	Installed      bool       `json:"installed"`
-	Installable    bool       `json:"installable"`
-	Configurable   bool       `json:"configurable"`
-	Runtime        string     `json:"runtime"`
+	Slug            string     `json:"slug"`
+	Kind            string     `json:"kind"`
+	Name            string     `json:"name"`
+	Summary         string     `json:"summary"`
+	Description     string     `json:"description"`
+	Homepage        string     `json:"homepage"`
+	RepoURL         string     `json:"repoUrl"`
+	License         string     `json:"license"`
+	OwnerName       string     `json:"ownerName"`
+	LatestVersion   string     `json:"latestVersion"`
+	MinTideVersion  string     `json:"minTideVersion"`
+	MaxTideVersion  string     `json:"maxTideVersion"`
+	DownloadURL     string     `json:"downloadUrl"`
+	SHA256          string     `json:"sha256"`
+	Downloads       int64      `json:"downloads"`
+	Featured        bool       `json:"featured"`
+	PriceCoins      int        `json:"priceCoins"`
+	PublishedAt     *time.Time `json:"publishedAt,omitempty"`
+	Compiled        bool       `json:"compiled"`
+	Installed       bool       `json:"installed"`
+	Installable     bool       `json:"installable"`
+	Configurable    bool       `json:"configurable"`
+	Runtime         string     `json:"runtime"`
+	LocalVersion    string     `json:"localVersion"`
+	UpdateAvailable bool       `json:"updateAvailable"`
 }
 
 type CatalogVersion struct {
@@ -74,6 +76,8 @@ type AppDetail struct {
 	Installable     bool             `json:"installable"`
 	Configurable    bool             `json:"configurable"`
 	Runtime         string           `json:"runtime"`
+	LocalVersion    string           `json:"localVersion"`
+	UpdateAvailable bool             `json:"updateAvailable"`
 }
 
 type CatalogResponse struct {

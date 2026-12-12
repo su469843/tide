@@ -43,6 +43,7 @@ var (
 	tocToken    = "TIDETOC_BLOCK_TIDE"
 	headingRe   = regexp.MustCompile(`(?is)<h([23])\s+id="([^"]+)"[^>]*>(.*?)</h[23]>`)
 	imageTagRe  = regexp.MustCompile(`(?i)<img\b`)
+	uploadImgRe = regexp.MustCompile(`(?i)<img\b[^>]*?\ssrc="(/uploads/[^"?]+)"`)
 	tagRe       = regexp.MustCompile(`(?s)<[^>]*>`)
 	langClassRe = regexp.MustCompile(`^language-[a-zA-Z0-9_+.#-]{1,32}$`)
 )
@@ -91,6 +92,19 @@ func (r *Renderer) Render(src string, opts Options) string {
 	}
 	out := r.pm.Sanitize(buf.String())
 	out = imageTagRe.ReplaceAllString(out, `<img loading="lazy" decoding="async"`)
+	// 站内图片按宽度给 srcset，浏览器按视口选 480 或 960 宽的缩略图；
+	// 原图本来就更窄时接口会直接回退原图。
+	out = uploadImgRe.ReplaceAllStringFunc(out, func(tag string) string {
+		if strings.Contains(strings.ToLower(tag), "srcset=") {
+			return tag
+		}
+		sub := uploadImgRe.FindStringSubmatch(tag)
+		if len(sub) != 2 {
+			return tag
+		}
+		src := sub[1]
+		return tag + ` srcset="` + src + `?w=480 480w, ` + src + `?w=960 960w" sizes="(max-width: 768px) 100vw, 760px"`
+	})
 	out = mediaToken.ReplaceAllStringFunc(out, func(m string) string {
 		sub := mediaToken.FindStringSubmatch(m)
 		if len(sub) != 2 {

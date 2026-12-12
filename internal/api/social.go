@@ -80,7 +80,7 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 	msg.User = u
 	if reply != nil {
 		msg.ReplyTo = reply
-		s.notify(reply.UserID, u.ID, "chat_reply", 0, msg.ID)
+		s.notify(s.siteBaseURL(r), reply.UserID, u.ID, "chat_reply", 0, msg.ID)
 	}
 	ok(w, msg)
 }
@@ -233,7 +233,7 @@ func (s *Server) sendDirectMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	msg.From = u
 	msg.To = &other
-	s.notify(other.ID, u.ID, "message", 0, msg.ID)
+	s.notify(s.siteBaseURL(r), other.ID, u.ID, "message", 0, msg.ID)
 	ok(w, msg)
 }
 
@@ -388,7 +388,7 @@ func (s *Server) createRedPacket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	packet.Sender = u
-	s.notify(topic.UserID, u.ID, "redpacket", topic.ID, 0)
+	s.notify(s.siteBaseURL(r), topic.UserID, u.ID, "redpacket", topic.ID, 0)
 	ok(w, packet)
 }
 
@@ -507,7 +507,7 @@ func (s *Server) createTip(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	s.notify(topic.UserID, u.ID, "tip", topic.ID, 0)
+	s.notify(s.siteBaseURL(r), topic.UserID, u.ID, "tip", topic.ID, 0)
 	ok(w, map[string]any{"tip": tip, "coins": req.Coins})
 }
 
@@ -557,6 +557,6 @@ func (s *Server) unlockTopic(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "解锁失败")
 		return
 	}
-	s.notify(topic.UserID, u.ID, "topic_unlock", topic.ID, 0)
+	s.notify(s.siteBaseURL(r), topic.UserID, u.ID, "topic_unlock", topic.ID, 0)
 	ok(w, map[string]any{"unlocked": true})
 }

@@ -82,7 +82,7 @@ func TestNotifyMentionsSkipsSelfAndDuplicates(t *testing.T) {
 			t.Fatalf("create user: %v", err)
 		}
 	}
-	server.notifyMentions("@target @skipped @actor", actor.ID, 1, 2, map[uint]bool{skipped.ID: true})
+	server.notifyMentions("", "@target @skipped @actor", actor.ID, 1, 2, map[uint]bool{skipped.ID: true})
 
 	var rows []store.Notification
 	db.Where("type = ?", "mention").Find(&rows)

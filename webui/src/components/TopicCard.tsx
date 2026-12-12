@@ -4,7 +4,7 @@ import { Eye, Heart, Lock, MessageSquare, Pin } from "lucide-react"
 import { CategoryBadge } from "@/components/CategoryBadge"
 import { useFeedImages } from "@/context/AppContext"
 import { UserAvatar } from "@/components/UserAvatar"
-import { displayName, numberShort, timeAgo } from "@/lib/format"
+import { displayName, numberShort, thumbUrl, timeAgo } from "@/lib/format"
 import type { Topic } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { topicPath } from "@/lib/topic-link"
@@ -51,7 +51,7 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
       {cover && (
         <>
           <img
-            src={cover}
+            src={thumbUrl(cover, 640)}
             alt=""
             loading="lazy"
             decoding="async"

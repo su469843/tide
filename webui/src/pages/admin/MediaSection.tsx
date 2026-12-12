@@ -6,6 +6,7 @@ import { Spinner } from "@/components/Spinner"
 import { Pager } from "@/components/Pager"
 import { CollapsibleSearch } from "@/components/CollapsibleSearch"
 import { useToast } from "@/components/Toast"
+import { thumbUrl } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 interface MediaItem {
@@ -207,7 +208,7 @@ export function MediaSection() {
                 rel="noreferrer"
                 className="size-16 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary"
               >
-                <img src={item.path} alt="" loading="lazy" className="size-full object-cover" />
+                <img src={thumbUrl(item.path, 320)} alt="" loading="lazy" className="size-full object-cover" />
               </a>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-mono text-[12px] text-foreground">{item.name}</p>

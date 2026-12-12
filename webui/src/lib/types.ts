@@ -23,6 +23,7 @@ export interface User {
   avatar: string
   bio: string
   status: string
+  emailNotify?: boolean
   topicCount: number
   postCount: number
   points?: number
@@ -352,6 +353,8 @@ export interface AppCenterCatalogItem {
   installable?: boolean
   configurable?: boolean
   runtime?: string
+  localVersion?: string
+  updateAvailable?: boolean
 }
 
 export interface AppCenterVersion {
@@ -394,6 +397,8 @@ export interface AppCenterAppDetail {
   installable?: boolean
   configurable?: boolean
   runtime?: string
+  localVersion?: string
+  updateAvailable?: boolean
 }
 
 export interface AppCenterDeveloper {

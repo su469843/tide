@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, Camera, Download, ShieldCheck, UserRound, UserX } from "lucide-react"
+import { ArrowLeft, Camera, Download, Mail, ShieldCheck, UserRound, UserX } from "lucide-react"
 import { api } from "@/lib/api"
 import type { User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { AvatarCropper } from "@/components/AvatarCropper"
+import { cn } from "@/lib/utils"
 
 export function SettingsPage() {
   const { user, setUser } = useApp()
@@ -34,6 +35,8 @@ export function SettingsPage() {
   const [newPassword, setNewPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [savingPass, setSavingPass] = useState(false)
+  const [emailNotify, setEmailNotify] = useState(user?.emailNotify ?? false)
+  const [savingNotify, setSavingNotify] = useState(false)
   const [passErr, setPassErr] = useState("")
 
   const fileRef = useRef<HTMLInputElement>(null)
@@ -55,6 +58,7 @@ export function SettingsPage() {
     setNickname(user?.nickname ?? "")
     setBio(user?.bio ?? "")
     setAvatar(user?.avatar ?? "")
+    setEmailNotify(user?.emailNotify ?? false)
   }, [user])
 
   async function uploadAvatar(file: File) {
@@ -123,6 +127,22 @@ export function SettingsPage() {
       setDeleteErr(err instanceof Error ? err.message : "申请失败")
     } finally {
       setDeleting(false)
+    }
+  }
+
+  async function toggleEmailNotify() {
+    if (savingNotify) return
+    const next = !emailNotify
+    setEmailNotify(next)
+    setSavingNotify(true)
+    try {
+      await api("/auth/email-notify", { method: "PUT", json: { enabled: next } })
+      toast.success(next ? "已开启邮件提醒" : "已关闭邮件提醒")
+    } catch (err) {
+      setEmailNotify(!next)
+      toast.error(err instanceof Error ? err.message : "保存失败")
+    } finally {
+      setSavingNotify(false)
     }
   }
 
@@ -265,6 +285,40 @@ export function SettingsPage() {
                   {savingPass ? "更新中…" : "更新密码"}
                 </Button>
               </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Mail className="size-4 text-muted-foreground" />
+                邮件提醒
+              </CardTitle>
+              <CardDescription>有人回复、@你或给你发私信时发邮件提醒，每天最多 10 封。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-sm text-muted-foreground">{emailNotify ? "已开启" : "已关闭"}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={emailNotify}
+                  aria-label="邮件提醒"
+                  disabled={savingNotify}
+                  onClick={toggleEmailNotify}
+                  className={cn(
+                    "relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50",
+                    emailNotify ? "bg-foreground" : "bg-secondary",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 size-5 rounded-full bg-background shadow transition-transform",
+                      emailNotify ? "translate-x-[22px]" : "translate-x-0.5",
+                    )}
+                  />
+                </button>
+              </div>
             </CardContent>
           </Card>
 

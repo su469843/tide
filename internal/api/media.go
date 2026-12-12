@@ -90,7 +90,14 @@ func scanMedia(refs []mediaRef) mediaScan {
 	base := filepath.Join("data", "uploads")
 	out := mediaScan{Types: map[string]int{}}
 	_ = filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d == nil || d.IsDir() {
+		if err != nil || d == nil {
+			return nil
+		}
+		if d.IsDir() {
+			// .thumbs 是缩略图缓存，不参与媒体统计与清理。
+			if p != base && strings.HasPrefix(d.Name(), ".") {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(d.Name()))
@@ -222,6 +229,7 @@ func (s *Server) cleanupUnusedMedia(w http.ResponseWriter, r *http.Request) {
 		if err := os.Remove(full); err != nil {
 			continue
 		}
+		removeThumbCache(rel)
 		removed++
 		freed += item.Size
 	}

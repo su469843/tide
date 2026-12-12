@@ -40,6 +40,7 @@ type catalogState struct {
 	installed    bool
 	runtime      string
 	configurable bool
+	version      string
 }
 
 func (s *service) catalogStateFor(runtime *plugin.Context, slug string, kind string) catalogState {
@@ -47,14 +48,28 @@ func (s *service) catalogStateFor(runtime *plugin.Context, slug string, kind str
 		return catalogState{runtime: runtimeFor(kind)}
 	}
 	p, ok := runtime.Registry.Lookup(slug)
-	if !ok || !p.Definition.Runtime {
+	if !ok {
 		return catalogState{runtime: runtimeFor(kind)}
+	}
+	// 编译进二进制的官方插件同样算已安装，之前漏标会让目录显示成「未安装」。
+	if p.Definition.System {
+		return catalogState{
+			compiled:     true,
+			installed:    true,
+			runtime:      runtimeFor(kind),
+			configurable: runtime.Registry.Configurable(slug),
+			version:      p.Definition.Version,
+		}
+	}
+	if !p.Definition.Runtime {
+		return catalogState{runtime: runtimeFor(kind), version: p.Definition.Version}
 	}
 	return catalogState{
 		compiled:     false,
 		installed:    true,
 		runtime:      RuntimeZip,
 		configurable: runtime.Registry.Configurable(slug),
+		version:      p.Definition.Version,
 	}
 }
 
@@ -69,6 +84,8 @@ func (s *service) enrichCatalog(runtime *plugin.Context, catalog *CatalogRespons
 		catalog.Items[i].Installable = st.compiled
 		catalog.Items[i].Configurable = st.configurable
 		catalog.Items[i].Runtime = st.runtime
+		catalog.Items[i].LocalVersion = st.version
+		catalog.Items[i].UpdateAvailable = st.installed && st.version != "" && catalog.Items[i].LatestVersion != "" && st.version != catalog.Items[i].LatestVersion
 	}
 }
 
@@ -82,6 +99,12 @@ func (s *service) enrichDetail(runtime *plugin.Context, detail *AppDetail) {
 	detail.Installable = st.compiled
 	detail.Configurable = st.configurable
 	detail.Runtime = st.runtime
+	detail.LocalVersion = st.version
+	latest := ""
+	if len(detail.Versions) > 0 {
+		latest = detail.Versions[0].Version
+	}
+	detail.UpdateAvailable = st.installed && st.version != "" && latest != "" && st.version != latest
 }
 
 // capabilities reports which package kinds the running binary can install.

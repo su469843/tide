@@ -241,10 +241,12 @@ function AppCard({ item, featured = false, canManage = false }: { item: AppCente
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-medium group-hover:underline">{item.name}</p>
             {canManage && item.installed && <Badge variant="secondary">已安装</Badge>}
+            {item.updateAvailable && <Badge variant="coral">可更新</Badge>}
             {featured && <Badge variant="coral">推荐</Badge>}
           </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {KIND_LABEL[item.kind] || item.kind} · {item.ownerName} · v{item.latestVersion}
+            {KIND_LABEL[item.kind] || item.kind} · {item.ownerName} ·{" "}
+            {item.updateAvailable ? `v${item.localVersion} → v${item.latestVersion}` : `v${item.localVersion || item.latestVersion}`}
           </p>
         </div>
         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -337,11 +339,12 @@ export function AppDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">{app.name}</h1>
               <Badge variant="secondary">{KIND_LABEL[app.kind] || app.kind}</Badge>
+              {app.updateAvailable && <Badge variant="coral">可更新至 v{app.versions[0]?.version}</Badge>}
               {app.featured && <Badge variant="coral">推荐</Badge>}
             </div>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{app.summary}</p>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              {app.ownerName} · v{app.versions[0]?.version} · {numberShort(app.downloads)} 次下载
+              {app.ownerName} · v{app.localVersion || app.versions[0]?.version} · {numberShort(app.downloads)} 次下载
               {app.priceCoins ? ` · ${app.priceCoins} ${coinName}` : " · 免费"}
               {app.license ? ` · ${app.license}` : ""}
             </p>

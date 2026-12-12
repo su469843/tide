@@ -27,6 +27,13 @@ export function displayName(u?: { nickname?: string } | null): string {
   return "匿名"
 }
 
+// thumbUrl 给站内上传图片加按需缩略图参数；外链原样返回。
+export function thumbUrl(url?: string | null, width = 640): string {
+  if (!url) return ""
+  if (!url.startsWith("/uploads/")) return url
+  return url + (url.includes("?") ? "&" : "?") + `w=${width}`
+}
+
 export function initials(name?: string): string {
   if (!name) return "?"
   return name.trim().slice(0, 1).toUpperCase()

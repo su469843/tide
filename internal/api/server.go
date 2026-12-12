@@ -248,6 +248,7 @@ func (s *Server) Router() http.Handler {
 				auth.Post("/notifications/read", s.readNotifications)
 				auth.Post("/reports", s.createReport)
 				auth.Put("/auth/profile", s.updateProfile)
+				auth.Put("/auth/email-notify", s.updateEmailNotify)
 				auth.Post("/auth/password", s.changePassword)
 				auth.Get("/account/export", s.exportAccount)
 				auth.Get("/account/deletion", s.deletionStatus)
@@ -339,7 +340,7 @@ func (s *Server) Router() http.Handler {
 		})
 	})
 
-	r.Handle("/uploads/*", protectUploads(http.StripPrefix("/uploads/", http.FileServer(http.Dir("data/uploads")))))
+	r.Handle("/uploads/*", protectUploads(s.uploadsStatic()))
 	r.Get("/robots.txt", s.seoRobots)
 	r.Get("/sitemap.xml", s.sitemapXML)
 	r.Get("/llms.txt", s.llmsTxt)

@@ -122,3 +122,25 @@ func TestTaskListCheckbox(t *testing.T) {
 		t.Fatalf("completed item should stay checked: %s", out)
 	}
 }
+
+func TestUploadImageGetsResponsiveSrcset(t *testing.T) {
+	r := New()
+	out := r.HTML("![](/uploads/202612/abc.jpg)")
+	if !strings.Contains(out, `srcset="/uploads/202612/abc.jpg?w=480 480w, /uploads/202612/abc.jpg?w=960 960w"`) {
+		t.Fatalf("upload image should carry srcset: %s", out)
+	}
+	if !strings.Contains(out, `sizes="(max-width: 768px) 100vw, 760px"`) {
+		t.Fatalf("upload image should carry sizes: %s", out)
+	}
+	if !strings.Contains(out, `loading="lazy"`) {
+		t.Fatalf("upload image should stay lazy: %s", out)
+	}
+}
+
+func TestExternalImageHasNoSrcset(t *testing.T) {
+	r := New()
+	out := r.HTML("![](https://cdn.example.com/a.jpg)")
+	if strings.Contains(out, "srcset=") {
+		t.Fatalf("external image should not get srcset: %s", out)
+	}
+}

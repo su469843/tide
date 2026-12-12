@@ -87,12 +87,12 @@ func (s *Server) mentionUsers(body string) []store.User {
 
 // notifyMentions 给正文中 @ 到的用户发提醒。
 // skip 中的用户已经因为回复或主题收到通知，不再重复提醒；作者本人始终跳过。
-func (s *Server) notifyMentions(body string, actorID, topicID, postID uint, skip map[uint]bool) {
+func (s *Server) notifyMentions(base, body string, actorID, topicID, postID uint, skip map[uint]bool) {
 	for _, u := range s.mentionUsers(body) {
 		if u.ID == actorID || skip[u.ID] {
 			continue
 		}
-		s.notify(u.ID, actorID, "mention", topicID, postID)
+		s.notify(base, u.ID, actorID, "mention", topicID, postID)
 	}
 }
 

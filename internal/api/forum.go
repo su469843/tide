@@ -486,7 +486,7 @@ func (s *Server) createTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	s.bumpFeed()
 	s.invalidateSite()
-	s.notifyMentions(req.Body, u.ID, topic.ID, 0, map[uint]bool{u.ID: true})
+	s.notifyMentions(s.siteBaseURL(r), req.Body, u.ID, topic.ID, 0, map[uint]bool{u.ID: true})
 	ok(w, topic)
 }
 
@@ -572,15 +572,15 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		"updated_at":        now,
 	})
 	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", gorm.Expr("post_count + 1"))
-	s.notify(topic.UserID, u.ID, "reply", topic.ID, post.ID)
+	s.notify(s.siteBaseURL(r), topic.UserID, u.ID, "reply", topic.ID, post.ID)
 	if replyTo != nil && replyTo.UserID != topic.UserID {
-		s.notify(replyTo.UserID, u.ID, "post_reply", topic.ID, post.ID)
+		s.notify(s.siteBaseURL(r), replyTo.UserID, u.ID, "post_reply", topic.ID, post.ID)
 	}
 	mentionSkip := map[uint]bool{topic.UserID: true, u.ID: true}
 	if replyTo != nil {
 		mentionSkip[replyTo.UserID] = true
 	}
-	s.notifyMentions(req.Body, u.ID, topic.ID, post.ID, mentionSkip)
+	s.notifyMentions(s.siteBaseURL(r), req.Body, u.ID, topic.ID, post.ID, mentionSkip)
 	s.bumpFeed()
 	s.invalidateSite()
 	post.User = u
@@ -617,7 +617,7 @@ func (s *Server) likeTopic(w http.ResponseWriter, r *http.Request) {
 	}
 	db.Model(&store.Topic{}).Where("id = ?", topic.ID).UpdateColumn("like_count", nv)
 	if liked {
-		s.notify(topic.UserID, u.ID, "topic_like", topic.ID, 0)
+		s.notify(s.siteBaseURL(r), topic.UserID, u.ID, "topic_like", topic.ID, 0)
 	}
 	ok(w, map[string]any{"liked": liked, "likeCount": nv})
 }
@@ -646,7 +646,7 @@ func (s *Server) likePost(w http.ResponseWriter, r *http.Request) {
 	}
 	db.Model(&store.Post{}).Where("id = ?", post.ID).UpdateColumn("like_count", nv)
 	if liked {
-		s.notify(post.UserID, u.ID, "post_like", post.TopicID, post.ID)
+		s.notify(s.siteBaseURL(r), post.UserID, u.ID, "post_like", post.TopicID, post.ID)
 	}
 	ok(w, map[string]any{"liked": liked, "likeCount": nv})
 }
