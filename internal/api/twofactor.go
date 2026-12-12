@@ -385,8 +385,16 @@ func (s *Server) twoFactorVerify(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusUnauthorized, "验证码或恢复码不正确")
 			return
 		}
-		if err := db.Model(&store.TwoFactor{}).Where("user_id = ?", user.ID).Update("recovery_codes", remaining).Error; err != nil {
+		// 用旧值做条件更新，避免两个并发请求同时消费同一个恢复码。
+		res := db.Model(&store.TwoFactor{}).
+			Where("user_id = ? AND recovery_codes = ?", user.ID, tf.RecoveryCodes).
+			Update("recovery_codes", remaining)
+		if res.Error != nil {
 			fail(w, http.StatusInternalServerError, "验证失败，请稍后再试")
+			return
+		}
+		if res.RowsAffected != 1 {
+			fail(w, http.StatusUnauthorized, "恢复码已被使用，请换一个")
 			return
 		}
 		s.audit(user.ID, "2fa.recovery_used", "user", user.ID, "使用恢复码登录")

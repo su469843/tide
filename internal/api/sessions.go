@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"net"
 	"net/http"
 	"time"
 
@@ -15,6 +16,14 @@ import (
 func sessionID(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:8])
+}
+
+// hostOnly 去掉 RemoteAddr 里的端口，只展示 IP。
+func hostOnly(addr string) string {
+	if host, _, err := net.SplitHostPort(addr); err == nil {
+		return host
+	}
+	return addr
 }
 
 type sessionView struct {
@@ -47,7 +56,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		out = append(out, sessionView{
 			ID:        sessionID(sess.Token),
 			Current:   sess.Token == current,
-			IP:        sess.IP,
+			IP:        hostOnly(sess.IP),
 			UserAgent: sess.UserAgent,
 			CreatedAt: sess.CreatedAt,
 			ExpiresAt: sess.ExpiresAt,
