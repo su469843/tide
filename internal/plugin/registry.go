@@ -236,6 +236,25 @@ func (r *Registry) Navigation() []Navigation {
 	return items
 }
 
+// Panels returns enabled plugins contributing to a host page slot, in stable
+// plugin ID order.
+func (r *Registry) Panels(slot string) []Panel {
+	plugins := r.registered()
+	items := make([]Panel, 0)
+	for _, p := range plugins {
+		if !r.enabled(p) {
+			continue
+		}
+		for _, name := range p.Definition.Panels {
+			if name == slot {
+				items = append(items, Panel{PluginID: p.Definition.ID, Label: p.Definition.Name})
+				break
+			}
+		}
+	}
+	return items
+}
+
 // Config returns the current normalized configuration for a plugin id, merging
 // stored values with defaults. It reads through the installed config loader so
 // callers observe the same settings the plugin hooks see.

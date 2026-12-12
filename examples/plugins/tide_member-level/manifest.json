@@ -16,5 +16,8 @@
   },
   "schedule": {
     "everyMinutes": 1440
-  }
+  },
+  "panels": [
+    "profile"
+  ]
 }

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, CalendarDays, MessageCircle, Settings, Shield, Wallet } from "lucide-react"
 import { api } from "@/lib/api"
-import type { Post, Topic, User } from "@/lib/types"
+import type { PluginPageBlock, Post, Topic, User } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { usePageSEO, siteURL } from "@/components/RouteMetadata"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { UserAvatar } from "@/components/UserAvatar"
 import { CheckinCard } from "@/components/CheckinCard"
+import { PluginBlocks } from "@/components/PluginBlocks"
 import { TopicCard } from "@/components/TopicCard"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
@@ -26,6 +27,29 @@ export function ProfilePage() {
   const [tab, setTab] = useState<"topics" | "replies">("topics")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [panels, setPanels] = useState<{ pluginId: string; blocks: PluginPageBlock[] }[]>([])
+  const isMe = !!me && String(me.id) === id
+
+  useEffect(() => {
+    const list = site?.profilePanels || []
+    if (!isMe || list.length === 0) {
+      setPanels([])
+      return
+    }
+    let alive = true
+    Promise.all(
+      list.map((panel) =>
+        api<{ blocks: PluginPageBlock[] }>(`/plugins/${encodeURIComponent(panel.pluginId)}/profile`)
+          .then((data) => ({ pluginId: panel.pluginId, blocks: data.blocks || [] }))
+          .catch(() => null),
+      ),
+    ).then((items) => {
+      if (alive) setPanels(items.filter((item): item is { pluginId: string; blocks: PluginPageBlock[] } => !!item))
+    })
+    return () => {
+      alive = false
+    }
+  }, [isMe, site])
 
   useEffect(() => {
     let alive = true
@@ -82,7 +106,6 @@ export function ProfilePage() {
     )
 
   const joined = new Date(user.createdAt)
-  const isMe = me?.id === user.id
 
   return (
     <div className="mx-auto w-full max-w-[720px]">
@@ -164,6 +187,14 @@ export function ProfilePage() {
             </span>
           </span>
         </Link>
+      )}
+
+      {isMe && panels.length > 0 && (
+        <section className="mt-4 rounded-xl border border-border px-4 pb-4">
+          {panels.map((panel) => (
+            <PluginBlocks key={panel.pluginId} blocks={panel.blocks} />
+          ))}
+        </section>
       )}
 
       <div className="mt-6 flex divide-x divide-border border-y border-border py-4 text-center">

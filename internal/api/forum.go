@@ -33,6 +33,13 @@ func SetAppVersion(v string) {
 // The app center is an administrator-facing surface on self-hosted (client)
 // instances, so its menu entry is only exposed when this instance runs as the
 // official Hub. Admins always reach it from the admin backend instead.
+func (s *Server) profilePanels() []plugin.Panel {
+	if s.plugins == nil {
+		return []plugin.Panel{}
+	}
+	return s.plugins.Panels("profile")
+}
+
 func (s *Server) publicPluginNav() []plugin.Navigation {
 	navs := s.plugins.Navigation()
 	if len(navs) == 0 {
@@ -109,6 +116,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"theme":            readTheme(db),
 		"activeTheme":      readActiveTheme(db),
 		"pluginNav":        s.publicPluginNav(),
+		"profilePanels":    s.profilePanels(),
 		"plugins":          s.enabledPlugins(),
 		"uploads":          readUploadSettings(db),
 		"security":         securityPublic(db),

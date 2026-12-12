@@ -42,6 +42,13 @@ type Navigation struct {
 	Icon     string `json:"icon,omitempty"`
 }
 
+// Panel is an enabled plugin's contribution to a host page slot, for example
+// the signed-in user's profile page.
+type Panel struct {
+	PluginID string `json:"pluginId"`
+	Label    string `json:"label"`
+}
+
 // Definition is the immutable, compile-time metadata for a plugin.
 type Definition struct {
 	ID             string      `json:"id"`
@@ -54,6 +61,7 @@ type Definition struct {
 	DefaultEnabled bool        `json:"defaultEnabled,omitempty"`
 	Defaults       Config      `json:"defaults"`
 	Navigation     *Navigation `json:"navigation,omitempty"`
+	Panels         []string    `json:"panels,omitempty"`
 }
 
 // Context supplies host capabilities without importing the API package.

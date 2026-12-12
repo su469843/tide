@@ -275,6 +275,11 @@ export interface LoginSession {
   expiresAt: string
 }
 
+export interface PluginPanel {
+  pluginId: string
+  label: string
+}
+
 export interface SiteInfo {
   installed: boolean
   name: string
@@ -288,6 +293,7 @@ export interface SiteInfo {
   theme?: ThemeSettings
   activeTheme?: ActiveTheme
   pluginNav?: PluginNavigation[]
+  profilePanels?: PluginPanel[]
   plugins?: string[]
   uploads?: UploadSettings
   security?: { enabled: boolean; login: boolean; register: boolean; topic?: boolean; post?: boolean }

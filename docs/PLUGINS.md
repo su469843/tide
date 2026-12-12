@@ -176,7 +176,20 @@ function onHook(name, payloadJSON) {
 - `href` 以 `/` 开头走站内路由，其余按外链处理并加 `noopener noreferrer nofollow`。
 - 兼容性由插件自己保证：页面数据里不要放内部实现细节，改版只增字段不删字段。
 
-示例：`examples/plugins/tide_member-level` 的 `/page` 就是会员中心页面。导航是可选的：不写 `navigation` 时页面仍可通过 `/p/<id>` 直达，插件不会出现在站点的顶部导航里。
+导航是可选的：不写 `navigation` 时页面仍可通过 `/p/<id>` 直达，插件不会出现在站点的顶部导航里。
+
+## 个人主页面板
+
+比新开页面更轻的做法，是把内容嵌进「我的」：会员等级、签到统计、成就这类信息本来就属于个人资料。
+
+- 清单写 `"panels": ["profile"]`；
+- 实现 `GET /profile`，返回 `{ "blocks": [...] }`，区块类型与页面容器完全一致；
+- 登录用户打开自己的主页（`/u/<自己>`，底部「我的」直达）时，宿主拉取所有 `profile` 面板并依次渲染；未登录或看别人主页不显示；
+- 面板不占顶部导航，也不需要 `navigation`。
+
+`GET /api/site` 的 `profilePanels` 会列出当前启用且声明了 `profile` 的插件：`[{pluginId,label}]`，前端据此拉取 `/api/plugins/<id>/profile`（客户端仍要按插件启用状态容错，插件停用后接口返回 404）。
+
+示例：`examples/plugins/tide_member-level` 把等级、称号、进度与成员榜嵌进「我的」，不再提供独立页面。
 
 ## 编写编译期插件（仅遗留）
 

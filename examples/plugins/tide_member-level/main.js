@@ -146,8 +146,9 @@ function topList(cfg, limit) {
   return infos.slice(0, limit);
 }
 
-// 插件页面容器：/api/plugins/<id>/page 返回声明式区块，前端只渲染白名单类型。
-function pageData() {
+// 个人主页面板：/api/plugins/<id>/profile 返回声明式区块，嵌在「我的」页面里，
+// 不再单独占一个页面。
+function profileData() {
   var cfg = config();
   var me = currentMember();
   var blocks = [];
@@ -189,14 +190,7 @@ function pageData() {
   } else {
     blocks.push({ type: "list", items: items });
   }
-  blocks.push({
-    type: "actions",
-    items: [
-      { label: "返回首页", href: "/" },
-      { label: me ? "我的资料" : "登录", href: me ? "/u/" + me.id : "/login", variant: "default" },
-    ],
-  });
-  return { title: "会员中心", description: "等级由积分、主题、回复与签到共同决定。", blocks: blocks };
+  return { blocks: blocks };
 }
 
 function handle(req) {
@@ -204,7 +198,7 @@ function handle(req) {
   var path = String(req.path || "/");
   if (req.method !== "GET") return fail(405, "只支持 GET");
 
-  if (path === "/page") return ok(pageData());
+  if (path === "/profile") return ok(profileData());
 
   if (path === "/level" || path === "/") {
     if (!tide.user()) return fail(401, "未登录");

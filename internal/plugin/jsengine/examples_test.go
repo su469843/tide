@@ -124,25 +124,26 @@ func TestExampleMemberLevel(t *testing.T) {
 		t.Fatal("top list empty")
 	}
 
-	code, out = call(t, p, db, u, "GET", "/page", "")
+	if got := p.Manifest().Panels; len(got) != 1 || got[0] != "profile" {
+		t.Fatalf("panels = %v", got)
+	}
+
+	code, out = call(t, p, db, u, "GET", "/profile", "")
 	if code != 200 || out["ok"] != true {
-		t.Fatalf("page: code=%d out=%v", code, out)
+		t.Fatalf("profile panel: code=%d out=%v", code, out)
 	}
-	page := out["data"].(map[string]any)
-	if page["title"] != "会员中心" {
-		t.Fatalf("page title = %v", page["title"])
-	}
-	blocks, _ := page["blocks"].([]any)
+	panel := out["data"].(map[string]any)
+	blocks, _ := panel["blocks"].([]any)
 	if len(blocks) < 3 {
-		t.Fatalf("page blocks = %v", blocks)
+		t.Fatalf("profile blocks = %v", blocks)
 	}
 	if blocks[0].(map[string]any)["type"] != "stats" {
 		t.Fatalf("first block = %v", blocks[0])
 	}
 
-	// 未登录也要能打开页面，只是没有个人统计。
-	code, out = call(t, p, db, nil, "GET", "/page", "")
+	// 面板接口被直接访问时也不能报错；未登录只给提示。
+	code, out = call(t, p, db, nil, "GET", "/profile", "")
 	if code != 200 || out["ok"] != true {
-		t.Fatalf("anonymous page: code=%d out=%v", code, out)
+		t.Fatalf("anonymous profile: code=%d out=%v", code, out)
 	}
 }

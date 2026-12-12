@@ -252,6 +252,7 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 - 插件只接受管理员上传的本地包，不提供按 URL 安装：服务端不代为访问外部地址，包从哪来、摘要是否可信由管理员在本机核对。
 - `GET /api/site` 返回的 `plugins` 字段列出已启用的运行时插件 ID，供前端按需展示扩展入口。
 - 插件页面：插件实现 `GET /api/plugins/{id}/page` 返回 `{title, description, blocks}`，前端 `/p/{id}` 按白名单区块渲染；`pluginNav` 里的 `path` 约定为 `/p/{id}`。区块类型与字段见 `docs/PLUGINS.md` 的「插件页面容器」。
+- 个人主页面板：插件实现 `GET /api/plugins/{id}/profile` 返回 `{blocks}`，声明 `panels: ["profile"]` 后由前端嵌在「我的」页面；`GET /api/site` 的 `profilePanels` 给出 `[{pluginId,label}]`。
 - 示例「社区脉搏」提供 `GET /api/plugins/community-pulse/summary`，并在启停后动态加入 `pluginNav`。
 
 ## 静态资源

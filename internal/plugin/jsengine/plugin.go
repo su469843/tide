@@ -40,6 +40,7 @@ func (p *Plugin) Build() plugin.Plugin {
 		DefaultEnabled: true,
 		Defaults:       plugin.Config{},
 		Navigation:     p.manifest.Navigation,
+		Panels:         p.manifest.Panels,
 	}
 	return plugin.Plugin{
 		Definition: def,

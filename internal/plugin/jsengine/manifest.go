@@ -20,6 +20,7 @@ type Manifest struct {
 	Description string             `json:"description,omitempty"`
 	Entry       string             `json:"entry,omitempty"`
 	Navigation  *plugin.Navigation `json:"navigation,omitempty"`
+	Panels      []string           `json:"panels,omitempty"`
 	Permissions []string           `json:"permissions,omitempty"`
 	Limits      Limits             `json:"limits,omitempty"`
 	Schedule    *Schedule          `json:"schedule,omitempty"`
@@ -93,6 +94,7 @@ func (m Manifest) Normalize() (Manifest, error) {
 	if m.Version == "" {
 		return m, errors.New("插件版本不能为空")
 	}
+	m.Panels = normalizePanels(m.Panels)
 	if m.Entry == "" {
 		m.Entry = DefaultEntry
 	}
@@ -150,6 +152,22 @@ func (m Manifest) Normalize() (Manifest, error) {
 		m.Schedule = &spec
 	}
 	return m, nil
+}
+
+// normalizePanels 只保留宿主认识的槽位，避免插件写错时静默不生效。
+func normalizePanels(raw []string) []string {
+	known := map[string]bool{"profile": true}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		name := strings.ToLower(strings.TrimSpace(item))
+		if !known[name] || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	return out
 }
 
 func validEntry(name string) bool {
