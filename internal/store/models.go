@@ -315,6 +315,9 @@ type Notification struct {
 	Type      string    `gorm:"size:24;index" json:"type"`
 	TopicID   uint      `gorm:"index" json:"topicId"`
 	PostID    uint      `json:"postId"`
+	Title     string    `gorm:"size:120" json:"title,omitempty"`
+	Body      string    `gorm:"size:500" json:"body,omitempty"`
+	Target    string    `gorm:"size:255" json:"target,omitempty"`
 	Read      bool      `gorm:"index:idx_notification_user_read;default:false" json:"read"`
 	CreatedAt time.Time `json:"createdAt"`
 	Actor     *User     `gorm:"foreignKey:ActorID" json:"actor,omitempty"`

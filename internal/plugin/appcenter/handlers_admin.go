@@ -185,6 +185,19 @@ func (s *service) adminReviewDeveloper(w http.ResponseWriter, req *http.Request,
 		return
 	}
 	trackAudit(db, currentUser(runtime).ID, "appcenter.developer.review", "appcenter_developer", developer.ID, input.Action+" "+input.Note)
+	var dTitle, dBody string
+	switch next {
+	case DeveloperApproved:
+		dTitle = "开发者认证已通过"
+		dBody = "你已获得开发者资格，可以创建应用、提交新版本并跟踪审核。"
+	case DeveloperRejected:
+		dTitle = "开发者认证未通过"
+		dBody = "审核说明：" + firstNonEmpty(input.Note, "可以补充资料后重新提交。")
+	case DeveloperRevoked:
+		dTitle = "开发者认证已被撤销"
+		dBody = "审核说明：" + firstNonEmpty(input.Note, "如有疑问请联系管理员。")
+	}
+	notifyPublisher(db, developer.UserID, currentUser(runtime).ID, "appcenter_developer", dTitle, dBody, "/apps/developer")
 	plugin.OK(w, map[string]any{"status": next})
 }
 
@@ -299,6 +312,13 @@ func (s *service) adminReviewApp(w http.ResponseWriter, req *http.Request, runti
 		return
 	}
 	trackAudit(db, currentUser(runtime).ID, "appcenter.app.review", "appcenter_app", app.ID, input.Action+" "+input.Note)
+	if nextStatus == AppPublished {
+		notifyPublisher(db, app.OwnerID, currentUser(runtime).ID, "appcenter_app",
+			"应用《"+app.Name+"》已发布", "审核通过，你的应用已上架，成员可在应用中心浏览与下载。", "/apps/developer")
+	} else {
+		notifyPublisher(db, app.OwnerID, currentUser(runtime).ID, "appcenter_app",
+			"应用《"+app.Name+"》未通过审核", "审核说明："+firstNonEmpty(input.Note, "请修改后重新提交。"), "/apps/developer")
+	}
 	plugin.OK(w, map[string]any{"status": nextStatus})
 }
 
@@ -361,6 +381,13 @@ func (s *service) adminReviewVersion(w http.ResponseWriter, req *http.Request, r
 		return
 	}
 	trackAudit(db, currentUser(runtime).ID, "appcenter.version.review", "appcenter_app", app.ID, input.Action+" "+release.Version+" "+input.Note)
+	if nextStatus == VersionPublished {
+		notifyPublisher(db, app.OwnerID, currentUser(runtime).ID, "appcenter_version",
+			"应用《"+app.Name+"》v"+release.Version+" 已发布", "新版本审核通过，现已可被下载。", "/apps/developer")
+	} else {
+		notifyPublisher(db, app.OwnerID, currentUser(runtime).ID, "appcenter_version",
+			"应用《"+app.Name+"》v"+release.Version+" 未通过审核", "审核说明："+firstNonEmpty(input.Note, "请修改后重新提交。"), "/apps/developer")
+	}
 	plugin.OK(w, map[string]any{"status": nextStatus})
 }
 

@@ -320,3 +320,30 @@ func trackAudit(db *gorm.DB, actorID uint, action, targetType string, targetID u
 		TargetID: targetID, Detail: text(detail, 500),
 	}).Error
 }
+
+// notifyPublisher 给应用/认证的发布者投递一条站内通知（审核结果等），
+// 由前台通知中心统一展示。ActorID 记为审核人，便于追溯；target 为跳转路径。
+func notifyPublisher(db *gorm.DB, userID, actorID uint, typ, title, body, target string) {
+	if db == nil || userID == 0 {
+		return
+	}
+	_ = db.Create(&store.Notification{
+		UserID:    userID,
+		ActorID:   actorID,
+		Type:      typ,
+		Title:     text(title, 120),
+		Body:      text(body, 500),
+		Target:    text(target, 255),
+		CreatedAt: time.Now(),
+	}).Error
+}
+
+// firstNonEmpty 返回第一个非空白的字符串，全部为空时返回空串。
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}

@@ -324,6 +324,9 @@ export interface Notification {
   type: "reply" | "post_reply" | "topic_like" | "post_like" | "mention" | string
   topicId: number
   postId: number
+  title?: string
+  body?: string
+  target?: string
   read: boolean
   createdAt: string
   actor?: User

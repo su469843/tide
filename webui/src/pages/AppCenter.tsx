@@ -832,6 +832,11 @@ function MyAppCard({ app, onChanged }: { app: AppCenterAppRecord; onChanged: () 
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">/{app.slug} · v{app.versions?.[0]?.version || "-"} · 更新于 {timeAgo(app.updatedAt)}</p>
           {app.reviewNote && <p className="mt-2 text-xs text-destructive">审核说明：{app.reviewNote}</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            <span>下载 {app.downloads ?? 0}</span>
+            <span>已发布 {(app.versions || []).filter((v) => v.status === "published").length} 个版本</span>
+            {app.publishedAt && <span>上架于 {timeAgo(app.publishedAt)}</span>}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {app.status === "published" && (

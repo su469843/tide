@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, AtSign, Bell, CheckCheck, Coins, Heart, MessageSquare } from "lucide-react"
+import { ArrowLeft, AtSign, Bell, CheckCheck, Coins, Heart, MessageSquare, Package } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Notification } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -29,12 +29,18 @@ const LABEL: Record<string, string> = {
 }
 
 function notificationTarget(n: Notification) {
+  if (n.target) return n.target
   if (n.type === "message") return `/chat?dm=${n.actorId}`
   if (n.type === "chat_reply") return `/chat?msg=${n.postId}`
   return topicHashPath(n.topicId, n.postId)
 }
 
+function isSystemNotification(n: Notification) {
+  return Boolean(n.title) || n.type.startsWith("appcenter")
+}
+
 function NotificationIcon({ type }: { type: string }) {
+  if (type.startsWith("appcenter")) return <Package className="size-3.5" />
   if (type.includes("like")) return <Heart className="size-3.5" />
   if (type === "tip" || type === "redpacket") return <Coins className="size-3.5" />
   if (type === "mention") return <AtSign className="size-3.5" />
@@ -104,6 +110,7 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
   ) : (
     <div className="divide-y divide-border">
       {items.map((n) => {
+        const system = isSystemNotification(n)
         return (
           <Link
             key={n.id}
@@ -116,13 +123,29 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
             }}
             className={cn("flex items-start gap-3 px-1 py-4 transition-colors hover:bg-secondary/40", !n.read && "bg-secondary/25")}
           >
-            <UserAvatar user={n.actor} className="mt-0.5 size-8" />
+            {system ? (
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <NotificationIcon type={n.type} />
+              </span>
+            ) : (
+              <UserAvatar user={n.actor} className="mt-0.5 size-8" />
+            )}
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] leading-relaxed">
-                <span className="font-medium">{displayName(n.actor)}</span>{" "}
-                <span className="text-muted-foreground">{LABEL[n.type] || "与你互动"}</span>
-                {!n.read && <span className="ml-2 inline-block size-1.5 rounded-full bg-coral align-middle" />}
-              </p>
+              {system ? (
+                <>
+                  <p className="text-[13px] font-medium leading-relaxed">
+                    {n.title || "应用中心通知"}
+                    {!n.read && <span className="ml-2 inline-block size-1.5 rounded-full bg-coral align-middle" />}
+                  </p>
+                  {n.body && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{n.body}</p>}
+                </>
+              ) : (
+                <p className="text-[13px] leading-relaxed">
+                  <span className="font-medium">{displayName(n.actor)}</span>{" "}
+                  <span className="text-muted-foreground">{LABEL[n.type] || "与你互动"}</span>
+                  {!n.read && <span className="ml-2 inline-block size-1.5 rounded-full bg-coral align-middle" />}
+                </p>
+              )}
               {n.topic && <p className="mt-1 truncate text-sm font-medium">{n.topic.title}</p>}
               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <NotificationIcon type={n.type} /> {timeAgo(n.createdAt)}
