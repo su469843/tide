@@ -92,6 +92,13 @@ step "后端"
 if ! command -v go >/dev/null 2>&1; then
     fail "未找到 go 命令"
 else
+    unformatted="$(gofmt -l . 2>/dev/null | grep -v '^webui/' || true)"
+    if [ -z "$unformatted" ]; then
+        pass "gofmt"
+    else
+        fail "以下文件未格式化（make fmt 可修）："
+        printf '%s\n' "$unformatted" | sed 's/^/    /'
+    fi
     if go vet ./... >/tmp/tide-preflight-vet.log 2>&1; then
         pass "go vet"
     else
