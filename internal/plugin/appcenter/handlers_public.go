@@ -33,10 +33,11 @@ func (s *service) meta(w http.ResponseWriter, runtime *plugin.Context) {
 	}
 	user := currentUser(runtime)
 	if user != nil {
+		hub := isHub(settings)
 		viewer := viewerMeta{
 			ID: user.ID, Nickname: user.Nickname,
-			CanManage: hasPermission(user, store.PermApps),
-			CanReview: hasPermission(user, store.PermAppsReview),
+			CanManage: hub && hasPermission(user, store.PermApps),
+			CanReview: hub && hasPermission(user, store.PermAppsReview),
 		}
 		var developer Developer
 		if s.DB(runtime).Where("user_id = ?", user.ID).First(&developer).Error == nil {

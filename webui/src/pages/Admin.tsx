@@ -242,7 +242,14 @@ export function AdminPage() {
       !!user.permissions?.includes("*") ||
       (Array.isArray(perm) ? perm.some((item) => user.permissions?.includes(item)) : !!user.permissions?.includes(perm)))
   const [appMode, setAppMode] = useState<AppCenterMeta["mode"] | null>(null)
-  const visibleSections = sections.filter(
+  // 应用中心的发布与审核只属于官方 Hub。自建实例把入口还原成「插件」，
+  // 只保留已安装插件的上传与启停，不再出现“应用中心”这层控制入口。
+  const sectionsForMode = sections.map((item) =>
+    item.key === "apps" && appMode === "client"
+      ? { ...item, label: "插件", desc: "已安装插件与运行时扩展" }
+      : item,
+  )
+  const visibleSections = sectionsForMode.filter(
     (s) =>
       hasPerm(s.perm),
   )
@@ -499,7 +506,7 @@ export function AdminPage() {
                   <p className="px-3 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground/70">{g.label}</p>
                   <div className="mt-1.5 space-y-0.5">
                     {keys.map((key) => {
-                      const item = sections.find((x) => x.key === key)!
+                      const item = sectionsForMode.find((x) => x.key === key)!
                       return (
                         <button
                           key={item.key}
@@ -606,7 +613,7 @@ export function AdminPage() {
                 <p className="px-3 py-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground/70">{g.label}</p>
                 <div className="space-y-0.5">
                   {keys.map((key) => {
-                    const item = sections.find((x) => x.key === key)!
+                    const item = sectionsForMode.find((x) => x.key === key)!
                     return (
                       <button
                         key={item.key}

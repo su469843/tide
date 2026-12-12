@@ -239,7 +239,7 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 付费应用：开发者创建/更新应用时可用 `priceCoins`（0-1000000）定价。后台在应用中心设置 `commissionPercent`（0-50，默认 20）。购买时从买家金币扣除 `priceCoins`，作者获得 `priceCoins - 抽成`，平台抽成记入 `plugin.app-center.commission_earned`，并写入 `appcenter_purchases` 防重复扣费；已购买用户重复下载不再扣费。
 
-管理接口位于 `/api/plugins/app-center/admin`，需要 `apps.manage` 或 `apps.review`。原 `/api/admin/apps` 已移除，系统组件清单保留在 `/admin/extensions`，分发设置迁移至 `/admin/settings`；运行时插件使用 `/api/admin/plugins/runtime`。
+管理接口位于 `/api/plugins/app-center/admin`，需要 `apps.manage` 或 `apps.review`，仅 Hub 模式挂载；client 实例不注册该路由，请求返回 404。原 `/api/admin/apps` 已移除，系统组件清单保留在 `/admin/extensions`，分发设置迁移至 `/admin/settings`；运行时插件使用 `/api/admin/plugins/runtime`。
 
 ## 主题与插件
 

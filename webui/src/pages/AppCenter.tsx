@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -508,6 +508,8 @@ export function DeveloperCenterPage() {
   const developer = data?.developer || null
   const apps = data?.apps || []
   const hub = data?.mode === "hub"
+  // 自建实例没有开发者发布能力，直接回到只读目录，不保留控制页空壳。
+  if (data && !hub) return <Navigate to="/apps" replace />
 
   return (
     <div className="mx-auto w-full max-w-[760px]">

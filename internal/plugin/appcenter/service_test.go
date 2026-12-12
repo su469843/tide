@@ -238,7 +238,7 @@ func TestHubDeveloperPublishReviewAndDownload(t *testing.T) {
 	}
 }
 
-func TestClientModeIsReadOnlyAndRequiresHub(t *testing.T) {
+func TestClientModeDoesNotMountHubRoutes(t *testing.T) {
 	db := testDB(t)
 	member := testUser(t, db, "reader", "member")
 	svc := &service{cache: map[string]remoteCacheEntry{}}
@@ -248,11 +248,11 @@ func TestClientModeIsReadOnlyAndRequiresHub(t *testing.T) {
 		DisplayName: "只读用户", RealName: "李四", Contact: "reader@example.com",
 		Experience: "这是用于测试只读模式的一段开发者经历说明。",
 	})
-	if rec.Code != http.StatusForbidden {
+	if rec.Code != http.StatusNotFound {
 		t.Fatalf("client apply status = %d %s", rec.Code, rec.Body.String())
 	}
 	rec = request(t, svc, runtime, http.MethodPost, "/apps", appRequest{Name: "不可发布", Slug: "not-allowed"})
-	if rec.Code != http.StatusForbidden {
+	if rec.Code != http.StatusNotFound {
 		t.Fatalf("client create status = %d %s", rec.Code, rec.Body.String())
 	}
 	rec = request(t, svc, runtime, http.MethodGet, "/catalog", nil)
@@ -278,7 +278,9 @@ func TestClientModeIsReadOnlyAndRequiresHub(t *testing.T) {
 	}
 	for _, write := range writes {
 		rec = request(t, svc, runtime, write.method, write.path, write.body)
-		if rec.Code != http.StatusForbidden {
+		// PUT /apps/{id} 与公开详情 GET /apps/{slug} 同路径，未挂载写路由时
+		// chi 会报 405；其余发布路径应为 404。两者都表示控制端点不存在。
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("client %s %s status = %d %s", write.method, write.path, rec.Code, rec.Body.String())
 		}
 	}
@@ -299,9 +301,12 @@ func TestClientModeIsReadOnlyAndRequiresHub(t *testing.T) {
 	}
 	for _, write := range adminPaths {
 		rec = request(t, svc, adminRT, write.method, write.path, write.body)
-		if rec.Code != http.StatusForbidden {
+		if rec.Code != http.StatusNotFound {
 			t.Fatalf("client %s %s status = %d %s", write.method, write.path, rec.Code, rec.Body.String())
 		}
+	}
+	if rec = request(t, svc, runtime, http.MethodGet, "/hub/catalog", nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("client hub catalog status = %d %s", rec.Code, rec.Body.String())
 	}
 }
 

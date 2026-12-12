@@ -99,14 +99,26 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	r.Get("/catalog", func(w http.ResponseWriter, req *http.Request) { s.catalog(w, req, runtime) })
 	r.Get("/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.appDetail(w, req, runtime) })
 	r.Get("/apps/{slug}/download", func(w http.ResponseWriter, req *http.Request) { s.download(w, req, runtime) })
-	r.With(s.memberWriteOnly(runtime)).Post("/apps/{slug}/purchase", func(w http.ResponseWriter, req *http.Request) { s.purchase(w, req, runtime) })
 	r.Post("/apps/{slug}/install", s.manageOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.installApp(w, req, runtime, true) }))
 	r.Post("/apps/{slug}/uninstall", s.manageOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.installApp(w, req, runtime, false) }))
+	r.Get("/me", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.me(w, req, runtime) }))
+	r.Get("/me/apps", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.myApps(w, req, runtime) }))
+
+	// 发布、审核、分发设置与 Hub 目录接口只属于官方站点。客户端实例不挂载
+	// 这些路由，请求直接 404，而不是先暴露接口再返回 403。
+	if isHub(s.settings(runtime)) {
+		s.mountHubRoutes(r, runtime)
+	}
+
+	return r
+}
+
+// mountHubRoutes 注册官方 Hub 专属的发布、审核与分发路由。
+func (s *service) mountHubRoutes(r chi.Router, runtime *plugin.Context) {
+	r.With(s.memberWriteOnly(runtime)).Post("/apps/{slug}/purchase", func(w http.ResponseWriter, req *http.Request) { s.purchase(w, req, runtime) })
 	r.Get("/hub/catalog", func(w http.ResponseWriter, req *http.Request) { s.hubCatalog(w, req, runtime) })
 	r.Get("/hub/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.hubAppDetail(w, req, runtime) })
 
-	r.Get("/me", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.me(w, req, runtime) }))
-	r.Get("/me/apps", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.myApps(w, req, runtime) }))
 	r.With(s.memberWriteOnly(runtime)).Post("/developers/apply", func(w http.ResponseWriter, req *http.Request) { s.applyDeveloper(w, req, runtime) })
 	r.With(s.memberWriteOnly(runtime)).Post("/apps", func(w http.ResponseWriter, req *http.Request) { s.createApp(w, req, runtime) })
 	r.With(s.memberWriteOnly(runtime)).Put("/apps/{id}", func(w http.ResponseWriter, req *http.Request) { s.updateApp(w, req, runtime) })
@@ -141,8 +153,6 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/versions/{versionId}/review", func(w http.ResponseWriter, req *http.Request) { s.adminReviewVersion(w, req, runtime) })
 		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/versions/{versionId}/archive", func(w http.ResponseWriter, req *http.Request) { s.adminArchiveVersion(w, req, runtime) })
 	})
-
-	return r
 }
 
 func (s *service) ensureSchema(db *gorm.DB) error {

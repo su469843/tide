@@ -74,6 +74,10 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
   const [tab, setTab] = useState(showReview ? "review" : canManage ? "plugins" : "review")
 
   async function load() {
+    if (mode === "client") {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     const [overviewData, settingsData, developerData, appData] = await Promise.all([
       isHub ? api<AppCenterOverview>(`${BASE}/admin/overview`).catch(() => null) : Promise.resolve(null),
@@ -150,6 +154,9 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
       : tab === "settings" && !isHub
         ? (canManage ? "plugins" : "review")
         : tab
+
+  // 自建实例没有发布、审核与分发控制权，后台只保留插件管理。
+  if (mode === "client") return <PluginsSection />
 
   if (loading && !overview) return <Spinner />
 
