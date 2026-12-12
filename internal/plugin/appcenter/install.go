@@ -123,7 +123,6 @@ func (s *service) capabilities(runtime *plugin.Context) map[string]any {
 	return map[string]any{
 		"compiled":     compiled,
 		"jsPlugins":    runtime != nil && runtime.Registry != nil,
-		"pluginApi":    plugin.PluginAPIVersion,
 		"pluginFormat": "zip",
 	}
 }

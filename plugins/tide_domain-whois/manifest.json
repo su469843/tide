@@ -2,7 +2,6 @@
   "id": "tide_domain-whois",
   "name": "域名 WHOIS",
   "version": "1.0.0",
-  "apiVersion": 2,
   "description": "在帖子外链旁增加 WHOIS 图标按钮，点击可在站内弹窗查看域名注册信息。",
   "entry": "main.js",
   "permissions": ["user.read", "config.read", "config.write", "whois.decorate"],

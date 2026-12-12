@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
-	"github.com/hk0/tide/internal/plugin"
 )
 
 // InspectManifest is the manifest subset shown to administrators before an
@@ -15,7 +13,6 @@ type InspectManifest struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
 	Version     string   `json:"version"`
-	APIVersion  int      `json:"apiVersion"`
 	Description string   `json:"description,omitempty"`
 	Permissions []string `json:"permissions"`
 	Limits      Limits   `json:"limits"`
@@ -25,10 +22,9 @@ type InspectManifest struct {
 
 // InspectResult is a read-only summary of an uploaded plugin ZIP.
 type InspectResult struct {
-	SHA256     string          `json:"sha256"`
-	Manifest   InspectManifest `json:"manifest"`
-	Compatible bool            `json:"compatible"`
-	Warnings   []string        `json:"warnings"`
+	SHA256   string          `json:"sha256"`
+	Manifest InspectManifest `json:"manifest"`
+	Warnings []string        `json:"warnings"`
 }
 
 var sensitivePermissions = map[string]string{
@@ -71,22 +67,12 @@ func InspectZip(data []byte) (*InspectResult, error) {
 			ID:          strings.TrimSpace(declared.ID),
 			Name:        strings.TrimSpace(declared.Name),
 			Version:     strings.TrimSpace(declared.Version),
-			APIVersion:  declared.APIVersion,
 			Description: declared.Description,
 			Permissions: normalizePermissions(declared.Permissions),
 			Limits:      declared.Limits,
 			Schedule:    declared.Schedule,
 		},
-		Compatible: APIVersionCompatible(declared.APIVersion),
-		Warnings:   []string{},
-	}
-	if !result.Compatible {
-		declaredVersion := declared.APIVersion
-		if declaredVersion == 0 {
-			declaredVersion = 1
-		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("插件声明 API v%d，当前宿主支持 v1–v%d，无法安装", declaredVersion, plugin.PluginAPIVersion))
-		return result, nil
+		Warnings: []string{},
 	}
 
 	// Full validation, including ID/name/version/limits checks. Query the
@@ -99,7 +85,6 @@ func InspectZip(data []byte) (*InspectResult, error) {
 		ID:          pkg.manifest.ID,
 		Name:        pkg.manifest.Name,
 		Version:     pkg.manifest.Version,
-		APIVersion:  pkg.manifest.APIVersion,
 		Description: pkg.manifest.Description,
 		Permissions: append([]string{}, pkg.manifest.Permissions...),
 		Limits:      pkg.manifest.Limits,

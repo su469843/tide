@@ -17,7 +17,6 @@ type Manifest struct {
 	ID          string             `json:"id"`
 	Name        string             `json:"name"`
 	Version     string             `json:"version"`
-	APIVersion  int                `json:"apiVersion,omitempty"`
 	Description string             `json:"description,omitempty"`
 	Entry       string             `json:"entry,omitempty"`
 	Navigation  *plugin.Navigation `json:"navigation,omitempty"`
@@ -94,16 +93,6 @@ func (m Manifest) Normalize() (Manifest, error) {
 	if m.Version == "" {
 		return m, errors.New("插件版本不能为空")
 	}
-	if m.APIVersion == 0 {
-		// Legacy packages written before API versioning are treated as v1.
-		m.APIVersion = plugin.MinPluginAPIVersion
-	}
-	if m.APIVersion < plugin.MinPluginAPIVersion {
-		return m, fmt.Errorf("插件 API 版本过低：需要 >= %d", plugin.MinPluginAPIVersion)
-	}
-	if m.APIVersion > plugin.PluginAPIVersion {
-		return m, fmt.Errorf("插件需要更高的宿主 API：声明 v%d，当前支持 v%d，请升级 Tide", m.APIVersion, plugin.PluginAPIVersion)
-	}
 	if m.Entry == "" {
 		m.Entry = DefaultEntry
 	}
@@ -171,15 +160,6 @@ func validEntry(name string) bool {
 		return false
 	}
 	return strings.HasSuffix(strings.ToLower(name), ".js")
-}
-
-// APIVersionCompatible reports whether a declared API version can run on this
-// host. Zero is treated as the legacy v1 baseline.
-func APIVersionCompatible(apiVersion int) bool {
-	if apiVersion == 0 {
-		apiVersion = plugin.MinPluginAPIVersion
-	}
-	return apiVersion >= plugin.MinPluginAPIVersion && apiVersion <= plugin.PluginAPIVersion
 }
 
 var knownPermissions = map[string]bool{

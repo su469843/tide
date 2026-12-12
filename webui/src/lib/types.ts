@@ -174,7 +174,6 @@ export interface OfficialApp {
   id: string
   name: string
   version: string
-  apiVersion?: number
   description: string
   official: boolean
   runtime?: boolean
@@ -188,7 +187,6 @@ export interface PluginInspectManifest {
   id: string
   name: string
   version: string
-  apiVersion: number
   description?: string
   permissions: string[]
   limits?: {
@@ -202,7 +200,6 @@ export interface PluginInspectManifest {
 export interface PluginInspect {
   sha256: string
   manifest: PluginInspectManifest
-  compatible: boolean
   warnings: string[]
 }
 
@@ -389,7 +386,6 @@ export interface AppCenterViewer {
 export interface AppCenterRuntime {
   compiled: boolean
   jsPlugins: boolean
-  pluginApi: number
   pluginFormat: "zip"
 }
 

@@ -2,7 +2,6 @@
   "id": "tide_music-search",
   "name": "音乐搜索",
   "version": "1.0.0",
-  "apiVersion": 2,
   "description": "搜索、播放与展示第三方音乐平台的歌曲、封面和歌词。",
   "entry": "main.js",
   "permissions": ["http.request", "http.proxy"],

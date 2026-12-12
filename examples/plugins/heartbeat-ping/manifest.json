@@ -2,7 +2,6 @@
   "id": "tide_heartbeat-ping",
   "name": "定时心跳推送",
   "version": "1.0.0",
-  "apiVersion": 2,
   "description": "按设定间隔向 Webhook 推送一条站点心跳，演示 onHook(\"schedule\") 与配置读取。",
   "entry": "main.js",
   "permissions": ["config.read", "http.request"],

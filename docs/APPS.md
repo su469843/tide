@@ -66,7 +66,7 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/plugins/app-center/meta` | 构建类型（`edition`）、模式、Hub 地址、当前用户能力、分类与运行时能力（`runtime.compiled`/`runtime.jsPlugins`/`runtime.pluginApi`/`runtime.pluginFormat`） |
+| GET | `/api/plugins/app-center/meta` | 构建类型（`edition`）、模式、Hub 地址、当前用户能力、分类与运行时能力（`runtime.compiled`/`runtime.jsPlugins`/`runtime.pluginFormat`） |
 | GET | `/api/plugins/app-center/catalog` | 目录，支持 `kind`、`q`、`page`、`size` |
 | GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
 | GET | `/api/plugins/app-center/apps/{slug}/download` | 跳转到应用包并计数，可带 `version` |

@@ -77,10 +77,6 @@ func (s *Server) installRuntimePlugin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if !inspected.Compatible {
-		fail(w, http.StatusBadRequest, "插件 API 版本不兼容，请升级 Tide 或使用兼容版本")
-		return
-	}
 	accept := r.FormValue("acceptPermissions")
 	if len(inspected.Manifest.Permissions) > 0 && accept != "true" && accept != "1" {
 		writeJSON(w, http.StatusConflict, map[string]any{

@@ -41,12 +41,31 @@ func buildManifestZip(t *testing.T, manifest Manifest, script string) []byte {
 	return buf.Bytes()
 }
 
-func testManifest(id, version string, apiVersion int, perms ...string) Manifest {
-	return Manifest{ID: id, Name: "测试插件", Version: version, APIVersion: apiVersion, Entry: "main.js", Permissions: perms}
+func buildManifestZipRaw(t *testing.T, manifest, script string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, content := range map[string]string{"manifest.json": manifest, "main.js": script} {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatalf("create zip entry: %v", err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatalf("write zip entry: %v", err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("close zip: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func testManifest(id, version string, perms ...string) Manifest {
+	return Manifest{ID: id, Name: "测试插件", Version: version, Entry: "main.js", Permissions: perms}
 }
 
 func TestInspectZipReportsManifestAndWarnings(t *testing.T) {
-	data := buildManifestZip(t, testManifest("tide_inspect", "1.2.3", 1, "user.read", "weird.perm"), "var v=1")
+	data := buildManifestZip(t, testManifest("tide_inspect", "1.2.3", "user.read", "weird.perm"), "var v=1")
 	result, err := InspectZip(data)
 	if err != nil {
 		t.Fatalf("inspect: %v", err)
@@ -54,7 +73,7 @@ func TestInspectZipReportsManifestAndWarnings(t *testing.T) {
 	if result.SHA256 != SHA256Hex(data) || len(result.SHA256) != 64 {
 		t.Fatalf("sha = %q", result.SHA256)
 	}
-	if !result.Compatible || result.Manifest.ID != "tide_inspect" || result.Manifest.Version != "1.2.3" {
+	if result.Manifest.ID != "tide_inspect" || result.Manifest.Version != "1.2.3" {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 	if len(result.Manifest.Permissions) != 2 {
@@ -71,17 +90,17 @@ func TestInspectZipReportsManifestAndWarnings(t *testing.T) {
 	}
 }
 
-func TestInspectZipFlagsIncompatibleAPIVersion(t *testing.T) {
-	data := buildManifestZip(t, testManifest("tide_future", "1.0.0", plugin.PluginAPIVersion+5), "var v=1")
-	result, err := InspectZip(data)
+func TestInspectZipIgnoresVersionFields(t *testing.T) {
+	raw := `{"id":"tide_future","name":"未来插件","version":"1.0.0","apiVersion":999}`
+	result, err := InspectZip(buildManifestZipRaw(t, raw, "var v=1"))
 	if err != nil {
-		t.Fatalf("inspect should not fail on incompatible version: %v", err)
+		t.Fatalf("inspect should ignore apiVersion: %v", err)
 	}
-	if result.Compatible {
-		t.Fatal("expected incompatible apiVersion")
+	if result.Manifest.ID != "tide_future" {
+		t.Fatalf("unexpected manifest: %+v", result.Manifest)
 	}
-	if len(result.Warnings) == 0 {
-		t.Fatal("expected compatibility warning")
+	if len(result.Warnings) != 0 {
+		t.Fatalf("apiVersion should not warn now: %v", result.Warnings)
 	}
 }
 
@@ -90,7 +109,7 @@ func TestInstallCreatesBackupsAndKeepsThree(t *testing.T) {
 	id := "tide_backup"
 	for i := 1; i <= 5; i++ {
 		version := "1.0." + string(rune('0'+i))
-		if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, version, 1), "var v="+string(rune('0'+i)))); err != nil {
+		if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, version), "var v="+string(rune('0'+i)))); err != nil {
 			t.Fatalf("install v%d: %v", i, err)
 		}
 	}
@@ -114,10 +133,10 @@ func TestInstallCreatesBackupsAndKeepsThree(t *testing.T) {
 func TestRollbackRestoresPreviousVersion(t *testing.T) {
 	root := t.TempDir()
 	id := "tide_rollback"
-	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "1.0.0", 1), "var v=1")); err != nil {
+	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "1.0.0"), "var v=1")); err != nil {
 		t.Fatalf("install v1: %v", err)
 	}
-	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "2.0.0", 1), "var v=2")); err != nil {
+	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "2.0.0"), "var v=2")); err != nil {
 		t.Fatalf("install v2: %v", err)
 	}
 	if _, err := Rollback(root, id, ""); err != nil {
@@ -146,10 +165,10 @@ func TestRollbackRestoresPreviousVersion(t *testing.T) {
 func TestRollbackRejectsUnknownBackup(t *testing.T) {
 	root := t.TempDir()
 	id := "tide_rollbackbad"
-	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "1.0.0", 1), "var v=1")); err != nil {
+	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "1.0.0"), "var v=1")); err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "2.0.0", 1), "var v=2")); err != nil {
+	if _, err := InstallZip(root, buildManifestZip(t, testManifest(id, "2.0.0"), "var v=2")); err != nil {
 		t.Fatalf("install: %v", err)
 	}
 	if _, err := Rollback(root, id, "../escape"); err == nil {
@@ -160,7 +179,7 @@ func TestRollbackRejectsUnknownBackup(t *testing.T) {
 func TestRouteLogsAreBoundedAndCaptureErrors(t *testing.T) {
 	ResetLogs("tide_logs")
 	dir := t.TempDir()
-	manifest := testManifest("tide_logs", "1.0.0", 1)
+	manifest := testManifest("tide_logs", "1.0.0")
 	raw, _ := json.Marshal(manifest)
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), raw, 0o644); err != nil {
 		t.Fatal(err)

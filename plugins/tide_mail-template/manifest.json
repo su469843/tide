@@ -2,7 +2,6 @@
   "id": "tide_mail-template",
   "name": "邮件发信模板",
   "version": "1.0.0",
-  "apiVersion": 2,
   "description": "自定义欢迎、验证、重置密码与通知邮件的主题和正文。",
   "entry": "main.js",
   "permissions": ["user.read", "config.read", "config.write"],

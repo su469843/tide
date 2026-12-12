@@ -168,7 +168,6 @@ data/plugins/<id>/
   "id": "tide_hello-js",
   "name": "Hello JS",
   "version": "1.0.0",
-  "apiVersion": 1,
   "description": "示例插件",
   "entry": "main.js",
   "navigation": { "label": "示例", "path": "/hello-js" },
@@ -203,10 +202,7 @@ function handle(req) {
 
 | 能力 | 权限 | 说明 |
 | --- | --- | --- |
-| `tide.apiVersion` | 无 | 宿主当前插件 API 版本，整数 |
-| `tide.hostVersion` | 无 | 宿主 Tide 版本，字符串 |
-| `tide.compat` | 无 | `{apiVersion,current,min,deprecated}`，用于运行时自检 |
-| `tide.supports(v)` | 无 | 判断宿主是否支持某个 API 版本 |
+| `tide.hostVersion` | 无 | 宿主 Tide 版本，字符串，仅用于展示与日志 |
 | `tide.user()` | `user.read` | 当前登录用户 `{id,name,role}` |
 | `tide.balance()` | `coins.read` | `{coins,points,rate}` |
 | `tide.transfer(toUserId, coins, memo)` | `coins.transfer` | 调用者向他人转账，事务内双笔记账 |
@@ -267,19 +263,17 @@ function onHook(name, payloadJSON) {
 
 ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员在后台「应用中心 → 已安装插件」上传安装、启停与卸载。上传时若提供 `sha256`，服务端会先核对包摘要，不匹配则拒绝安装；响应返回 `{ manifest, sha256 }` 便于记录。
 
-## 插件 API 版本与兼容承诺
+## 稳定契约：不设 API 版本，也不弃用
 
-插件与宿主之间以 **插件 API 版本**（`apiVersion`）而不是 Tide 版本号对齐。这样系统升级不会因为补丁号变化而让插件失效。
+插件和宿主之间只有一份契约，没有 v1/v2/v3。与 Typecho 的插件模型一致：写一次，长期可用。
 
-- `manifest.json` 的 `apiVersion` 为整数；缺省视为 `1`，兼容早期没有该字段的包。
-- 当前宿主提供 `v2`，接受范围 `[1, 2]`。声明高于 `2` 的版本会在安装时被拒绝，并提示升级 Tide。
-- `v1` 发布后保持向后兼容：`handle(req)` 签名、`/api/plugins/<id>/*` 路由挂载、权限名、`{status, body}` 返回结构、`tide.*` 已有方法的入参与返回字段都只做增量扩展。
-- `v2` 在 `v1` 基础上新增 `http.request`/`http.proxy`、`config.*`、`image.optimize`、`whois.decorate` 等宿主能力与对应权限；旧 `v1` 插件继续按原语义运行。
-- 新增字段与新增能力不需要升版本；删除字段、重命名权限、改变已有语义才需要升一档。当前契约是 `v2`，因此下一次破坏性变更是 `v3`（尚未定义，也不存在可用的 v3 能力）。
-- 发生破坏性变更时，宿主至少同时支持旧版本两个次版本，并通过 `tide.compat.deprecated` 与文档标注弃用；之后才停止支持。`v1` 与 `v2` 目前都在支持范围内。
-- 插件可在启动时读取 `tide.apiVersion` 与 `tide.supports(v)` 做能力探测，避免硬编码宿主版本。
+- **只增不改**：新增能力、字段、钩子直接进入现有契约；`handle(req)` 签名、`/api/plugins/<id>/*` 路由、权限名、`{status, body}` 返回结构、已有 `tide.*` 方法的入参与返回字段都不改变语义。
+- **不设版本号**：`manifest.json` 不需要 `apiVersion`，旧包带着该字段会被忽略，不影响安装；`tide.apiVersion`、`tide.compat`、`tide.supports()` 已移除，不要依赖。
+- **不弃用**：不会为了换接口而让旧插件失效，也不设弃用期。缺能力就往契约里补（例如要读站点配置就加 `tide.config.get`），不另开一代接口。
+- **升级无需重打包**：Tide 升级后插件照常加载；只有插件自己要用新能力时才需要改代码重新上传。
+- 唯一例外是安全修复：某个能力被证明可以被滥用时，宿主会缩小其授权范围，并在更新说明里写清影响，不会静默改变返回值。
 
-升级 Tide 前无需重新打包插件；只有插件主动使用新 API 时才需要提高自己的 `apiVersion`。管理员可在后台「应用中心 → 已安装插件」看到每个运行时插件的 `API vN` 标记。
+`tide.hostVersion` 只读，仅用于展示或日志；判断能力是否可用看 `manifest.permissions` 与宿主是否提供该能力，不要用版本号做分支。
 
 ## 官方应用「社区脉搏」
 

@@ -55,7 +55,6 @@ cmd_new_plugin() {
   "id": "${id}",
   "name": "${name}",
   "version": "0.1.0",
-  "apiVersion": 2,
   "description": "一句话说明这个插件做什么（不超过 200 字）。",
   "entry": "main.js",
   "permissions": ["user.read"],
@@ -70,7 +69,7 @@ JSON
 //   handle(req)   —— 处理 /api/plugins/<id>/* 路由请求，返回 { status, body }（body 为字符串）
 //   onHook(name, payloadJSON) —— 响应宿主钩子（如 "schedule" 定时、内容写入前等），返回可 JSON 化对象
 //
-// 能力速查（详见 docs/PLUGINS.md）：tide.apiVersion / tide.hostVersion / tide.user() /
+// 能力速查（详见 docs/PLUGINS.md）：tide.hostVersion / tide.user() /
 //   tide.kv.get|set / tide.config.get|save / tide.http.request / tide.log(msg) …
 // 未在 manifest.permissions 声明而调用对应能力会抛错。
 
@@ -84,7 +83,6 @@ function handle(req) {
         data: {
           pong: true,
           hostVersion: tide.hostVersion,
-          apiVersion: tide.apiVersion,
           at: new Date().toISOString(),
         },
       }),

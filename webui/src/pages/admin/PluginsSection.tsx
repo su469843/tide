@@ -288,7 +288,6 @@ export function PluginsSection() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="min-w-0 break-words text-sm font-semibold">{plugin.name}</h3>
-                  {!!plugin.apiVersion && <Badge variant="outline" className="text-[10px]">API v{plugin.apiVersion}</Badge>}
                   <span className="font-mono text-[11px] text-muted-foreground">v{plugin.version}</span>
                   {(backups[plugin.id]?.length || 0) > 0 && <Badge variant="outline" className="text-[10px]">有备份</Badge>}
                 </div>
@@ -361,8 +360,6 @@ export function PluginsSection() {
                 <dd className="font-mono">v{inspect.manifest.version}</dd>
                 <dt className="text-muted-foreground">标识</dt>
                 <dd className="break-all font-mono">{inspect.manifest.id}</dd>
-                <dt className="text-muted-foreground">API 版本</dt>
-                <dd>v{inspect.manifest.apiVersion || 1}</dd>
                 <dt className="text-muted-foreground">SHA-256</dt>
                 <dd className="break-all font-mono text-[11px] text-muted-foreground">{inspect.sha256}</dd>
               </dl>
@@ -386,12 +383,6 @@ export function PluginsSection() {
                 )}
               </div>
 
-              {!inspect.compatible && (
-                <p className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-2.5 text-xs text-destructive">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  API 版本不兼容，当前 Tide 无法安装该插件。请升级 Tide 或联系作者。
-                </p>
-              )}
               {inspect.warnings.length > 0 && (
                 <ul className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] text-amber-700 dark:text-amber-400">
                   {inspect.warnings.map((warning) => (
@@ -417,7 +408,7 @@ export function PluginsSection() {
             <Button variant="ghost" onClick={() => setReviewOpen(false)} disabled={installing}>
               取消
             </Button>
-            <Button onClick={install} disabled={installing || !inspect || !inspect.compatible || (inspect.manifest.permissions.length > 0 && !accept)}>
+            <Button onClick={install} disabled={installing || !inspect || (inspect.manifest.permissions.length > 0 && !accept)}>
               {installing ? <Loader2 className="animate-spin" /> : <Check />}
               {installing ? "安装中…" : upgrading ? "升级安装" : "确认安装"}
             </Button>

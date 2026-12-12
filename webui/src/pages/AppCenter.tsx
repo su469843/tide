@@ -127,7 +127,7 @@ export function AppCenterPage() {
           </span>
           {meta?.mode === "hub" ? <Badge variant="outline">Tide Hub</Badge> : <Badge variant="outline">镜像只读</Badge>}
           {meta?.runtime?.jsPlugins && (
-            <Badge variant="outline">JS 插件引擎 · API v{meta.runtime.pluginApi}</Badge>
+            <Badge variant="outline">JS 插件引擎</Badge>
           )}
         </div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
