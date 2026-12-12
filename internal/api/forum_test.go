@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	"github.com/hk0/tide/internal/cache"
 	"github.com/hk0/tide/internal/config"
 	"github.com/hk0/tide/internal/store"
 )
@@ -238,5 +239,45 @@ func TestListTopicsBatchesRelationsAndTrimsBody(t *testing.T) {
 	}
 	if adminResp.Data.Items[0].BodyHTML != "" {
 		t.Fatal("content manager response should still omit bodyHtml")
+	}
+}
+
+func TestSiteInfoIgnoresStaleVersionCache(t *testing.T) {
+	server, _, _ := newTestServer(t)
+	c, err := cache.New(cache.Config{Driver: "memory", TTL: 60, Prefix: "tide:"})
+	if err != nil {
+		t.Fatalf("cache: %v", err)
+	}
+	server.cacheMu.Lock()
+	server.cache = c
+	server.cacheMu.Unlock()
+	t.Cleanup(func() {
+		server.cacheMu.Lock()
+		server.cache = nil
+		server.cacheMu.Unlock()
+	})
+
+	old := appVersion
+	appVersion = "0.13.10"
+	t.Cleanup(func() { appVersion = old })
+
+	c.Set(context.Background(), "site:info", []byte(`{"name":"stale-cache","version":"0.13.9"}`), time.Minute)
+
+	w := httptest.NewRecorder()
+	server.siteInfo(w, httptest.NewRequest("GET", "/api/site", nil))
+	var body struct {
+		Data struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Data.Version != "0.13.10" {
+		t.Fatalf("stale cache should be rebuilt, got version %q", body.Data.Version)
+	}
+	if body.Data.Name == "stale-cache" {
+		t.Fatalf("stale cache should not be served after upgrade")
 	}
 }

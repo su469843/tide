@@ -82,8 +82,12 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	var cached map[string]any
 	if s.cacheGetJSON(r.Context(), "site:info", &cached) {
-		ok(w, cached)
-		return
+		// 缓存键不带版本：升级重启后 Redis 里可能还是旧进程写入的响应，
+		// 版本号对不上就视为过期，重新构建，避免部署后的版本核对读到旧值。
+		if v, _ := cached["version"].(string); v == appVersion {
+			ok(w, cached)
+			return
+		}
 	}
 	var users, topics, posts, cats int64
 	db.Model(&store.User{}).Count(&users)
