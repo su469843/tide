@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+# tide —— 潮汐 Tide 扩展开发脚手架。
+#
+# 一条命令生成可直接打包上传的主题/插件骨架，并复用官方打包脚本做校验。
+#
+# 用法：
+#   ./scripts/tide new plugin <目录> [名称]     # 生成插件骨架（manifest.json + main.js + README）
+#   ./scripts/tide new theme  <目录> [名称]     # 生成主题骨架（theme.json + theme.css + README）
+#   ./scripts/tide pack <目录>                  # 打包为可上传的 ZIP + SHA-256（自动识别插件/主题）
+#   ./scripts/tide check <目录>                 # 只校验，不产出 ZIP
+#   ./scripts/tide help
+#
+# 约定：插件 id 必须为「作者标识_插件名称」（如 tide_my-plugin）；主题 id 为小写字母/数字/连字符/下划线。
+# 生成后改 main.js / theme.json，再 `./scripts/tide pack <目录>` 得到 ZIP，在后台「应用中心」上传安装。
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+die() { echo "错误：$*" >&2; exit 1; }
+info() { echo "$*"; }
+
+usage() {
+  sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+# 把任意字符串清洗为可用于 id 的片段：小写、非字母数字转连字符、去首尾连字符。
+slugify() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
+}
+
+# 从目录名推断默认 id / 名称。
+default_id_from_dir() { slugify "$(basename "$(cd "$1/.." && pwd)/$(basename "$1")")"; }
+
+cmd_new_plugin() {
+  local dir="${1:-}" name="${2:-}"
+  [ -n "$dir" ] || die "用法: tide new plugin <目录> [名称]"
+  [ -e "$dir" ] && die "目标已存在：$dir"
+  local raw; raw="$(basename "$dir")"
+  local id
+  # 目录名已符合「作者标识_插件名称」就直接用；否则以 tide_ 作为默认作者段补全。
+  if printf '%s' "$raw" | grep -Eq '^[a-z0-9][a-z0-9-]*_[a-z0-9][a-z0-9-]*$'; then
+    id="$raw"
+  else
+    local base; base="$(slugify "$raw")"
+    [ -n "$base" ] || die "无法从目录名推断插件名，请用字母/数字命名目录"
+    id="tide_${base}"
+  fi
+  [ -n "$name" ] || name="$raw"
+  mkdir -p "$dir"
+
+  cat > "$dir/manifest.json" <<JSON
+{
+  "id": "${id}",
+  "name": "${name}",
+  "version": "0.1.0",
+  "apiVersion": 2,
+  "description": "一句话说明这个插件做什么（不超过 200 字）。",
+  "entry": "main.js",
+  "permissions": ["user.read"],
+  "limits": { "timeoutMs": 2000, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 4 }
+}
+JSON
+
+  cat > "$dir/main.js" <<'JS'
+// 潮汐 Tide 运行时插件入口。由宿主注入全局 `tide` 能力对象，按 manifest.permissions 授权。
+//
+// 两个入口（按需保留）：
+//   handle(req)   —— 处理 /api/plugins/<id>/* 路由请求，返回 { status, body }（body 为字符串）
+//   onHook(name, payloadJSON) —— 响应宿主钩子（如 "schedule" 定时、内容写入前等），返回可 JSON 化对象
+//
+// 能力速查（详见 docs/PLUGINS.md）：tide.apiVersion / tide.hostVersion / tide.user() /
+//   tide.kv.get|set / tide.config.get|save / tide.http.request / tide.log(msg) …
+// 未在 manifest.permissions 声明而调用对应能力会抛错。
+
+function handle(req) {
+  // req: { method, path, query, body }
+  if (req.method === "GET" && (req.path === "/ping" || req.path === "/")) {
+    return {
+      status: 200,
+      body: JSON.stringify({
+        ok: true,
+        data: {
+          pong: true,
+          hostVersion: tide.hostVersion,
+          apiVersion: tide.apiVersion,
+          at: new Date().toISOString(),
+        },
+      }),
+    };
+  }
+  return { status: 404, body: JSON.stringify({ ok: false, error: "未知路由" }) };
+}
+
+function onHook(name, payloadJSON) {
+  // 例：manifest 里声明 "schedule": { "everyMinutes": 30 } 后，宿主每 30 分钟调用一次。
+  if (name === "schedule") {
+    var payload = JSON.parse(payloadJSON || "{}");
+    tide.log("schedule tick at " + (payload.at || ""));
+    return { skipped: true };
+  }
+  return null;
+}
+JS
+
+  cat > "$dir/README.md" <<MD
+# ${name}
+
+潮汐 Tide 运行时插件骨架（id：\`${id}\`）。
+
+## 开发
+
+- 入口脚本 \`main.js\`，导出 \`handle(req)\` 处理路由、\`onHook(name, payload)\` 响应钩子。
+- 能力与权限见 \`docs/PLUGINS.md\`；只声明真正用得到的 \`permissions\`。
+- 定时任务在 \`manifest.json\` 加 \`"schedule": { "everyMinutes": 30 }\`（1–10080）。
+
+## 打包与安装
+
+\`\`\`bash
+./scripts/tide pack $(basename "$dir")      # 产出 ZIP 与 SHA-256
+\`\`\`
+
+后台「应用中心 → 已安装插件」上传 ZIP，安装前会展示权限清单，确认后落盘并启用。
+
+## 本地调试
+
+直接在服务器改 \`data/plugins/${id}/main.js\` 后调用重载接口即可生效：
+
+\`\`\`bash
+POST /api/admin/plugins/runtime/${id}/reload
+\`\`\`
+
+日志在 \`data/plugins/logs/${id}.log\`。
+MD
+
+  info "已生成插件骨架：$dir"
+  info "  manifest.json（id=${id}）· main.js · README.md"
+  info "下一步：编辑 manifest.json / main.js，然后 ./scripts/tide pack $dir"
+}
+
+cmd_new_theme() {
+  local dir="${1:-}" name="${2:-}"
+  [ -n "$dir" ] || die "用法: tide new theme <目录> [名称]"
+  [ -e "$dir" ] && die "目标已存在：$dir"
+  local id; id="$(slugify "$(basename "$dir")")"
+  [ -n "$id" ] || die "无法从目录名推断主题 id，请用字母/数字命名目录"
+  [ -n "$name" ] || name="$(basename "$dir")"
+  mkdir -p "$dir"
+
+  cat > "$dir/theme.json" <<JSON
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "name": "${name}",
+  "version": "0.1.0",
+  "author": "your-name",
+  "homepage": "",
+  "license": "MIT",
+  "description": "一句话说明这套主题的配色与气质。",
+  "radius": "0.75rem",
+  "tokens": {
+    "light": {
+      "background": "#ffffff",
+      "foreground": "#111827",
+      "card": "#ffffff",
+      "card-foreground": "#111827",
+      "primary": "#0f766e",
+      "primary-foreground": "#ffffff",
+      "secondary": "#f1f5f9",
+      "secondary-foreground": "#111827",
+      "muted": "#f1f5f9",
+      "muted-foreground": "#64748b",
+      "accent": "#e6f4f1",
+      "accent-foreground": "#0f3d39",
+      "destructive": "#dc2626",
+      "destructive-foreground": "#ffffff",
+      "border": "#e5e7eb",
+      "input": "#e5e7eb",
+      "ring": "#0f766e",
+      "coral": "#e5484d",
+      "surface": "#f8fafc"
+    },
+    "dark": {
+      "background": "#0b0f14",
+      "foreground": "#e5e7eb",
+      "card": "#111720",
+      "card-foreground": "#e5e7eb",
+      "primary": "#5eead4",
+      "primary-foreground": "#062a26",
+      "secondary": "#151c26",
+      "secondary-foreground": "#e5e7eb",
+      "muted": "#151c26",
+      "muted-foreground": "#9aa5b1",
+      "accent": "#16302c",
+      "accent-foreground": "#ccfbf1",
+      "destructive": "#f87171",
+      "destructive-foreground": "#1a0a0a",
+      "border": "#232c38",
+      "input": "#2a3442",
+      "ring": "#5eead4",
+      "coral": "#ff6b7a",
+      "surface": "#0e141c"
+    }
+  },
+  "css": "theme.css"
+}
+JSON
+
+  cat > "$dir/theme.css" <<'CSS'
+/* 只做点缀，不改布局。可安全删除或替换。 */
+::selection {
+  background: rgba(15, 118, 110, 0.2);
+}
+
+.markdown-body a {
+  text-decoration-color: rgba(15, 118, 110, 0.35);
+}
+CSS
+
+  cat > "$dir/README.md" <<MD
+# ${name}
+
+潮汐 Tide 运行时主题包骨架（id：\`${id}\`）。
+
+## 开发
+
+- \`theme.json\` 声明语义令牌（\`tokens.light\` / \`tokens.dark\`），缺省项自动回退到内置 \`tide\` 主题。
+- \`theme.css\` 只做视觉点缀，不承载业务逻辑；可选 \`preview.png\`（≤512KB）。
+- 令牌含义见 \`docs/THEMES.md\`。
+
+## 打包与安装
+
+\`\`\`bash
+./scripts/tide pack $(basename "$dir")      # 产出 tide_theme_${id}.zip 与 SHA-256
+\`\`\`
+
+后台「外观 → 主题管理 → 上传主题包」选择 ZIP 即可启用。
+MD
+
+  info "已生成主题骨架：$dir"
+  info "  theme.json（id=${id}）· theme.css · README.md"
+  info "下一步：调整 theme.json 令牌 / theme.css，然后 ./scripts/tide pack $dir"
+}
+
+kind_of() {
+  if [ -f "$1/manifest.json" ]; then echo plugin
+  elif [ -f "$1/theme.json" ]; then echo theme
+  else echo unknown; fi
+}
+
+cmd_pack() {
+  local dir="${1:-}"
+  [ -n "$dir" ] || die "用法: tide pack <目录> [输出目录]"
+  local out="${2:-dist}"
+  case "$(kind_of "$dir")" in
+    plugin) bash "$ROOT/scripts/pack-plugin.sh" "$dir" "$out" ;;
+    theme)  bash "$ROOT/scripts/pack-theme.sh" "$dir" "$out" ;;
+    *) die "$dir 既没有 manifest.json（插件）也没有 theme.json（主题）" ;;
+  esac
+}
+
+cmd_check() {
+  local dir="${1:-}"
+  [ -n "$dir" ] || die "用法: tide check <目录>"
+  local tmp; tmp="$(mktemp -d)"
+  local rc=0
+  if cmd_pack "$dir" "$tmp"; then
+    info "校验通过：$dir"
+  else
+    rc=$?
+  fi
+  rm -rf "$tmp"
+  return $rc
+}
+
+main() {
+  local cmd="${1:-help}"; shift || true
+  case "$cmd" in
+    new)   local sub="${1:-}"; shift || true
+           case "$sub" in
+             plugin) cmd_new_plugin "$@" ;;
+             theme)  cmd_new_theme "$@" ;;
+             *) die "用法: tide new plugin|theme <目录> [名称]" ;;
+           esac ;;
+    pack)  cmd_pack "$@" ;;
+    check) cmd_check "$@" ;;
+    help|-h|--help) usage 0 ;;
+    *) usage 1 ;;
+  esac
+}
+
+main "$@"

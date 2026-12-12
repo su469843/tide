@@ -38,6 +38,7 @@
 - [x] 插件定时钩子：`schedule.everyMinutes`（1–10080）由宿主按分钟节拍唤醒，到点才进沙箱，重启不叠加。
 - [x] 插件开发闭环：`POST /admin/plugins/runtime/{id}/reload` 热重载、`scripts/pack-plugin.sh` 打包校验、`examples/plugins/heartbeat-ping` 示例、日志落盘 `data/logs/plugins/`。
 - [x] 安装入口收敛为本地包导入：主题与插件都只接受管理员上传的 ZIP（主题含预览图与卸载保护），不提供 URL 安装，避免 SSRF 与远端内容替换。
+- [x] 开发者脚手架：`scripts/tide new plugin|theme` 一键生成可运行骨架，`scripts/tide pack|check` 复用官方打包校验；接入 PLUGINS/THEMES 文档。
 - [ ] 从应用中心下载插件包后导入安装（需要先解决 Hub 登录态与包摘要展示）。
 - [ ] 主题市场列表页：远程目录（缩略图、下载量、更新时间）与 SHA-256，管理员下载后导入安装；不做服务端直接拉取，依赖 Hub 提供 index.json。
 - [x] 开发者中心体验：审核进度站内信（认证/应用/版本审核结果）、我的应用展示下载量与已发布版本、上架时间。

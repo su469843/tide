@@ -146,11 +146,12 @@ aurora/
 打包交付：
 
 ```bash
+./scripts/tide new theme my-theme "我的主题"   # 生成 theme.json + theme.css + README 骨架
 ./scripts/pack-theme.sh examples/themes/aurora /tmp/out
 # 产物：/tmp/out/tide_theme_aurora.zip + SHA-256
 ```
 
-脚本会校验 id、名称、圆角、明暗两套令牌的取值、`css` 与 `preview` 指向的文件是否存在、预览图魔数与体积，然后在主题目录内打包（不带父目录）。
+`./scripts/tide pack <目录>` 与 `./scripts/pack-theme.sh` 等价（前者自动识别插件/主题），都会校验 id、名称、圆角、明暗两套令牌的取值、`css` 与 `preview` 指向的文件是否存在、预览图魔数与体积，然后在主题目录内打包（不带父目录）。
 
 启用后，`/api/site` 的 `activeTheme` 会下发该主题的令牌、配置与可选样式；前端自动切换并注入 `theme.css`。单个主题包校验失败只会被跳过并在后台提示，不影响其它主题与站点运行。
 

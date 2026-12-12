@@ -1,5 +1,12 @@
 # 更新说明
 
+## 0.19.0
+
+### 开发者脚手架
+- 新增 `scripts/tide`：`tide new plugin|theme` 一键生成可直接打包上传的骨架（清单 + 入口脚本/样式 + README），`tide pack` 自动识别插件/主题并复用官方打包校验产出 ZIP 与 SHA-256，`tide check` 只校验不产出。
+- 插件 id 自动遵循「作者标识_插件名称」规范（默认 `tide_` 作者段，目录名已合规则沿用）。
+- 文档补充脚手架用法（`docs/PLUGINS.md`、`docs/THEMES.md`），与 `examples/` 示例、`pack-plugin.sh`/`pack-theme.sh` 串联成完整开发闭环。
+
 ## 0.18.0
 
 ### 开发者中心

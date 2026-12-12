@@ -139,6 +139,19 @@ if err := example.Register(s.plugins); err != nil {
 
 除编译期 Go 插件外，Tide 支持上传一个 ZIP 包热安装 JS 插件，运行在 goja 纯 Go 引擎中，不需要重启或重新编译。作者只写 JavaScript 与 manifest.json，不涉及任何编译流程。相关实现位于 `internal/plugin/jsengine`，安装目录为 `data/plugins/<id>/`。
 
+### 一键脚手架
+
+想最快写出第一个插件，用仓库自带的 `scripts/tide`：
+
+```bash
+./scripts/tide new plugin my-plugin "我的插件"   # 生成 manifest.json + main.js + README
+# 编辑 manifest.json / main.js …
+./scripts/tide pack my-plugin                    # 产出 dist/my-plugin.zip 与 SHA-256
+./scripts/tide check my-plugin                   # 只校验不产出（复用官方打包规则）
+```
+
+生成的骨架默认采用 `tide_` 作者段（id 形如 `tide_my-plugin`）；若目录名本身已是「作者标识_插件名称」（如 `acme_widgets`），则直接沿用。`pack` 自动识别插件/主题并调用 `scripts/pack-plugin.sh` / `scripts/pack-theme.sh` 做同一套校验（id 规范、入口存在、`schedule.everyMinutes` 范围、8MB 上限等），拿到的 ZIP 直接在后台「应用中心 → 已安装插件」上传安装。可运行的完整示例见 `examples/plugins/heartbeat-ping`。
+
 磁盘结构：
 
 ```text
