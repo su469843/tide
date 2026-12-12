@@ -18,14 +18,20 @@ make all
 # 仅编译后端（读取已构建的前端 dist）
 make build
 
-# 前后端统一校验：go vet + go test + tsc
+# 前后端统一校验：gofmt 检查 + go vet + go test + tsc
 make check
 
-# 仅运行测试 / 静态检查 / 格式化
+# 路由有增删时重新生成 docs/API_ROUTES.md
+make api-routes
+
+# 仅运行测试 / 静态检查 / 格式化检查
 make test
 make vet
+make fmt-check
 make fmt
 ```
+
+`dist` 是 `go:embed` 的一部分，`make test` 前需有一次 `make web`（CI 也是先构建前端再跑测试）。
 
 前端单独开发：
 
@@ -42,8 +48,21 @@ npm run dev       # 本地开发服务器
 1. 修改代码，遵循现有结构：核心能力放 `internal/`，前端页面放 `webui/src/pages`，后台模块放 `webui/src/pages/admin`。
 2. 涉及字段或接口时同步更新：`internal/store` 模型、`internal/api` 路由、`webui/src/lib/types.ts`。
 3. 提交前运行 `make check`，确保 Go 测试与前端类型检查通过。
-4. 面向用户的变更写入 `docs/RELEASE_NOTES.md`；涉及版本时同步 `VERSION` 与 `internal/api/forum.go` 的 `appVersion`。
+4. 面向用户的变更写入 `docs/RELEASE_NOTES.md`；涉及版本时同步 `VERSION`（`appVersion` 由 `VERSION` 注入），并跑 `make api-routes` 更新路由清单。
 5. 文档改动保持在 `docs/`，新增文档请登记到 `docs/README.md` 索引。
+
+## 持续集成
+
+- 工作流 `.gitea/workflows/ci.yml`，与 GitHub Actions 语法兼容；在 Gitea 上需管理员启用 Actions 与 runner。
+- 顺序固定：构建前端 `dist` → `gofmt` 校验 → `go vet ./...` → `go test ./...` → `npx tsc -b`。前端不先构建，Go 侧 `go:embed all:dist` 会直接编译失败。
+- 本地等价命令是 `make check`；`scripts/preflight.sh` 跑同一组后端与前端校验。
+
+## 数据库迁移
+
+- 建表与加列仍由 `store.Migrate` 里的 `AutoMigrate` 负责；需要回填、修正或拆分旧数据时，在 `internal/store/migrations.go` 的 `migrations()` **末尾追加**一条 `{version, name, up}`。
+- 版本号一旦发布就不能改、不能复用；已应用的迁移不会重复执行，失败的重试时从原版本继续。
+- 迁移写进 `schema_migrations`，用 `store.AppliedMigrations(db)` 查看已应用版本；不提供反向迁移，回滚靠升级前的数据库备份。
+- 迁移也要有测试：`internal/store/migrations_test.go` 覆盖顺序、幂等、失败回滚与条目校验。
 
 ## 版本与发布
 

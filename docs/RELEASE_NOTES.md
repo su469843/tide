@@ -1,5 +1,22 @@
 # 更新说明
 
+## 0.20.0
+
+### 可升级
+- 版本化迁移：新增 `schema_migrations` 表与有序迁移列表（`internal/store/migrations.go`），启动时只执行未登记的版本，每条迁移在独立事务内「先迁移、再登记」，失败不留半应用记录，也不会跳过后续版本。
+- 首个迁移 `0001_topic_pin_scope_backfill` 把旧库 `topics.pin_scope` 的空值回填为 `none`，`pinned=true` 的回填为 `global`（幂等）；原先每次启动都跑的语句收进迁移，只在版本推进时执行一次。
+- 升级失败可重试：迁移条目不动，修好环境后再次启动即可从失败版本继续。
+- `store.AppliedMigrations` 暴露已应用版本，便于升级自检与运维核对。
+
+### 可验证
+- 新增 CI（`.gitea/workflows/ci.yml`）：先构建前端 `dist`（Go 里是 `go:embed` 的产物），再依次跑 `gofmt`、`go vet ./...`、`go test ./...` 与 `tsc -b`。
+- `make check` 增加 gofmt 校验，新增 `make fmt-check`；本地与 CI 使用同一组命令。
+- 新增 `make api-routes`，从真实路由重新生成 `docs/API_ROUTES.md`；路由定义是唯一来源，清单禁止手改。
+
+### 文档对账
+- `docs/API_ROUTES.md` 必须与路由枚举逐字节一致，`docs/API.md` 表格里引用的路径必须真实存在（含 `/api/plugins/{id}/*` 下的插件具体路径），两者都在 `go test ./internal/api` 中校验，CI 与 `scripts/preflight.sh` 自动覆盖。
+- `docs/README.md` 登记路由清单；`docs/DEVELOPMENT.md`、`docs/DEPLOYMENT.md`、`docs/ARCHITECTURE.md` 补充 CI 与迁移说明。
+
 ## 0.19.0
 
 ### 开发者脚手架

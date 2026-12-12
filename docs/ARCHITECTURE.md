@@ -26,7 +26,7 @@
 | 包 | 职责 |
 | --- | --- |
 | `internal/config` | 读取/写入 `data/config.json`，生成会话密钥、默认端口 |
-| `internal/store` | 数据库连接、`AutoMigrate`、种子数据、模型定义 |
+| `internal/store` | 数据库连接、`AutoMigrate` 建表加列、版本化迁移（`schema_migrations`）、种子数据与模型定义 |
 | `internal/render` | goldmark 解析 Markdown，bluemonday 白名单过滤后输出 HTML |
 | `internal/api` | 路由、中间件、认证、论坛接口、管理接口、安装向导 |
 | `webui` | `//go:embed all:dist`，把前端构建产物编进二进制 |
@@ -77,12 +77,14 @@
   └─ 默认 Config（Installed=false）
        ├─ GET /api/site → { installed:false } → 前端跳 /install
        └─ POST /api/install/run
-             ├─ 测试连接 → AutoMigrate → 建立管理员 → 写入设置
+             ├─ 测试连接 → AutoMigrate → 迁移 → 建立管理员 → 写入设置
              ├─ cfg.Installed = true → cfg.Save()
              └─ 运行期替换 DB 句柄
 已安装
   └─ 启动时直接 Open + Migrate + Seed
 ```
+
+`Migrate` 分两步：`AutoMigrate` 负责首次建表与加列；`runMigrations` 按版本号列表执行尚未登记的一次性数据改动，并把版本写入 `schema_migrations`。每条迁移在独立事务里「先执行、再登记」，失败不会留下半应用状态；重复启动以该表为准，不会重复执行；同一数据库只应由一个实例执行迁移。
 
 环境变量 `TIDE_AUTO_INSTALL=1` 可在启动阶段跳过向导，适用于容器化部署。
 
