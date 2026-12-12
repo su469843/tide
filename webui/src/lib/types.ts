@@ -208,6 +208,36 @@ export interface AutoCheckinResult {
   awarded?: { title: string; reward: number }[]
 }
 
+export interface TwoFactorStatus {
+  enabled: boolean
+}
+
+export interface TwoFactorSetup {
+  secret: string
+  otpauthUrl: string
+  account: string
+}
+
+export interface TwoFactorEnableResult {
+  enabled: boolean
+  recoveryCodes: string[]
+}
+
+export interface TwoFactorChallenge {
+  twoFactorRequired: true
+  challenge: string
+  expiresIn: number
+}
+
+export interface LoginSession {
+  id: string
+  current: boolean
+  ip: string
+  userAgent: string
+  createdAt: string
+  expiresAt: string
+}
+
 export interface SiteInfo {
   installed: boolean
   name: string
