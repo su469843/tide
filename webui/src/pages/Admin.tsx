@@ -5,6 +5,8 @@ import {
   Trash2,
   Pencil,
   Shield,
+  ShieldCheck,
+  Zap,
   Users,
   FileText,
   MessageSquare,
@@ -209,9 +211,9 @@ const sections: SectionMeta[] = [
   { key: "deletions", label: "注销审核", desc: "审批用户的账号注销申请", icon: UserX, perm: "members.manage" },
   { key: "reports", label: "举报处理", desc: "处理用户举报", icon: Flag, perm: "reports.manage" },
   { key: "audit", label: "操作审计", desc: "管理员操作日志", icon: ScrollText, perm: "audit.view" },
-  { key: "security", label: "安全管理", desc: "本地行为验证与登录注册防护", icon: Shield, perm: "settings.manage" },
+  { key: "security", label: "安全管理", desc: "本地行为验证与登录注册防护", icon: ShieldCheck, perm: "settings.manage" },
   { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
-  { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
+  { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: Zap, perm: "settings.manage" },
   { key: "interactions", label: "社区运营", desc: "签到、任务、互动数据与虚拟货币", icon: CalendarCheck, perm: "content.manage" },
   { key: "apps", label: "应用中心", desc: "已安装插件与应用分发", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
   { key: "backups", label: "备份与恢复", desc: "站点快照、下载与重启恢复", icon: DatabaseBackup, perm: "settings.manage" },
@@ -219,13 +221,14 @@ const sections: SectionMeta[] = [
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
+// 按管理员日常使用频率分组：先处理内容与举报，再管人和运营，
+// 最后才是外观、扩展与系统级配置；每组内部也按「常用 → 少用」排序。
 const sectionGroups: { label: string; keys: Section[] }[] = [
   { label: "概览", keys: ["overview"] },
-  { label: "内容", keys: ["content", "categories", "tags", "emojis", "media", "moderation"] },
-  { label: "社区运营", keys: ["interactions", "members", "groups", "deletions", "reports"] },
-  { label: "主题外观", keys: ["theme"] },
-  { label: "站点设置", keys: ["links"] },
-  { label: "系统", keys: ["apps", "backups", "mail-logs", "security", "cache", "audit", "settings"] },
+  { label: "内容", keys: ["content", "reports", "moderation", "categories", "tags", "media", "emojis", "links"] },
+  { label: "成员与运营", keys: ["members", "groups", "deletions", "interactions"] },
+  { label: "外观与扩展", keys: ["theme", "apps"] },
+  { label: "系统", keys: ["settings", "security", "cache", "backups", "mail-logs", "audit"] },
 ]
 
 export function AdminPage() {
@@ -484,7 +487,7 @@ export function AdminPage() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8 lg:grid lg:grid-cols-[184px_minmax(0,1fr)] lg:gap-12">
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8 lg:grid lg:grid-cols-[196px_minmax(0,1fr)] lg:gap-10">
         <aside className="hidden lg:block">
           <div className="sticky top-[80px]">
             <nav className="space-y-4">
@@ -493,7 +496,7 @@ export function AdminPage() {
                 if (keys.length === 0) return null
                 return (
                 <div key={g.label}>
-                  <p className="px-3 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.label}</p>
+                  <p className="px-3 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground/70">{g.label}</p>
                   <div className="mt-1.5 space-y-0.5">
                     {keys.map((key) => {
                       const item = sections.find((x) => x.key === key)!
@@ -501,14 +504,18 @@ export function AdminPage() {
                         <button
                           key={item.key}
                           onClick={() => go(item.key)}
+                          aria-current={section === item.key ? "page" : undefined}
                           className={cn(
-                            "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                            "relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
                             section === item.key
                               ? "bg-secondary font-medium text-foreground"
                               : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
                           )}
                         >
-                          <item.icon className="size-4" />
+                          {section === item.key && (
+                            <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r bg-foreground" />
+                          )}
+                          <item.icon className={cn("size-4", section === item.key ? "text-foreground" : "text-muted-foreground/80")} />
                           {item.label}
                         </button>
                       )
@@ -596,7 +603,7 @@ export function AdminPage() {
               if (keys.length === 0) return null
               return (
               <div key={g.label}>
-                <p className="px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.label}</p>
+                <p className="px-3 py-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground/70">{g.label}</p>
                 <div className="space-y-0.5">
                   {keys.map((key) => {
                     const item = sections.find((x) => x.key === key)!
@@ -604,14 +611,18 @@ export function AdminPage() {
                       <button
                         key={item.key}
                         onClick={() => go(item.key)}
+                        aria-current={section === item.key ? "page" : undefined}
                         className={cn(
-                          "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+                          "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
                           section === item.key
                             ? "bg-secondary font-medium text-foreground"
                             : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
                         )}
                       >
-                        <item.icon className="size-4" />
+                        {section === item.key && (
+                          <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r bg-foreground" />
+                        )}
+                        <item.icon className={cn("size-4", section === item.key ? "text-foreground" : "text-muted-foreground/80")} />
                         {item.label}
                       </button>
                     )
