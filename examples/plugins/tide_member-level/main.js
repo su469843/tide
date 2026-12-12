@@ -104,6 +104,17 @@ function levelInfo(member, cfg) {
   };
 }
 
+function queryParam(raw, key) {
+  var parts = String(raw || "").split("&");
+  for (var i = 0; i < parts.length; i++) {
+    var kv = parts[i].split("=");
+    if (decodeURIComponent(kv[0] || "") === key) {
+      return decodeURIComponent(kv[1] || "");
+    }
+  }
+  return "";
+}
+
 function ok(data) {
   return { status: 200, body: JSON.stringify({ ok: true, data: data }) };
 }
@@ -128,19 +139,25 @@ function handle(req) {
   }
 
   if (path === "/top") {
-    var limit = Number((req.query || {}).limit || 10);
+    var limit = Number(queryParam(req.query, "limit") || 10);
     if (limit <= 0) limit = 10;
-    var members = JSON.parse(tide.members.top(limit));
+    if (limit > 50) limit = 50;
+    // 先取一个较大的候选池，再按综合分排序，避免只按积分排导致同分不同级乱序。
+    var members = JSON.parse(tide.members.top(50));
+    var infos = [];
+    for (var i = 0; i < members.length; i++) infos.push(levelInfo(members[i], cfg));
+    infos.sort(function (a, b) {
+      return b.score - a.score;
+    });
     var out = [];
-    for (var i = 0; i < members.length; i++) {
-      var info = levelInfo(members[i], cfg);
+    for (var j = 0; j < infos.length && out.length < limit; j++) {
       out.push({
-        rank: i + 1,
-        member: info.member,
-        level: info.level,
-        title: info.title,
-        score: info.score,
-        points: info.stats.points,
+        rank: out.length + 1,
+        member: infos[j].member,
+        level: infos[j].level,
+        title: infos[j].title,
+        score: infos[j].score,
+        points: infos[j].stats.points,
       });
     }
     return ok(out);

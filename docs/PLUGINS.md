@@ -81,7 +81,7 @@ tide_hello/
 
 ```js
 function handle(req) {
-  // req: { method, path, query, body }
+  // req: { method, path, query, body }，query 是原始查询串（如 "limit=3"），需要自己解析
   if (req.method === "GET" && req.path === "/ping") {
     return { status: 200, body: JSON.stringify({ ok: true, data: { pong: true } }) };
   }
@@ -300,7 +300,7 @@ data/plugins/<id>/
 
 ```js
 function handle(req) {
-  // req: { method, path, query, body }
+  // req: { method, path, query, body }，query 是原始查询串（如 "limit=3"），需要自己解析
   if (req.method === "GET" && req.path === "/ping") {
     return { status: 200, body: JSON.stringify({ ok: true, data: { pong: true } }) };
   }
