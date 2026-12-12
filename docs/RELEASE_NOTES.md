@@ -1,5 +1,13 @@
 # 更新说明
 
+## 0.17.0
+
+### PWA 与移动端
+- 新增可安装的 Web App Manifest 与 Service Worker 应用外壳：手机浏览器可「添加到主屏幕」，二次打开秒开，弱网/断网时可打开缓存的论坛外壳。
+- Service Worker 只接管页面导航与静态资源：页面导航走网络优先并在离线回退到缓存的首页；`/api/*` 与 `/uploads/*` 始终走网络，保证数据实时。
+- 新增品牌图标（含 maskable 版本）与 apple-touch-icon，统一主题色 `#0f766e`。
+- 后端对 `sw.js` 与 `.webmanifest` 使用 `no-cache` 并返回正确的 `application/manifest+json`，避免安装与更新被长缓存卡住。
+
 ## 0.16.0
 
 ### 账号安全

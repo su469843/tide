@@ -430,6 +430,10 @@ func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "avatars/") || strings.HasPrefix(name, "emoji/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
+		// Service Worker 与 Web App Manifest 必须可被重新校验，避免更新被长缓存卡住。
+		if name == "sw.js" || strings.HasSuffix(name, ".webmanifest") {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		_, _ = w.Write(data)
 		return
 	}
@@ -461,6 +465,8 @@ func contentType(name string) string {
 		return "text/html; charset=utf-8"
 	case strings.HasSuffix(name, ".json"):
 		return "application/json; charset=utf-8"
+	case strings.HasSuffix(name, ".webmanifest"):
+		return "application/manifest+json; charset=utf-8"
 	case strings.HasSuffix(name, ".svg"):
 		return "image/svg+xml"
 	case strings.HasSuffix(name, ".png"):
