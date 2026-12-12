@@ -83,6 +83,7 @@ if err := example.Register(s.plugins); err != nil {
 | `image.before_publish` | 上传图片入库前 | 远程图片审核或压缩；返回 `ImageDecision`，可拦截，也可通过 `Data`/`Extension` 替换图片字节 |
 | `mail.render` | 发送 HTML 邮件前 | 返回 `MailDecision` 替换主题或正文；变量由宿主按类型白名单提供 |
 | `content.link_actions` | 正文渲染后、外链改写前 | 返回 `ContentLinkActionsDecision` 改写正文 HTML，适用于链接旁动作按钮 |
+| `schedule` | 按插件声明的间隔 | 宿主每分钟给一次节拍，插件自己判断是否到点；用于摘要推送、站外备份搬运、数据同步等周期任务 |
 
 新增钩子时，在 `internal/plugin/types.go` 定义稳定常量和强类型 payload，并在核心写入点调用 `Registry.Emit`。Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
 
@@ -151,7 +152,7 @@ data/plugins/<id>/
 
 ```json
 {
-  "id": "hello-js",
+  "id": "tide_hello-js",
   "name": "Hello JS",
   "version": "1.0.0",
   "apiVersion": 1,
@@ -162,6 +163,14 @@ data/plugins/<id>/
   "limits": { "timeoutMs": 2000, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 4 }
 }
 ```
+
+需要周期执行时再加一段：
+
+```json
+{ "schedule": { "everyMinutes": 30 } }
+```
+
+`everyMinutes` 取值 1–10080（7 天）。宿主每分钟检查一次，只有到点才真正进沙箱调用 `onHook("schedule", payload)`，`payload` 为 `{"at":"2026-12-12T10:00:00+08:00","intervalMinutes":30}`。进程重启后从「现在 + 间隔」重新计时，不会在重启瞬间把所有任务一起触发；覆盖安装会重置计时。
 
 `id` 遵循 `作者标识_插件名称` 规范：小写字母、数字与短横线，作者段与名称段之间用一个下划线连接（如 `tide_music-search`），用于隔离不同作者的插件。`timeoutMs` 最大 15000，并发数最大 16，单包解压上限 8MB、文件数上限 128。
 
@@ -200,6 +209,37 @@ function handle(req) {
 
 除 `tide.log(msg)` 外，涉及数据的能力返回 JSON 字符串，脚本用 `JSON.parse` 读取。金币等资金操作全部在宿主事务内完成，插件无法直接改写余额。
 
+### 定时任务的写法
+
+运行时插件只有一个入口 `onHook(name, payloadJSON)`，按 `name` 分派；`schedule` 也走这里：
+
+```js
+function onHook(name, payloadJSON) {
+  if (name !== "schedule") return null;              // 其他钩子不处理就返回 null
+  var payload = JSON.parse(payloadJSON || "{}");
+  var cfg = JSON.parse(tide.config.get() || "{}");
+  if (!cfg.webhookUrl) return { skipped: true };     // 没配置就别刷错误日志
+  var res = JSON.parse(tide.http.request("POST", cfg.webhookUrl,
+    JSON.stringify({ "Content-Type": "application/json" }),
+    JSON.stringify({ at: payload.at, version: tide.hostVersion })));
+  if (res.status >= 400) throw new Error("webhook " + res.status);
+  return { status: res.status };
+}
+```
+
+约束与细节：
+
+- 钩子必须快速返回，超时由 `limits.timeoutMs` 控制（默认 2000ms，上限 15000ms），超时会被中断并记一条 `504`。
+- 返回值会被序列化进日志摘要，不要回传大对象；不要把 token 写进返回值。
+- 未声明 `schedule` 的插件不会被唤醒；声明的间隔会写进安装确认页，管理员能看到「每 N 分钟唤醒一次」。
+- 完整可运行示例：`examples/plugins/heartbeat-ping`。
+
+### 改完代码怎么立刻看到效果
+
+- 开发时直接改服务器上的 `data/plugins/<id>/main.js`，调 `POST /api/admin/plugins/runtime/{id}/reload` 即可重新编译并生效，不必重新打包上传；启用状态保持，定时计时会重置。
+- 正式交付仍走 ZIP：`./scripts/pack-plugin.sh <插件目录>` 会校验清单字段、入口文件、权限声明与定时间隔，打包后在插件目录内生成 ZIP（不带父目录）并打印 SHA-256，安装时把它填进 `sha256` 即可校验包完整性。
+- 日志：后台插件卡片的「日志」对话框看最近 50 条；完整记录按行 JSON 落在 `data/logs/plugins/<id>.log`，单文件 1MB 后滚动为 `.log.1`，可直接 `tail -f` / `grep`，不进审计库。
+
 **站外备份为什么不内置**：站点备份只保留 `data/backups/` 本地快照（可配间隔与份数），内核不接对象存储、不存第三方凭证。异地副本按插件思路做——宿主计划开放两个只读能力 `backup.list()`（名称、时间、大小）与 `backup.read(name)`（返回 base64 或临时下载地址），插件拿到后用 `tide.http.request` 推到 S3 预签名地址或其他接收端。届时权限仍限定 `apps.manage`，每次读取写审计日志，且不能删除或篡改快照。
 
 安装：管理接口（需要 `apps.manage` 权限）只保留一个上传入口。
@@ -208,6 +248,7 @@ function handle(req) {
 | --- | --- | --- |
 | `GET` | `/api/admin/plugins/runtime` | 列出运行时插件及启用状态 |
 | `POST` | `/api/admin/plugins/runtime` | `multipart/form-data`，`file` 为 ZIP 包，可选 `sha256` 用于校验包摘要；校验清单、防路径穿越、编译脚本后原子落盘（临时目录 + rename）并立即启用 |
+| `POST` | `/api/admin/plugins/runtime/{id}/reload` | 从磁盘重新编译并注册，保持启用状态；开发时改完脚本直接调用 |
 | `DELETE` | `/api/admin/plugins/runtime/{id}` | 停用并注销运行时插件，保留磁盘文件以便恢复 |
 
 ZIP 包内必须包含 `manifest.json` 与入口脚本（默认 `main.js`）。管理员在后台「应用中心 → 已安装插件」上传安装、启停与卸载。上传时若提供 `sha256`，服务端会先核对包摘要，不匹配则拒绝安装；响应返回 `{ manifest, sha256 }` 便于记录。

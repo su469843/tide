@@ -34,6 +34,8 @@
 - [x] 客户端无应用中心管理入口；管理接口 Hub 专属。
 - [x] 应用版本更新检查：应用目录标记内置插件状态，展示本地版本与可更新提示。
 - [x] 插件安装信任链：安装前权限确认、SHA-256 校验、升级备份与一键回滚、插件日志面板。
+- [x] 插件定时钩子：`schedule.everyMinutes`（1–10080）由宿主按分钟节拍唤醒，到点才进沙箱，重启不叠加。
+- [x] 插件开发闭环：`POST /admin/plugins/runtime/{id}/reload` 热重载、`scripts/pack-plugin.sh` 打包校验、`examples/plugins/heartbeat-ping` 示例、日志落盘 `data/logs/plugins/`。
 - [ ] 从应用中心一键下载安装 JS 插件（需要先解决 Hub 登录态）。
 - [ ] 开发者中心体验：审核进度站内信、应用统计页。
 - [ ] 备份外发插件：把最新快照推到对象存储 / 邮箱等站外位置。**不做进内核**——前置是先给插件加受限的 `backup.list` / `backup.read` 宿主能力（仅 `apps.manage`、写审计、只读不可删），再由插件编排 `tide.http.request` 上传。
