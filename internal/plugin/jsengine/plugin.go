@@ -54,6 +54,7 @@ func (p *Plugin) Build() plugin.Plugin {
 			plugin.HookImageBeforePublish:   p.hookImage,
 			plugin.HookContentLinkActions:   p.hookLinks,
 			plugin.HookContentBeforePublish: p.hookContent,
+			plugin.HookSchedule:             p.hookSchedule,
 		},
 	}
 }

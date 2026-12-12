@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -230,7 +231,42 @@ func (s *Server) uninstallRuntimePlugin(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.plugins.Unregister(id)
+	jsengine.ResetSchedule(id)
 	ok(w, map[string]any{"id": id})
+}
+
+// reloadRuntimePlugin 从磁盘重新编译并注册插件，改完 main.js 不用重新打包上传。
+// 运行状态（启用/停用）保持不变，定时钩子的计时会重置。
+func (s *Server) reloadRuntimePlugin(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	current, exists := s.plugins.Lookup(id)
+	if !exists {
+		fail(w, http.StatusNotFound, "插件不存在")
+		return
+	}
+	if !current.Definition.Runtime {
+		fail(w, http.StatusBadRequest, "只能重载运行时插件")
+		return
+	}
+	loaded, err := jsengine.LoadDir(filepath.Join(s.pluginDir, id))
+	if err != nil {
+		fail(w, http.StatusBadRequest, "重载失败："+err.Error())
+		return
+	}
+	enabled := s.plugins.Enabled(id)
+	s.plugins.Unregister(id)
+	jsengine.ResetSchedule(id)
+	built := loaded.Build()
+	if err := s.plugins.Register(built); err != nil {
+		fail(w, http.StatusBadRequest, "重载失败："+err.Error())
+		return
+	}
+	if err := s.plugins.SetEnabled(id, enabled); err != nil {
+		fail(w, http.StatusInternalServerError, "插件状态恢复失败")
+		return
+	}
+	s.audit(currentUser(r).ID, "plugin.reload", "plugin", 0, id)
+	ok(w, runtimePluginView{Definition: built.Definition, Enabled: enabled})
 }
 
 func readRuntimeUpload(w http.ResponseWriter, r *http.Request) ([]byte, error) {

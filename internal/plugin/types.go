@@ -31,6 +31,10 @@ const (
 	HookMailRender = "mail.render"
 	// HookContentLinkActions runs after body rendering and before link rewriting.
 	HookContentLinkActions = "content.link_actions"
+	// HookSchedule wakes a plugin on its declared interval. Plugins that need
+	// periodic work (digests, off-site backup pushes, sync) use this instead of
+	// asking the host for a cron entry.
+	HookSchedule = "schedule"
 )
 
 // Config contains JSON-compatible plugin configuration.

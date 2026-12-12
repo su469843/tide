@@ -19,6 +19,8 @@ type InspectManifest struct {
 	Description string   `json:"description,omitempty"`
 	Permissions []string `json:"permissions"`
 	Limits      Limits   `json:"limits"`
+	// Schedule 非空表示插件会按间隔接收 schedule 钩子，安装前就该让管理员看到。
+	Schedule *Schedule `json:"schedule,omitempty"`
 }
 
 // InspectResult is a read-only summary of an uploaded plugin ZIP.
@@ -73,6 +75,7 @@ func InspectZip(data []byte) (*InspectResult, error) {
 			Description: declared.Description,
 			Permissions: normalizePermissions(declared.Permissions),
 			Limits:      declared.Limits,
+			Schedule:    declared.Schedule,
 		},
 		Compatible: APIVersionCompatible(declared.APIVersion),
 		Warnings:   []string{},
@@ -100,6 +103,10 @@ func InspectZip(data []byte) (*InspectResult, error) {
 		Description: pkg.manifest.Description,
 		Permissions: append([]string{}, pkg.manifest.Permissions...),
 		Limits:      pkg.manifest.Limits,
+		Schedule:    pkg.manifest.Schedule,
+	}
+	if pkg.manifest.Schedule != nil && pkg.manifest.Schedule.EveryMinutes > 0 {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("该插件每 %d 分钟会被唤醒一次执行定时任务", pkg.manifest.Schedule.EveryMinutes))
 	}
 	for _, perm := range pkg.manifest.Permissions {
 		if !KnownPermission(perm) {

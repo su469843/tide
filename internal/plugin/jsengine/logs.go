@@ -1,14 +1,59 @@
 package jsengine
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"sort"
 	"sync"
 	"time"
 )
 
-// maxLogsPerPlugin bounds the in-memory ring buffer. Logs are deliberately not
-// persisted: they are diagnostic breadcrumbs, not an audit trail.
+// maxLogsPerPlugin bounds the in-memory ring buffer used by the admin panel.
 const maxLogsPerPlugin = 50
+
+// maxLogFileBytes 控制单插件日志文件大小，超过后滚动为 <id>.log.1（只留一份历史）。
+const maxLogFileBytes = 1 << 20
+
+// 落盘日志用于「面板只留 50 条、但事后还要查」的场景：一次调用一行 JSON，
+// 可直接 grep，也不进审计库，避免诊断信息污染审计。
+var logFile = struct {
+	sync.Mutex
+	dir string
+}{}
+
+// SetLogDir 设置日志目录；传空字符串表示只保留内存缓冲（测试用）。
+func SetLogDir(dir string) {
+	logFile.Lock()
+	logFile.dir = dir
+	logFile.Unlock()
+}
+
+func appendLogFile(entry LogEntry) {
+	logFile.Lock()
+	dir := logFile.dir
+	logFile.Unlock()
+	if dir == "" {
+		return
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	path := filepath.Join(dir, entry.PluginID+".log")
+	if st, err := os.Stat(path); err == nil && st.Size() >= maxLogFileBytes {
+		_ = os.Rename(path, path+".1")
+	}
+	line, err := json.Marshal(entry)
+	if err != nil {
+		return
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = f.Write(append(line, '\n'))
+}
 
 // LogEntry records one plugin route or hook invocation. Request bodies, tokens,
 // and user data are never captured.
@@ -34,6 +79,7 @@ func recordLog(entry LogEntry) {
 	if len(entry.Error) > 280 {
 		entry.Error = entry.Error[:280] + "…"
 	}
+	appendLogFile(entry)
 	pluginLogs.Lock()
 	defer pluginLogs.Unlock()
 	items := append(pluginLogs.byPlugin[entry.PluginID], entry)

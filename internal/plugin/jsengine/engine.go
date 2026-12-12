@@ -25,6 +25,9 @@ const DefaultDir = "data/plugins"
 // LoadAll loads every plugin directory under root, collecting individual
 // failures so one broken plugin cannot block the rest.
 func LoadAll(root string) ([]*Plugin, []error) {
+	// 日志放在插件目录的同级位置：data/logs/plugins/<id>.log。
+	// 不能放进 root 内部，否则会被 LoadAll 当成一个插件目录去扫描。
+	SetLogDir(filepath.Join(filepath.Dir(root), "logs", "plugins"))
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

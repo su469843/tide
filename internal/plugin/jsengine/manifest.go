@@ -23,6 +23,13 @@ type Manifest struct {
 	Navigation  *plugin.Navigation `json:"navigation,omitempty"`
 	Permissions []string           `json:"permissions,omitempty"`
 	Limits      Limits             `json:"limits,omitempty"`
+	Schedule    *Schedule          `json:"schedule,omitempty"`
+}
+
+// Schedule lets the host wake a plugin every N minutes through the
+// "schedule" hook. The plugin decides what to do and returns quickly.
+type Schedule struct {
+	EveryMinutes int `json:"everyMinutes,omitempty"`
 }
 
 // Limits bounds a single invocation.
@@ -58,6 +65,10 @@ const (
 	DefaultConcurrency = 4
 	MaxTimeoutMs       = 15000
 	MaxConcurrency     = 16
+	// MinScheduleMinutes 防止插件声明过于频繁的唤醒；宿主每分钟检查一次。
+	MinScheduleMinutes = 1
+	// MaxScheduleMinutes 上限为 7 天，超出视为配置错误。
+	MaxScheduleMinutes = 7 * 24 * 60
 	maxManifestBytes   = 64 << 10
 	maxEntryBytes      = 512 << 10
 	maxZipBytes        = 8 << 20
@@ -135,6 +146,19 @@ func (m Manifest) Normalize() (Manifest, error) {
 	}
 	if m.Limits.Concurrency > MaxConcurrency {
 		m.Limits.Concurrency = MaxConcurrency
+	}
+	if m.Schedule != nil {
+		spec := *m.Schedule
+		if spec.EveryMinutes <= 0 {
+			return m, errors.New("插件定时配置需指定 everyMinutes")
+		}
+		if spec.EveryMinutes < MinScheduleMinutes {
+			spec.EveryMinutes = MinScheduleMinutes
+		}
+		if spec.EveryMinutes > MaxScheduleMinutes {
+			return m, errors.New("插件定时间隔过长，最大 7 天")
+		}
+		m.Schedule = &spec
 	}
 	return m, nil
 }

@@ -276,6 +276,7 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermApps)).Get("/admin/plugins/runtime/logs", s.runtimePluginLogs)
 				adm.With(perm(store.PermApps)).Get("/admin/plugins/runtime/{id}/backups", s.listRuntimePluginBackups)
 				adm.With(perm(store.PermApps)).Post("/admin/plugins/runtime/{id}/rollback", s.rollbackRuntimePlugin)
+				adm.With(perm(store.PermApps)).Post("/admin/plugins/runtime/{id}/reload", s.reloadRuntimePlugin)
 				adm.With(perm(store.PermApps)).Put("/admin/plugins/runtime/{id}", s.updateRuntimePlugin)
 				adm.With(perm(store.PermApps)).Delete("/admin/plugins/runtime/{id}", s.uninstallRuntimePlugin)
 				adm.With(perm(store.PermSettings)).Get("/admin/update", s.adminCheckUpdate)

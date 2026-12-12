@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, Boxes, Check, Loader2, PackageCheck, RotateCcw, ScrollText, ShieldAlert, Trash2, Upload } from "lucide-react"
+import { AlertTriangle, Boxes, Check, Loader2, PackageCheck, RefreshCw, RotateCcw, ScrollText, ShieldAlert, Trash2, Upload } from "lucide-react"
 import { api } from "@/lib/api"
 import type { OfficialApp, PluginBackup, PluginInspect, PluginLogEntry } from "@/lib/types"
 import { timeAgo } from "@/lib/format"
@@ -143,6 +143,20 @@ export function PluginsSection() {
       toast.success(next.enabled ? `${next.name}已启用` : `${next.name}已停用`)
     } catch (error: any) {
       toast.error(error.message || "更新插件状态失败")
+    } finally {
+      setSaving("")
+    }
+  }
+
+  // 重载：从磁盘重新编译 main.js，开发时改完文件不用重新打包上传。
+  async function reload(plugin: OfficialApp) {
+    setSaving(plugin.id)
+    try {
+      await api(`/admin/plugins/runtime/${encodeURIComponent(plugin.id)}/reload`, { method: "POST" })
+      toast.success(`已重载「${plugin.name}」`)
+      load()
+    } catch (error: any) {
+      toast.error(error.message || "重载失败")
     } finally {
       setSaving("")
     }
@@ -294,6 +308,16 @@ export function PluginsSection() {
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" disabled={saving !== ""} onClick={() => openLogs(plugin)} className="flex-1 sm:flex-none">
                     <ScrollText /> 日志
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={saving !== ""}
+                    onClick={() => reload(plugin)}
+                    className="flex-1 sm:flex-none"
+                    title="从磁盘重新加载插件脚本"
+                  >
+                    <RefreshCw /> 重载
                   </Button>
                   {(backups[plugin.id]?.length || 0) > 0 && (
                     <Button variant="outline" size="sm" disabled={saving !== ""} onClick={() => openRollback(plugin)} className="flex-1 sm:flex-none">

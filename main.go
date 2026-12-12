@@ -112,6 +112,8 @@ func main() {
 		jobs.Start(jobsCtx, srv.DB())
 		// 定时备份由管理员在后台开关，这里只负责按设置的间隔唤醒检查。
 		jobs.StartBackupScheduler(jobsCtx, srv.DB(), config.Dir, func() string { return versionFile })
+		// 插件定时钩子：每分钟一次节拍，由插件自己判断是否到点。
+		srv.StartPluginScheduler(jobsCtx)
 	}
 
 	if !cfg.Installed && os.Getenv("TIDE_AUTO_INSTALL") == "1" {
