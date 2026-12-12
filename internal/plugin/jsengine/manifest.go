@@ -149,6 +149,28 @@ func validEntry(name string) bool {
 	return strings.HasSuffix(strings.ToLower(name), ".js")
 }
 
+// APIVersionCompatible reports whether a declared API version can run on this
+// host. Zero is treated as the legacy v1 baseline.
+func APIVersionCompatible(apiVersion int) bool {
+	if apiVersion == 0 {
+		apiVersion = plugin.MinPluginAPIVersion
+	}
+	return apiVersion >= plugin.MinPluginAPIVersion && apiVersion <= plugin.PluginAPIVersion
+}
+
+var knownPermissions = map[string]bool{
+	PermUserRead: true, PermCoinsRead: true, PermCoinsTransfer: true,
+	PermKV: true, PermRedPacketFund: true, PermRedPacketClaim: true,
+	PermRedPacketRead: true, PermHTTPRequest: true, PermHTTPProxy: true,
+	PermConfigRead: true, PermConfigWrite: true, PermImageOptimize: true,
+	PermWhoisDecorate: true,
+}
+
+// KnownPermission reports whether a permission name is part of the host
+// whitelist. Unknown names are surfaced as install warnings instead of being
+// silently ignored.
+func KnownPermission(perm string) bool { return knownPermissions[perm] }
+
 func ParseManifest(raw []byte) (Manifest, error) {
 	if len(raw) == 0 || len(raw) > maxManifestBytes {
 		return Manifest{}, errors.New("manifest 内容无效")

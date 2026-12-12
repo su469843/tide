@@ -34,7 +34,9 @@ func LoadAll(root string) ([]*Plugin, []error) {
 	}
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() {
+		// Skip bookkeeping directories such as .backups and .staging-*. They
+		// are managed by the installer and never contain loadable plugins.
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
 			names = append(names, entry.Name())
 		}
 	}
@@ -71,6 +73,125 @@ func LoadDir(dir string) (*Plugin, error) {
 // and swapped in with a rename so a failed install never leaves a half-written
 // plugin behind or corrupts the currently running copy.
 func InstallZip(root string, data []byte) (*Plugin, error) {
+	p, _, err := InstallZipWithInfo(root, data)
+	return p, err
+}
+
+// InstallInfo describes what an install replaced. It lets the API layer emit
+// plugin.install vs plugin.upgrade audit entries and tell admins which backup
+// can restore the previous version.
+type InstallInfo struct {
+	Replaced        bool
+	PreviousVersion string
+	Backup          string
+}
+
+// InstallZipWithInfo is InstallZip plus details about the replaced version.
+func InstallZipWithInfo(root string, data []byte) (*Plugin, InstallInfo, error) {
+	var info InstallInfo
+	pkg, err := readZipPackage(data)
+	if err != nil {
+		return nil, info, err
+	}
+	manifest := pkg.manifest
+	prog, err := goja.Compile(manifest.Entry, string(pkg.entry), false)
+	if err != nil {
+		return nil, info, fmt.Errorf("脚本编译失败: %w", err)
+	}
+
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return nil, info, err
+	}
+	staging, err := os.MkdirTemp(root, ".staging-")
+	if err != nil {
+		return nil, info, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = os.RemoveAll(staging)
+		}
+	}()
+
+	for name, content := range pkg.files {
+		path := filepath.Join(staging, filepath.FromSlash(name))
+		if !strings.HasPrefix(path, staging+string(os.PathSeparator)) {
+			return nil, info, errors.New("插件包包含非法路径")
+		}
+		if err := writeFileAtomic(path, content); err != nil {
+			return nil, info, err
+		}
+	}
+	normalized, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, info, err
+	}
+	if err := writeFileAtomic(filepath.Join(staging, manifestFileName), normalized); err != nil {
+		return nil, info, err
+	}
+
+	final := filepath.Join(root, manifest.ID)
+	var trash string
+	if _, statErr := os.Stat(final); statErr == nil {
+		info.Replaced = true
+		if current, mErr := LoadManifest(filepath.Join(final, manifestFileName)); mErr == nil {
+			info.PreviousVersion = current.Version
+		}
+		backup, bErr := createBackup(root, manifest.ID, final)
+		if bErr != nil {
+			return nil, info, bErr
+		}
+		info.Backup = backup.Name
+		trash = final + ".old-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+		if err := os.Rename(final, trash); err != nil {
+			return nil, info, err
+		}
+	}
+	if err := os.Rename(staging, final); err != nil {
+		if trash != "" {
+			_ = os.Rename(trash, final)
+		}
+		return nil, info, err
+	}
+	committed = true
+	if trash != "" {
+		_ = os.RemoveAll(trash)
+	}
+	return New(manifest, prog), info, nil
+}
+
+type zipPackage struct {
+	files    map[string][]byte
+	manifest Manifest
+	entry    []byte
+}
+
+// readZipPackage validates archive structure, manifest, and entry script in
+// memory. It never touches the filesystem, so the admin inspect endpoint can
+// reuse exactly the same checks as install.
+func readZipPackage(data []byte) (*zipPackage, error) {
+	files, err := readZipFiles(data)
+	if err != nil {
+		return nil, err
+	}
+	raw, ok := files[manifestFileName]
+	if !ok {
+		return nil, errors.New("插件包缺少 manifest.json")
+	}
+	manifest, err := ParseManifest(raw)
+	if err != nil {
+		return nil, err
+	}
+	entry, ok := files[manifest.Entry]
+	if !ok {
+		return nil, fmt.Errorf("插件包缺少入口脚本 %s", manifest.Entry)
+	}
+	return &zipPackage{files: files, manifest: manifest, entry: entry}, nil
+}
+
+// readZipFiles unpacks an archive into memory with the same size, count, and
+// path-traversal guards used by install.
+func readZipFiles(data []byte) (map[string][]byte, error) {
 	if len(data) == 0 {
 		return nil, errors.New("插件包为空")
 	}
@@ -111,73 +232,7 @@ func InstallZip(root string, data []byte) (*Plugin, error) {
 		}
 		files[name] = content
 	}
-	raw, ok := files[manifestFileName]
-	if !ok {
-		return nil, errors.New("插件包缺少 manifest.json")
-	}
-	manifest, err := ParseManifest(raw)
-	if err != nil {
-		return nil, err
-	}
-	src, ok := files[manifest.Entry]
-	if !ok {
-		return nil, fmt.Errorf("插件包缺少入口脚本 %s", manifest.Entry)
-	}
-	prog, err := goja.Compile(manifest.Entry, string(src), false)
-	if err != nil {
-		return nil, fmt.Errorf("脚本编译失败: %w", err)
-	}
-
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return nil, err
-	}
-	staging, err := os.MkdirTemp(root, ".staging-")
-	if err != nil {
-		return nil, err
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			_ = os.RemoveAll(staging)
-		}
-	}()
-
-	for name, content := range files {
-		path := filepath.Join(staging, filepath.FromSlash(name))
-		if !strings.HasPrefix(path, staging+string(os.PathSeparator)) {
-			return nil, errors.New("插件包包含非法路径")
-		}
-		if err := writeFileAtomic(path, content); err != nil {
-			return nil, err
-		}
-	}
-	normalized, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	if err := writeFileAtomic(filepath.Join(staging, manifestFileName), normalized); err != nil {
-		return nil, err
-	}
-
-	final := filepath.Join(root, manifest.ID)
-	var backup string
-	if _, statErr := os.Stat(final); statErr == nil {
-		backup = final + ".bak-" + strconv.FormatInt(time.Now().UnixNano(), 36)
-		if err := os.Rename(final, backup); err != nil {
-			return nil, err
-		}
-	}
-	if err := os.Rename(staging, final); err != nil {
-		if backup != "" {
-			_ = os.Rename(backup, final)
-		}
-		return nil, err
-	}
-	committed = true
-	if backup != "" {
-		_ = os.RemoveAll(backup)
-	}
-	return New(manifest, prog), nil
+	return files, nil
 }
 
 // SHA256Hex returns the lowercase hex SHA-256 digest of data. It lets the

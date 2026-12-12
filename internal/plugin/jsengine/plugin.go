@@ -3,6 +3,7 @@ package jsengine
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -58,9 +59,28 @@ func (p *Plugin) Build() plugin.Plugin {
 }
 
 func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Context) {
+	start := time.Now()
+	recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+	w = recorder
+	var callErr string
+	defer func() {
+		entry := LogEntry{
+			At: start, PluginID: p.manifest.ID, Kind: "route", Name: r.URL.Path,
+			Status: recorder.status, DurationMs: time.Since(start).Milliseconds(), Error: callErr,
+		}
+		if entry.Error == "" && entry.Status >= http.StatusBadRequest {
+			entry.Error = fmt.Sprintf("HTTP %d", entry.Status)
+		}
+		recordLog(entry)
+	}()
+	failCall := func(status int, message string) {
+		callErr = message
+		writeError(w, status, message)
+	}
+
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(p.manifest.Limits.MaxRequest)))
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "请求体过大")
+		failCall(http.StatusRequestEntityTooLarge, "请求体过大")
 		return
 	}
 	timeout := time.Duration(p.manifest.Limits.TimeoutMs) * time.Millisecond
@@ -68,7 +88,7 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Co
 	case p.sem <- struct{}{}:
 		defer func() { <-p.sem }()
 	case <-time.After(timeout):
-		writeError(w, http.StatusGatewayTimeout, "插件繁忙")
+		failCall(http.StatusGatewayTimeout, "插件繁忙")
 		return
 	}
 
@@ -80,24 +100,26 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Co
 		"body":   string(body),
 	}
 	if err := vm.Set("__req", req); err != nil {
-		writeError(w, http.StatusInternalServerError, "插件初始化失败")
+		failCall(http.StatusInternalServerError, "插件初始化失败")
 		return
 	}
 	timer := time.AfterFunc(timeout, func() { vm.Interrupt("timeout") })
 	defer timer.Stop()
 
 	if _, err := vm.RunProgram(p.prog); err != nil {
-		p.fail(w, err)
+		status, message := pluginFailure(err)
+		failCall(status, message)
 		return
 	}
 	fn, ok := goja.AssertFunction(vm.Get("handle"))
 	if !ok {
-		writeError(w, http.StatusInternalServerError, "插件缺少 handle 函数")
+		failCall(http.StatusInternalServerError, "插件缺少 handle 函数")
 		return
 	}
 	val, err := fn(goja.Undefined(), vm.Get("__req"))
 	if err != nil {
-		p.fail(w, err)
+		status, message := pluginFailure(err)
+		failCall(status, message)
 		return
 	}
 	if val == nil || goja.IsUndefined(val) || goja.IsNull(val) {
@@ -118,7 +140,7 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Co
 		bodyStr = "{}"
 	}
 	if len(bodyStr) > p.manifest.Limits.MaxResponse {
-		writeError(w, http.StatusBadGateway, "插件响应过大")
+		failCall(http.StatusBadGateway, "插件响应过大")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -127,13 +149,35 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Co
 	_, _ = io.WriteString(w, bodyStr)
 }
 
-func (p *Plugin) fail(w http.ResponseWriter, err error) {
+// statusRecorder captures the status written to the client for diagnostics
+// without interfering with streaming responses.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+	wrote  bool
+}
+
+func (s *statusRecorder) WriteHeader(status int) {
+	if !s.wrote {
+		s.status = status
+		s.wrote = true
+	}
+	s.ResponseWriter.WriteHeader(status)
+}
+
+func (s *statusRecorder) Write(b []byte) (int, error) {
+	if !s.wrote {
+		s.wrote = true
+	}
+	return s.ResponseWriter.Write(b)
+}
+
+func pluginFailure(err error) (int, string) {
 	var interrupted *goja.InterruptedError
 	if errors.As(err, &interrupted) {
-		writeError(w, http.StatusGatewayTimeout, "插件执行超时")
-		return
+		return http.StatusGatewayTimeout, "插件执行超时"
 	}
-	writeError(w, http.StatusInternalServerError, "插件执行失败: "+err.Error())
+	return http.StatusInternalServerError, "插件执行失败: " + err.Error()
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {
