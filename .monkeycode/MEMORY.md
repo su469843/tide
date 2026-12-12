@@ -56,6 +56,18 @@ This file records user instructions, preferences, and teachings for reference in
   - 服务器 `/opt/tide-build` 的 Git 远程名是 `origin`（不是 `gitea`）；该目录执行 `git push origin` 可能因缺 `/root/.ssh/liuhe_deploy` 私钥失败，脚本会告警但不中断部署。
   - 服务器推送 Gitea 仍走 `/tmp/tidepush` 克隆 + `GIT_SSH_COMMAND='ssh -i /root/.ssh/liuhe_deploy' git push gitea`；`/opt/tide-build` 与 Gitea 不一致时用 bundle fetch 后 `git reset --hard` 对齐。
 
+- Date: 2026-12-12
+- Context: DSH 内继续开发 Tide（发布 0.17.0 PWA 批次）时发现的环境事实
+- Category: Operations & Deployment / 构建排障
+- Instructions:
+  - **版本对齐陷阱**：工作区 `/workspace/bbs` 曾是旧快照（0.13.5，落后真实远端 49 个提交），而生产 `/opt/tide` 已跑 0.16.0。开工先 `git fetch origin` 再 `git log HEAD..origin/main` 核对，本地落后就直接 `git reset --hard origin/main`；**禁止用旧版本编译部署，会把生产回退**。2FA、结构化访问日志、应用更新提示、定时备份、插件信任链/定时钩子/开发闭环在 0.16.0 均已完成。
+  - **生产是 Hub 版**：编译必须 `go build -tags tidehub ...`，否则开源 client 构建不含发布审核/开发者认证，会把官方站降级。部署后核对 `curl 127.0.0.1:3910/api/plugins/app-center/meta` 的 `edition` 必须为 `hub`。版本号唯一来源是 `VERSION` 文件（`//go:embed VERSION`，`SetAppVersion` 注入），改版本只改 `VERSION`。
+  - **/tmp 在每次 bash 调用间不持久**（DSH 每次新沙箱，`/tmp/.gdy_pass` 也不存在），需要跨步保留的文件放到 `/workspace` 下（已被 gitignore 的 `.build/`、`.smoke/` 等），不要在 /tmp 存备份。
+  - **本机即生产**（103.236.84.161）：部署走本地原子替换，无需 ssh/sshpass——备份 `cp -a /opt/tide/tide /opt/tide/backups/tide-<ts>` + `sqlite3 .backup`，`cp 新二进制 /opt/tide/tide.new && mv -f`，`pm2 restart tide --update-env`。`/opt/tide` 在工作区外，需 danger-full-access 或审批。
+  - **构建排障**：`/root/.npm` 与 `/root/.cache/go-build` 只读 → npm 用 `--cache /tmp/npm-cache`，Go 用 `GOCACHE=/workspace/.cache/go-build`；`NODE_ENV=production` 默认不装 devDeps，需 `--include=dev`。vite(Tailwind v4/Rust) 在 `ulimit -v` 限制下会线程池 panic，勿设 -v，可用 `RAYON_NUM_THREADS=4`。
+  - **推送**：本机直连 Gitea 22/443 被封且 HTTPS 匿名只读；但**从 103 本机**用 `GIT_SSH_COMMAND='ssh -i /root/.ssh/liuhe_deploy'` 直推 SSH 成功（`git remote add gitea git@gitea.com:xkd/bbs.git && git push gitea main`）；`/opt/tide-build` 的 origin 同为 SSH 且可访问。
+  - **隔离冒烟**：复制 `/opt/tide/data/{tide.db,config.json}` 到 `/workspace/.smoke/data/`，`./tide -port 3911` 起独立实例验证（config.json 的 db.dsn 是相对路径 `data/tide.db`；不带 config.json 会按未安装启动且 `/meta` 503）；同一 bash 调用内启动→探测→kill，因为进程不跨调用存活。
+
 ### Pending / Deferred
 
 - Date: 2026-12-09
