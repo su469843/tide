@@ -137,6 +137,21 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 上传：`POST /api/uploads`（multipart `file`，可选 `kind=post|reply`），返回 `url`、`name`、`isImage` 与 `kind`（`image` / `audio` / `video` / `file`）。音频、视频需在后台启用对应扩展名。
 
+## 账号安全（需登录）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/auth/2fa` | 两步验证状态（是否启用、恢复码剩余数） |
+| POST | `/api/auth/2fa/setup` | 生成密钥，返回 `secret`、`otpauthUrl`，此时尚未启用 |
+| POST | `/api/auth/2fa/enable` | 提交 `code` 校验通过后启用，一次性返回 10 个恢复码 |
+| POST | `/api/auth/2fa/disable` | 关闭两步验证 |
+| POST | `/api/auth/2fa/verify` | 登录第二步：`challenge` + `code` 或 `recoveryCode`（限流 10 次/分钟） |
+| GET | `/api/auth/sessions` | 登录设备列表，`current` 标记当前会话 |
+| DELETE | `/api/auth/sessions/{id}` | 退出指定设备，不能删除当前会话 |
+| POST | `/api/auth/sessions/revoke-others` | 退出除当前外的全部设备 |
+
+对外会话 ID 是 `sha256(token)` 前 8 字节的十六进制，不暴露原始 token。改密会提升 `auth_version`，其他设备上的旧会话立即失效。
+
 ## 管理接口（需管理员）
 
 | 方法 | 路径 | 说明 |
@@ -176,6 +191,16 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | POST | `/api/admin/redirects` | 新建跳转，body：`from`、`to`、`code`、`enabled` |
 | PUT | `/api/admin/redirects/{id}` | 更新跳转规则 |
 | DELETE | `/api/admin/redirects/{id}` | 删除跳转规则 |
+| GET | `/api/admin/backups` | 备份列表（名称、时间、大小、是否含上传） |
+| POST | `/api/admin/backups` | 立即备份，返回 manifest；保留份数取定时备份设置 |
+| GET | `/api/admin/backups/schedule` | 定时备份配置，附 `lastAt`、`nextAt` |
+| PUT | `/api/admin/backups/schedule` | 保存 `enabled`、`intervalHours`（1–720）、`keep`（1–50） |
+| GET | `/api/admin/backups/{name}/download` | 下载整包 zip（数据库 + `uploads.tar.gz` + manifest） |
+| POST | `/api/admin/backups/{name}/restore` | 校验后写入 `data/restore/pending.db`，重启生效 |
+| DELETE | `/api/admin/backups/{name}` | 删除指定备份 |
+| GET | `/api/admin/mail-logs` | 邮件发送记录（`status=sent\|failed` 筛选，含 `stats`） |
+
+备份与恢复：站内备份仅支持 SQLite，用 `VACUUM INTO` 取一致性快照，不阻塞读写；恢复不热替换，重启时先留档旧库（含 WAL/SHM）再应用。定时备份由后台任务每 5 分钟检查一次，以上一份备份的 `createdAt` 判断是否到期，因此重启或改配置都不会重复备份。异地副本（对象存储、邮箱等）不做进内核，交给插件用备份目录做二次搬运。
 
 用户字段：`nickname` 为对外显示的昵称，留空时回退用户名。
 
