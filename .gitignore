@@ -13,3 +13,6 @@
 
 # TypeScript incremental build
 /webui/tsconfig.tsbuildinfo
+
+# 防止软链形式的依赖目录被提交
+/webui/node_modules
