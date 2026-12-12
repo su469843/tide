@@ -64,3 +64,5 @@ grep -rn "0\.13\.10" --include=*.go --include=*.md --include=*.yml . | grep -v n
 | 服务器 `git reset` 到旧版 | 确认 `/opt/tide-build` 能用 `gitea_deploy` 正常 fetch |
 | 旧进程未退出导致端口占用 | 先 `kill` 并等待退出，再启动；确认进程唯一 |
 | 临时会话残留 | 发布末尾统一删除 |
+| 升级后 `/api/site` 仍返回旧版本号 | `site:info` 缓存在 Redis 里且键不带版本，新进程会先读到旧 JSON；现已在读取时校验版本并重建 |
+| 部署脚本回滚但二进制是对的 | 先看 `/api/site` 是否命中旧缓存，再确认端口有没有非 PM2 的残留实例 |
