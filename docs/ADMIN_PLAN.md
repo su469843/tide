@@ -119,15 +119,25 @@ assets/        主题静态资源
 
 ### 4.2 钩子
 
+当前已实现（与 `docs/PLUGINS.md` 的钩子表一致）：
+
 | 事件 | 时机 | 能力 |
 | --- | --- | --- |
-| `topic.before_create` | 写库前 | 校验、改写、阻止 |
-| `topic.after_create` | 写库后 | 通知、索引、Webhook |
-| `post.before_create` | 写库前 | 校验、改写、阻止 |
-| `post.after_create` | 写库后 | 通知、索引、Webhook |
+| `content.before_publish` | 主题、回复写库前 | 文本审核、拦截发布 |
+| `image.before_publish` | 图片入库前 | 审核、压缩、替换字节 |
+| `mail.render` | 发送 HTML 邮件前 | 替换主题与正文 |
+| `content.link_actions` | 正文渲染后 | 改写正文 HTML |
+| `topic.after_create` | 主题落库后 | 统计、索引、Webhook |
+| `schedule` | 按插件声明间隔 | 定时任务 |
+
+规划中、尚未实现（列在这里避免和已实现能力混淆）：
+
+| 事件 | 时机 | 用途 |
+| --- | --- | --- |
+| `post.after_create` | 回复落库后 | 首帖奖励、自动回复、索引 |
 | `user.after_register` | 注册成功 | 欢迎消息、初始化资料 |
+| `checkin.after` | 签到成功 | 阶梯奖励、连续签到加成 |
 | `render.markdown` | Markdown 渲染后 | 受控 HTML 追加 |
-| `site.stats` | 统计聚合 | 追加统计项 |
 
 插件失败不得中断主流程；强一致校验只能放在 `before_*` 并显式返回错误。插件数据表统一 `plugin_` 前缀，配置写入 `plugin.{id}.*`。
 
