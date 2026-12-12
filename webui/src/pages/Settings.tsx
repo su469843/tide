@@ -308,12 +308,12 @@ export function SettingsPage() {
                   onClick={toggleEmailNotify}
                   className={cn(
                     "relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50",
-                    emailNotify ? "bg-foreground" : "bg-secondary",
+                    emailNotify ? "bg-foreground" : "bg-foreground/15",
                   )}
                 >
                   <span
                     className={cn(
-                      "absolute top-0.5 size-5 rounded-full bg-background shadow transition-transform",
+                      "absolute top-0.5 size-5 rounded-full bg-background shadow ring-1 ring-black/10 transition-transform",
                       emailNotify ? "translate-x-[22px]" : "translate-x-0.5",
                     )}
                   />
