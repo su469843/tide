@@ -314,6 +314,8 @@ function handle(req) {
 | --- | --- | --- |
 | `tide.hostVersion` | 无 | 宿主 Tide 版本，字符串，仅用于展示与日志 |
 | `tide.user()` | `user.read` | 当前登录用户 `{id,name,role}` |
+| `tide.members.get(userId)` | `user.read` | 成员统计 `{id,name,role,group,coins,points,topics,posts,checkins,streak,joinedDays}`；`0` 表示当前用户 |
+| `tide.members.top(limit)` | `user.read` | 按积分排序的成员统计列表，`limit` 1–50，默认 10 |
 | `tide.balance()` | `coins.read` | `{coins,points,rate}` |
 | `tide.transfer(toUserId, coins, memo)` | `coins.transfer` | 调用者向他人转账，事务内双笔记账 |
 | `tide.kv.get/set/del(key[,value])` | `kv` | 插件专属键值存储，按插件 ID 隔离 |

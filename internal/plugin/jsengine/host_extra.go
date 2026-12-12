@@ -139,9 +139,11 @@ func validatePublicURL(raw string) error {
 func (p *Plugin) hookHost(api map[string]interface{}, rt *plugin.Context) {
 	db := (*gorm.DB)(nil)
 	settings := plugin.Config{}
+	current := (*store.User)(nil)
 	if rt != nil {
 		db = rt.DB
 		settings = rt.Settings
+		current = rt.User
 	}
 	api["http"] = map[string]interface{}{
 		"request": func(method, rawURL, headersJSON, body string) (string, error) {
@@ -213,6 +215,45 @@ func (p *Plugin) hookHost(api map[string]interface{}, rt *plugin.Context) {
 			}
 			store.SetSetting(db, "plugin."+p.manifest.ID+".config", string(encoded))
 			return jsonStr(map[string]any{"saved": true})
+		},
+	}
+	api["members"] = map[string]interface{}{
+		"get": func(id int64) (string, error) {
+			if err := p.require(PermUserRead); err != nil {
+				return "", err
+			}
+			if db == nil {
+				return "", errors.New("存储不可用")
+			}
+			target := uint(id)
+			if target == 0 && current != nil {
+				target = current.ID
+			}
+			if target == 0 {
+				return "", errors.New("未登录")
+			}
+			return memberJSON(db, target)
+		},
+		"top": func(limit int) (string, error) {
+			if err := p.require(PermUserRead); err != nil {
+				return "", err
+			}
+			if db == nil {
+				return "", errors.New("存储不可用")
+			}
+			if limit <= 0 || limit > 50 {
+				limit = 10
+			}
+			var users []store.User
+			if err := db.Preload("Group").Where("status = ?", "active").
+				Order("points desc, topic_count desc").Limit(limit).Find(&users).Error; err != nil {
+				return "", errors.New("读取成员失败")
+			}
+			items := make([]map[string]any, 0, len(users))
+			for _, u := range users {
+				items = append(items, memberFields(u, -1, 0))
+			}
+			return jsonStr(items)
 		},
 	}
 	api["image"] = map[string]interface{}{
@@ -326,4 +367,53 @@ func (p *Plugin) serveProxy(w http.ResponseWriter, r *http.Request, rawURL strin
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// memberJSON 汇总单个成员对等级插件有用的统计，避免插件多次往返宿主。
+func memberJSON(db *gorm.DB, id uint) (string, error) {
+	var u store.User
+	if err := db.Preload("Group").First(&u, id).Error; err != nil {
+		return "", errors.New("用户不存在")
+	}
+	var checkins int64
+	if err := db.Model(&store.CheckIn{}).Where("user_id = ?", id).Count(&checkins).Error; err != nil {
+		return "", errors.New("读取签到失败")
+	}
+	var latest store.CheckIn
+	db.Where("user_id = ?", id).Order("day desc").Limit(1).Find(&latest)
+	return jsonStr(memberFields(u, int(checkins), latest.Streak))
+}
+
+func memberFields(u store.User, checkins, streak int) map[string]any {
+	group := ""
+	if u.Group != nil {
+		group = u.Group.Name
+	}
+	days := int(time.Since(u.CreatedAt).Hours() / 24)
+	if days < 0 {
+		days = 0
+	}
+	fields := map[string]any{
+		"id":         u.ID,
+		"name":       memberDisplayName(u),
+		"role":       u.Role,
+		"group":      group,
+		"coins":      u.Coins,
+		"points":     u.Points,
+		"topics":     u.TopicCount,
+		"posts":      u.PostCount,
+		"joinedDays": days,
+	}
+	if checkins >= 0 {
+		fields["checkins"] = checkins
+		fields["streak"] = streak
+	}
+	return fields
+}
+
+func memberDisplayName(u store.User) string {
+	if name := strings.TrimSpace(u.Nickname); name != "" {
+		return name
+	}
+	return u.Username
 }

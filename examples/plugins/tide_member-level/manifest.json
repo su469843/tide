@@ -1,0 +1,20 @@
+{
+  "id": "tide_member-level",
+  "name": "会员等级增强",
+  "version": "1.0.0",
+  "description": "按积分、主题、回复与签到计算会员等级与称号，提供等级查询与成员榜接口。演示 tide.members 能力。",
+  "entry": "main.js",
+  "permissions": [
+    "user.read",
+    "config.read"
+  ],
+  "limits": {
+    "timeoutMs": 1500,
+    "maxRequestBytes": 65536,
+    "maxResponseBytes": 262144,
+    "concurrency": 4
+  },
+  "schedule": {
+    "everyMinutes": 1440
+  }
+}

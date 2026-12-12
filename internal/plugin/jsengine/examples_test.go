@@ -87,3 +87,40 @@ func TestExampleLinkBadgeDecoratesOnlyExternalLinks(t *testing.T) {
 		t.Fatalf("expected no-op on already decorated html, got %#v", out)
 	}
 }
+
+func TestExampleMemberLevel(t *testing.T) {
+	db := testDB(t)
+	u := testUser(t, db, "alice", 50)
+	u.Points = 300
+	u.TopicCount = 5
+	u.PostCount = 2
+	if err := db.Save(u).Error; err != nil {
+		t.Fatalf("save user: %v", err)
+	}
+	p, err := LoadDir(exampleDir("tide_member-level"))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+
+	code, out := call(t, p, db, u, "GET", "/level", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("level: code=%d out=%v", code, out)
+	}
+	info := out["data"].(map[string]any)
+	// 300 积分 + 5 主题×10 + 2 回复×3 = 356，落在 100–500 区间。
+	if info["level"].(float64) != 2 || info["title"] != "涟漪" {
+		t.Fatalf("unexpected level: %v", info)
+	}
+	if info["score"].(float64) != 356 {
+		t.Fatalf("score = %v", info["score"])
+	}
+
+	code, out = call(t, p, db, u, "GET", "/top?limit=3", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("top: code=%d out=%v", code, out)
+	}
+	items, _ := out["data"].([]any)
+	if len(items) == 0 {
+		t.Fatal("top list empty")
+	}
+}
