@@ -176,7 +176,7 @@ function onHook(name, payloadJSON) {
 - `href` 以 `/` 开头走站内路由，其余按外链处理并加 `noopener noreferrer nofollow`。
 - 兼容性由插件自己保证：页面数据里不要放内部实现细节，改版只增字段不删字段。
 
-示例：`examples/plugins/tide_member-level` 的 `/page` 就是会员中心页面，导航声明为 `{ "label": "会员中心", "path": "/p/tide_member-level" }`。
+示例：`examples/plugins/tide_member-level` 的 `/page` 就是会员中心页面。导航是可选的：不写 `navigation` 时页面仍可通过 `/p/<id>` 直达，插件不会出现在站点的顶部导航里。
 
 ## 编写编译期插件（仅遗留）
 
