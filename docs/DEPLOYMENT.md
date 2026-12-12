@@ -139,6 +139,36 @@ server {
 
 旧版 nginx 需要在 `listen` 行直接写 `http2`；较新版本可用独立的 `http2 on;`。若出现 `unknown directive "http2"`，改回 `listen 443 ssl http2;`。
 
+### 反向代理缓存
+
+宝塔默认的 `proxy.conf` 里有全局 `proxy_cache cache_one;`。如果直接沿用到论坛，接口和页面也会被缓存：Go 给 `/api/site` 返回 `Cache-Control: public`，版本号可能被缓存很久，升级后部署脚本核对版本读到旧值，会误判并自动回滚。
+
+只对静态资源开缓存，其余回源：
+
+```nginx
+location /uploads/ {
+    proxy_pass http://127.0.0.1:3910;
+    # 其余 proxy_set_header 与 location / 相同
+    proxy_cache cache_one;
+    proxy_cache_valid 200 7d;
+    proxy_ignore_headers Cache-Control Expires;
+}
+
+location /assets/ {
+    proxy_pass http://127.0.0.1:3910;
+    proxy_cache cache_one;
+    proxy_cache_valid 200 30d;
+    proxy_ignore_headers Cache-Control Expires;
+}
+
+location / {
+    proxy_pass http://127.0.0.1:3910;
+    proxy_cache off;   # 接口与页面必须回源
+}
+```
+
+改完执行 `nginx -t && nginx -s reload`，并清一次缓存目录（例如 `/www/server/nginx/proxy_cache_dir/*`）。
+
 ## TLS
 
 ```bash
