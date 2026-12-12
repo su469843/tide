@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { ArrowLeft, BarChart3, Check, ChevronDown, Hash, Plus, Send, X } from "lucide-react"
+import { ArrowLeft, BarChart3, Check, ChevronDown, Hash, History, Plus, Send, X } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Category, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -32,6 +32,7 @@ export function ComposePage() {
   const [visibility, setVisibility] = useState<"public" | "login" | "reply">("public")
   const [payCoins, setPayCoins] = useState("")
   const [title, setTitle] = useState("")
+  const [body, setBody] = useState("")
   const bodyRef = useRef("")
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [tagQuery, setTagQuery] = useState("")
@@ -44,6 +45,10 @@ export function ComposePage() {
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""])
   const [pollMultiple, setPollMultiple] = useState(false)
   const pendingRef = useRef(false)
+  const draftCatRef = useRef("")
+  const [draftReady, setDraftReady] = useState(false)
+  const [restored, setRestored] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const captchaOn = !!(site?.security?.enabled && site.security.topic)
 
   useEffect(() => {
@@ -55,7 +60,8 @@ export function ComposePage() {
         const items = catData.items || []
         setCats(items)
         const want = params.get("category")
-        const found = items.find((c) => c.slug === want)
+        const found =
+          items.find((c) => c.slug === want) || items.find((c) => String(c.id) === draftCatRef.current)
         setCategoryId(String(found?.id || items[0]?.id || ""))
         setKnownTags(tagData.items || [])
       })
@@ -66,6 +72,62 @@ export function ComposePage() {
     const fallback = site?.content?.visibility
     if (fallback) setVisibility(fallback)
   }, [site?.content?.visibility])
+
+  // 草稿：本地恢复 + 输入停顿 600ms 自动保存，发布成功后清除。
+  useEffect(() => {
+    if (draftReady || !user) return
+    try {
+      const raw = localStorage.getItem(`tide:draft:topic:${user.id}`)
+      if (raw) {
+        const draft = JSON.parse(raw) as {
+          title?: string
+          body?: string
+          tags?: string[]
+          categoryId?: string
+          visibility?: "public" | "login" | "reply"
+          payCoins?: string
+        }
+        const hasContent = !!draft.title?.trim() || !!draft.body?.trim() || (draft.tags?.length ?? 0) > 0
+        if (hasContent) {
+          setTitle(draft.title ?? "")
+          setBody(draft.body ?? "")
+          bodyRef.current = draft.body ?? ""
+          setSelectedTags(Array.isArray(draft.tags) ? draft.tags.slice(0, 5) : [])
+          if (draft.categoryId) draftCatRef.current = draft.categoryId
+          if (draft.visibility === "public" || draft.visibility === "login" || draft.visibility === "reply") {
+            setVisibility(draft.visibility)
+          }
+          if (typeof draft.payCoins === "string") setPayCoins(draft.payCoins)
+          setRestored(true)
+        }
+      }
+    } catch {
+      // 草稿损坏时忽略，不影响正常发帖
+    }
+    setDraftReady(true)
+  }, [user, draftReady])
+
+  useEffect(() => {
+    if (!user || !draftReady) return
+    const key = `tide:draft:topic:${user.id}`
+    if (!title.trim() && !body.trim() && selectedTags.length === 0) {
+      localStorage.removeItem(key)
+      setSavedAt(null)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          key,
+          JSON.stringify({ title, body, tags: selectedTags, categoryId, visibility, payCoins, updatedAt: Date.now() }),
+        )
+        setSavedAt(Date.now())
+      } catch {
+        // 本地存储空间不足时静默跳过
+      }
+    }, 600)
+    return () => window.clearTimeout(timer)
+  }, [user, draftReady, title, body, selectedTags, categoryId, visibility, payCoins])
 
   if (!user) {
     return (
@@ -95,6 +157,20 @@ export function ComposePage() {
 
   function removeTag(name: string) {
     setSelectedTags((list) => list.filter((t) => t !== name))
+  }
+
+  function clearDraft() {
+    if (user) localStorage.removeItem(`tide:draft:topic:${user.id}`)
+    setTitle("")
+    setBody("")
+    bodyRef.current = ""
+    setSelectedTags([])
+    setRestored(false)
+    setSavedAt(null)
+    setPollOpen(false)
+    setPollQuestion("")
+    setPollOptions(["", ""])
+    setPollMultiple(false)
   }
 
   function onTagKey(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -130,6 +206,7 @@ export function ComposePage() {
       const topic = await api<Topic>("/topics", {
         json: { categoryId: Number(categoryId), title, body: bodyRef.current, tags: selectedTags, visibility, payCoins: payCoins ? Number(payCoins) : 0, captchaToken: token, poll: pollPayload() },
       })
+      if (user) localStorage.removeItem(`tide:draft:topic:${user.id}`)
       await refreshSite()
       toast.success("主题已发布")
       navigate(topicPath(topic.id))
@@ -172,6 +249,22 @@ export function ComposePage() {
         <h1 className="text-[26px] font-semibold tracking-tight">发布新主题</h1>
         <p className="mt-1 text-sm text-muted-foreground">分享一个想法、一个问题，或者一段见闻。</p>
       </div>
+
+      {restored && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5">
+          <p className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+            <History className="size-4 shrink-0" />
+            <span className="truncate">已恢复上次未发布的草稿</span>
+          </p>
+          <button
+            type="button"
+            onClick={clearDraft}
+            className="shrink-0 text-[13px] font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          >
+            清除
+          </button>
+        </div>
+      )}
 
       <Card className="mt-6 gap-0 rounded-xl p-5 shadow-none sm:p-6">
         <form onSubmit={submit} className="space-y-5">
@@ -267,7 +360,16 @@ export function ComposePage() {
 
           <div className="space-y-2">
             <Label>正文</Label>
-            <MarkdownEditor onChange={(v) => (bodyRef.current = v)} rows={14} maxLength={20000} placeholder="写下你的主题，支持 Markdown、图片、附件与表情…" />
+            <MarkdownEditor
+              value={body}
+              onChange={(v) => {
+                setBody(v)
+                bodyRef.current = v
+              }}
+              rows={14}
+              maxLength={20000}
+              placeholder="写下你的主题，支持 Markdown、图片、附件与表情…"
+            />
           </div>
 
           <div className="space-y-2">
@@ -403,13 +505,18 @@ export function ComposePage() {
 
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
-            <Button type="button" variant="ghost" onClick={() => navigate(-1)}>
-              取消
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              <Send className="size-4" /> {submitting ? "发布中…" : "发布主题"}
-            </Button>
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+            <p className="hidden text-[11px] text-muted-foreground sm:block" aria-live="polite">
+              {savedAt ? "草稿已自动保存" : "编辑中会自动保存草稿"}
+            </p>
+            <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
+              <Button type="button" variant="ghost" onClick={() => navigate(-1)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                <Send className="size-4" /> {submitting ? "发布中…" : "发布主题"}
+              </Button>
+            </div>
           </div>
         </form>
       </Card>

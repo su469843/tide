@@ -41,6 +41,12 @@ function ScrollToTop() {
   return null
 }
 
+function MyProfileRedirect() {
+  const { user } = useApp()
+  if (!user) return <Navigate to="/login?next=/settings" replace />
+  return <Navigate to={`/u/${user.id}`} replace />
+}
+
 function Splash() {
   return (
     <div className="grid min-h-dvh place-items-center">
@@ -89,6 +95,7 @@ function Shell() {
           <Route path="forgot-password" element={<ForgotPasswordPage />} />
           <Route path="reset-password" element={<ResetPasswordPage />} />
           <Route path="u/:id" element={<ProfilePage />} />
+          <Route path="me" element={<MyProfileRedirect />} />
           <Route path="bookmarks" element={<BookmarksPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="chat" element={<ChatPage />} />

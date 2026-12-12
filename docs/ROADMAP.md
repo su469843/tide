@@ -7,6 +7,8 @@
 - [x] 前端代码分包：Vite `manualChunks` 拆分 react/react-router/markdown 等大依赖，消除 523 kB 单包警告。
 - [x] 图片懒加载：正文图片、信息流封面与头像统一 `loading="lazy"` 和 `decoding="async"`。
 - [x] 图片缩略图：`/uploads/x?w=` 按需生成并缓存，正文 srcset、封面/媒体库/头像按尺寸取图；WebP 编码器暂缺，输出 JPEG。
+- [x] 设置页改版：四标签分区导航（桌面侧栏 / 手机宫格），`?tab=` 直达，资料概览与未保存提示。
+- [x] 发帖草稿：标题、正文、标签等自动保存到本地，刷新可恢复，发布后清除。
 - [ ] 移动端 PWA：manifest + Service Worker 离线壳（可安装、快速二次打开）。
 
 ## P1 安全与稳定性
