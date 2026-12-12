@@ -53,9 +53,21 @@ func (s *Server) uploadsStatic() http.Handler {
 	})
 }
 
+// uploadRelPath 把 /uploads/202612/a.jpg 转成相对 data/uploads 的路径，并挡掉穿越与隐藏目录。
+func uploadRelPath(urlPath string) (string, bool) {
+	if !strings.HasPrefix(urlPath, "/uploads/") {
+		return "", false
+	}
+	rel := path.Clean(strings.TrimPrefix(urlPath, "/uploads/"))
+	if rel == "" || rel == "." || strings.HasPrefix(rel, ".") || strings.HasPrefix(rel, "..") {
+		return "", false
+	}
+	return rel, true
+}
+
 func (s *Server) serveUploadThumb(w http.ResponseWriter, r *http.Request, width int) bool {
-	rel := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-	if rel == "" || strings.HasPrefix(rel, ".") || strings.Contains(rel, "..") {
+	rel, ok := uploadRelPath(r.URL.Path)
+	if !ok {
 		return false
 	}
 	switch strings.ToLower(filepath.Ext(rel)) {

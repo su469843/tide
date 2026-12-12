@@ -78,3 +78,23 @@ func TestBuildThumbRejectsBrokenFile(t *testing.T) {
 		t.Fatal("broken image should not produce a thumb")
 	}
 }
+
+func TestUploadRelPath(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+		ok   bool
+	}{
+		{"/uploads/202612/abc.jpg", "202612/abc.jpg", true},
+		{"/uploads/a.png", "a.png", true},
+		{"/uploads/.thumbs/x.jpg", "", false},
+		{"/uploads/../config.json", "", false},
+		{"/other/abc.jpg", "", false},
+	}
+	for _, c := range cases {
+		got, ok := uploadRelPath(c.in)
+		if ok != c.ok || got != c.want {
+			t.Fatalf("uploadRelPath(%q) = %q,%v want %q,%v", c.in, got, ok, c.want, c.ok)
+		}
+	}
+}
