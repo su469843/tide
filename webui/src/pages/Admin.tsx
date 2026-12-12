@@ -2052,6 +2052,7 @@ function MembersSection({
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [q, setQ] = useState("")
+  const [sort, setSort] = useState("newest")
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const pages = Math.max(1, Math.ceil(total / size))
@@ -2079,7 +2080,7 @@ function MembersSection({
     let alive = true
     setLoading(true)
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ page: String(page), size: String(size) })
+      const params = new URLSearchParams({ page: String(page), size: String(size), sort })
       if (q.trim()) params.set("q", q.trim())
       api<{ items: User[]; total: number }>(`/admin/users?${params.toString()}`)
         .then((d) => {
@@ -2094,7 +2095,7 @@ function MembersSection({
       alive = false
       clearTimeout(timer)
     }
-  }, [page, q, reloadKey])
+  }, [page, q, sort, reloadKey])
 
   function reload() {
     setReloadKey((k) => k + 1)
@@ -2186,6 +2187,19 @@ function MembersSection({
           <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px]" onClick={() => setCreateOpen(true)}>
             <Plus className="size-3.5" /> 新增成员
           </Button>
+          <select
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value)
+              setPage(1)
+            }}
+            aria-label="成员排序"
+            className="h-9 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
+          >
+            <option value="newest">最新注册</option>
+            <option value="oldest">最早注册</option>
+            <option value="active">最近活跃</option>
+          </select>
           <CollapsibleSearch
             value={q}
             onChange={(v) => {
@@ -2303,7 +2317,7 @@ function MembersSection({
       </div>
       )}
 
-      <Pager page={page} pages={pages} total={total} onChange={setPage} unit="位" />
+      <Pager page={page} pages={pages} total={total} onChange={setPage} unit="位" edges jump />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-[540px]">

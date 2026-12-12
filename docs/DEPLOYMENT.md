@@ -32,6 +32,12 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o tide-linux-amd64 .
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags official -o tide-linux-amd64 .
 ```
 
+官方 Hub（如 `bbs.hk0.cc`）必须带 `tidehub` 构建，否则应用中心按 client 模式运行、发布审核代码缺失，导航里的入口也会被过滤：
+
+```bash
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags tidehub -trimpath -ldflags "-s -w" -o tide .
+```
+
 ## 目录布局
 
 ```

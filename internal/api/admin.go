@@ -379,10 +379,18 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 		like := "%" + q + "%"
 		tx = tx.Where("username LIKE ? OR email LIKE ? OR nickname LIKE ?", like, like, like)
 	}
+	// 成员列表默认按注册顺序；newest 让管理员先看到新成员，active 看最近活跃。
+	order := "id asc"
+	switch strings.ToLower(trim(r.URL.Query().Get("sort"))) {
+	case "newest":
+		order = "id desc"
+	case "active":
+		order = "last_seen_at desc"
+	}
 	var total int64
 	tx.Count(&total)
 	var users []store.User
-	tx.Preload("Group").Order("id asc").Offset((page - 1) * size).Limit(size).Find(&users)
+	tx.Preload("Group").Order(order).Offset((page - 1) * size).Limit(size).Find(&users)
 	rows := make([]adminUserRow, 0, len(users))
 	for i := range users {
 		users[i].Hydrate()
