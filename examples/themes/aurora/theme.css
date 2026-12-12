@@ -1,13 +1,17 @@
-/* 可选样式：仅在启用该主题时注入，用于令牌无法覆盖的细节。 */
-html {
-  scroll-behavior: smooth;
+/* 极光：只做点缀，不改布局 */
+::selection {
+  background: rgba(90, 140, 220, 0.22);
 }
 
 body {
-  background-image: radial-gradient(circle at 50% 0%, var(--secondary) 0%, transparent 55%);
+  background-image: radial-gradient(1100px 520px at 82% -12%, rgba(94, 146, 226, 0.12), transparent 62%);
+  background-attachment: fixed;
 }
 
-::selection {
-  background: var(--primary);
-  color: var(--primary-foreground);
+.dark body {
+  background-image: radial-gradient(1100px 520px at 82% -12%, rgba(76, 120, 200, 0.18), transparent 62%);
+}
+
+.markdown-body a {
+  text-decoration-color: rgba(58, 110, 165, 0.35);
 }

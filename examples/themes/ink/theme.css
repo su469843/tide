@@ -1,0 +1,18 @@
+/* 墨夜：朱砂选区与锐利分隔，保持阅读区纯净 */
+::selection {
+  background: #f0c9c3;
+  color: #1a0c0a;
+}
+
+.dark ::selection {
+  background: #7a2f28;
+  color: #fff3f1;
+}
+
+.markdown-body hr {
+  border-color: #2a2a2e;
+}
+
+.markdown-body blockquote {
+  border-left-color: #c0392b;
+}

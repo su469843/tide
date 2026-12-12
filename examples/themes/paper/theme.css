@@ -1,0 +1,18 @@
+/* 纸张：暖色选区与细下划线，不改变结构 */
+::selection {
+  background: #e6d3ae;
+  color: #2b2620;
+}
+
+.dark ::selection {
+  background: #4a3b28;
+  color: #f4ecdd;
+}
+
+.markdown-body blockquote {
+  border-left-color: #c9a97a;
+}
+
+.markdown-body a {
+  text-decoration-color: rgba(122, 82, 48, 0.35);
+}
