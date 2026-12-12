@@ -491,6 +491,19 @@ type RedPacketClaim struct {
 	User      *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
 }
 
+// MailLog 记录邮件发送结果。只保存收件人、类型、主题与失败原因，
+// 绝不落库邮件正文、验证 token 或密码。
+type MailLog struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    *uint     `gorm:"index" json:"userId,omitempty"`
+	To        string    `gorm:"size:200;not null" json:"to"`
+	Kind      string    `gorm:"size:32;index;not null" json:"kind"`
+	Subject   string    `gorm:"size:200" json:"subject"`
+	Status    string    `gorm:"size:12;index;not null" json:"status"`
+	Error     string    `gorm:"size:500" json:"error,omitempty"`
+	CreatedAt time.Time `gorm:"index" json:"createdAt"`
+}
+
 // Tip 记录读者对主题作者的打赏，与「发红包」区分：打赏是给他人内容的馈赠。
 type Tip struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`

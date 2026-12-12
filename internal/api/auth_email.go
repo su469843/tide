@@ -129,7 +129,7 @@ func (s *Server) sendVerificationMail(r *http.Request, user store.User, token st
 	name := store.GetSetting(s.DB(), "site.name", s.cfg.SiteName)
 	body := fmt.Sprintf(`<div style="font-family:sans-serif;line-height:1.7"><p>%s，你好：</p><p>请验证邮箱以启用账号。</p><p><a href="%s">验证邮箱</a></p><p>链接 24 小时内有效。若非本人操作，请忽略此邮件。</p></div>`,
 		html.EscapeString(user.Nickname), html.EscapeString(link))
-	s.sendMailAsync(r, "verify", []string{user.Email}, "验证你在 "+name+" 的邮箱", body, map[string]string{
+	s.sendMailAsync(r, user.ID, "verify", []string{user.Email}, "验证你在 "+name+" 的邮箱", body, map[string]string{
 		"siteName": name,
 		"nickname": user.Nickname,
 		"code":     token,
@@ -143,7 +143,7 @@ func (s *Server) sendPasswordResetMail(r *http.Request, user store.User, token s
 	name := store.GetSetting(s.DB(), "site.name", s.cfg.SiteName)
 	body := fmt.Sprintf(`<div style="font-family:sans-serif;line-height:1.7"><p>%s，你好：</p><p>请使用以下链接设置新密码。</p><p><a href="%s">重置密码</a></p><p>链接 1 小时内有效。若非本人操作，请忽略此邮件。</p></div>`,
 		html.EscapeString(user.Nickname), html.EscapeString(link))
-	s.sendMailAsync(r, "password-reset", []string{user.Email}, "重置你在 "+name+" 的密码", body, map[string]string{
+	s.sendMailAsync(r, user.ID, "password-reset", []string{user.Email}, "重置你在 "+name+" 的密码", body, map[string]string{
 		"siteName": name,
 		"nickname": user.Nickname,
 		"url":      link,

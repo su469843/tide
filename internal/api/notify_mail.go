@@ -115,9 +115,11 @@ func (s *Server) sendNotificationMail(base string, userID, actorID uint, typ str
 	subject := who + " " + action
 	body := notificationMailBody(siteName, who, action, context, link, base)
 	go func() {
-		if err := mailer.Send(cfg, []string{u.Email}, subject, body); err != nil {
+		err := mailer.Send(cfg, []string{u.Email}, subject, body)
+		if err != nil {
 			log.Printf("mail delivery failed kind=notification type=%s", typ)
 		}
+		s.recordMailLog(u.ID, []string{u.Email}, "notify", subject, err)
 	}()
 }
 

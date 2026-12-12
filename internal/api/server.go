@@ -51,6 +51,7 @@ type Server struct {
 	plugins *plugin.Registry
 
 	pluginDir string
+	dataDir   string
 
 	redirectMu  sync.RWMutex
 	redirectMap map[string]store.Redirect
@@ -67,6 +68,7 @@ func New(cfg *config.Config, db *gorm.DB) *Server {
 		capInput:    captcha.NewInputStore(5*time.Minute, 5),
 		capTokens:   map[string]captchaToken{},
 		redirectMap: map[string]store.Redirect{},
+		dataDir:     config.Dir,
 	}
 	s.plugins = plugin.NewRegistry(
 		func(id string) bool {
@@ -279,6 +281,12 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermSettings)).Get("/admin/economy", s.getEconomy)
 				adm.With(perm(store.PermSettings)).Put("/admin/economy", s.updateEconomy)
 				adm.With(perm(store.PermSettings)).Post("/admin/settings/mail/test", s.testMail)
+				adm.With(perm(store.PermSettings)).Get("/admin/mail-logs", s.adminMailLogs)
+				adm.With(perm(store.PermSettings)).Get("/admin/backups", s.adminListBackups)
+				adm.With(perm(store.PermSettings)).Post("/admin/backups", s.adminCreateBackup)
+				adm.With(perm(store.PermSettings)).Get("/admin/backups/{name}/download", s.adminDownloadBackup)
+				adm.With(perm(store.PermSettings)).Post("/admin/backups/{name}/restore", s.adminRestoreBackup)
+				adm.With(perm(store.PermSettings)).Delete("/admin/backups/{name}", s.adminDeleteBackup)
 				adm.With(perm(store.PermSettings)).Get("/admin/cache", s.adminGetCache)
 				adm.With(perm(store.PermSettings)).Put("/admin/cache", s.adminUpdateCache)
 				adm.With(perm(store.PermSettings)).Post("/admin/cache/test", s.adminTestCache)

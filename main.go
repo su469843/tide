@@ -22,6 +22,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/api"
+	"github.com/hk0/tide/internal/backup"
 	"github.com/hk0/tide/internal/config"
 	"github.com/hk0/tide/internal/jobs"
 	"github.com/hk0/tide/internal/store"
@@ -87,6 +88,10 @@ func main() {
 
 	var db *gorm.DB
 	if cfg.Installed {
+		// 后台提交的恢复任务在打开数据库之前应用：旧库留档，pending 顶替。
+		if err := backup.ApplyPending(cfg.DB, config.Dir); err != nil {
+			log.Printf("待恢复数据库应用失败: %v", err)
+		}
 		opened, err := store.Open(cfg.DB)
 		if err != nil {
 			log.Fatalf("数据库连接失败: %v", err)

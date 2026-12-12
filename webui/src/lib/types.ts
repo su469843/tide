@@ -586,3 +586,45 @@ export interface Tip {
   from?: User
   to?: User
 }
+
+export interface BackupFileInfo {
+  name: string
+  size: number
+  sha256: string
+}
+
+export interface BackupManifest {
+  name: string
+  version: string
+  createdAt: string
+  database: BackupFileInfo
+  uploads: BackupFileInfo
+  uploadsIncluded: boolean
+  uploadFiles: number
+  tables?: number
+}
+
+export interface BackupEntry {
+  name: string
+  createdAt: string
+  size: number
+  uploadsIncluded: boolean
+  version: string
+}
+
+export interface MailLog {
+  id: number
+  userId?: number
+  to: string
+  kind: string
+  subject: string
+  status: "sent" | "failed"
+  error?: string
+  createdAt: string
+}
+
+export interface MailLogStats {
+  sent: number
+  failed: number
+  today: number
+}

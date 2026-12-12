@@ -31,6 +31,8 @@ import {
   Puzzle,
   UserX,
   Coins,
+  DatabaseBackup,
+  Mail,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AppCenterMeta, AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
@@ -67,6 +69,8 @@ import { OperationsSection } from "@/pages/admin/OperationsSection"
 import { UrlSection } from "@/pages/admin/UrlSection"
 import { AppsSection } from "@/pages/admin/AppsSection"
 import { SystemUpdate } from "@/pages/admin/SystemUpdate"
+import { BackupSection } from "@/pages/admin/BackupSection"
+import { MailLogSection } from "@/pages/admin/MailLogSection"
 import { SYSTEM_NAME, SYSTEM_OFFICIAL_LABEL, SYSTEM_OFFICIAL_URL, SYSTEM_REPO_LABEL, SYSTEM_REPO_URL } from "@/lib/site-meta"
 import { topicHashPath } from "@/lib/topic-link"
 import { cn } from "@/lib/utils"
@@ -184,6 +188,8 @@ type Section =
   | "cache"
   | "interactions"
   | "apps"
+  | "backups"
+  | "mail-logs"
   | "urls"
   | "settings"
 
@@ -208,6 +214,8 @@ const sections: SectionMeta[] = [
   { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: KeyRound, perm: "settings.manage" },
   { key: "interactions", label: "社区运营", desc: "签到、任务、互动数据与虚拟货币", icon: CalendarCheck, perm: "content.manage" },
   { key: "apps", label: "应用中心", desc: "已安装插件与应用分发", icon: Puzzle, perm: ["apps.manage", "apps.review"] },
+  { key: "backups", label: "备份与恢复", desc: "站点快照、下载与重启恢复", icon: DatabaseBackup, perm: "settings.manage" },
+  { key: "mail-logs", label: "邮件记录", desc: "查看邮件发送结果与失败原因", icon: Mail, perm: "settings.manage" },
   { key: "settings", label: "系统设置", desc: "站点信息、注册策略与默认头像", icon: SettingsIcon, perm: "settings.manage" },
 ]
 
@@ -217,7 +225,7 @@ const sectionGroups: { label: string; keys: Section[] }[] = [
   { label: "社区运营", keys: ["interactions", "members", "groups", "deletions", "reports"] },
   { label: "主题外观", keys: ["theme"] },
   { label: "站点设置", keys: ["links"] },
-  { label: "系统", keys: ["apps", "security", "cache", "audit", "settings"] },
+  { label: "系统", keys: ["apps", "backups", "mail-logs", "security", "cache", "audit", "settings"] },
 ]
 
 export function AdminPage() {
@@ -559,6 +567,10 @@ export function AdminPage() {
             <OperationsSection />
           ) : section === "apps" ? (
             <AppsSection mode={appMode} />
+          ) : section === "backups" ? (
+            <BackupSection />
+          ) : section === "mail-logs" ? (
+            <MailLogSection />
           ) : (
             <SettingsSection settings={settings} setSettings={setSettings} onSave={saveSettings} />
           )}

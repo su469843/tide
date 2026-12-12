@@ -188,16 +188,18 @@ func (s *Server) renderMail(ctx context.Context, user *store.User, kind, subject
 
 // sendMailAsync never blocks the request path; failures are silent so a broken
 // mail server cannot stop registrations or moderation actions.
-func (s *Server) sendMailAsync(r *http.Request, kind string, to []string, subject, htmlBody string, vars map[string]string) {
+func (s *Server) sendMailAsync(r *http.Request, userID uint, kind string, to []string, subject, htmlBody string, vars map[string]string) {
 	cfg, ok := s.mailerConfig()
 	if !ok || len(to) == 0 {
 		return
 	}
 	subject, htmlBody = s.renderMail(r.Context(), currentUser(r), kind, subject, htmlBody, vars)
 	go func() {
-		if err := mailer.Send(cfg, to, subject, htmlBody); err != nil {
+		err := mailer.Send(cfg, to, subject, htmlBody)
+		if err != nil {
 			log.Printf("mail delivery failed kind=%s", kind)
 		}
+		s.recordMailLog(userID, to, kind, subject, err)
 	}()
 }
 
@@ -213,7 +215,7 @@ func (s *Server) sendWelcomeMail(r *http.Request, user store.User) {
 		html.EscapeString(name), html.EscapeString(user.Nickname), html.EscapeString(user.Username),
 		html.EscapeString(base), html.EscapeString(base),
 	)
-	s.sendMailAsync(r, "welcome", []string{user.Email}, "欢迎加入 "+name, body, map[string]string{
+	s.sendMailAsync(r, user.ID, "welcome", []string{user.Email}, "欢迎加入 "+name, body, map[string]string{
 		"siteName": name,
 		"nickname": user.Nickname,
 		"username": user.Username,
@@ -249,8 +251,10 @@ func (s *Server) testMail(w http.ResponseWriter, r *http.Request) {
 		"url":      s.siteBaseURL(r),
 	})
 	if err := mailer.Send(cfg, []string{to}, subject, body); err != nil {
+		s.recordMailLog(currentUser(r).ID, []string{to}, "test", subject, err)
 		fail(w, http.StatusBadGateway, "发送失败："+err.Error())
 		return
 	}
+	s.recordMailLog(currentUser(r).ID, []string{to}, "test", subject, nil)
 	ok(w, map[string]any{"sent": true})
 }
