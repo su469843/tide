@@ -14,8 +14,8 @@
 发版只需改一处：
 
 ```bash
-echo 0.14.2 > VERSION
-grep -rn "0\.13\.10" --include=*.go --include=*.md --include=*.yml . | grep -v node_modules | grep -v /dist/
+echo 0.20.0 > VERSION
+grep -rn "0\.19\.0" --include=*.go --include=*.md --include=*.yml . | grep -v node_modules | grep -v /dist/
 ```
 
 第二条命令用于核对 Docker 示例等文档里的版本标签是否需要一并更新（这些不是运行时来源，但应与发版号一致）。
