@@ -252,6 +252,7 @@ func (s *Server) Router() http.Handler {
 				auth.Post("/reports", s.createReport)
 				auth.Put("/auth/profile", s.updateProfile)
 				auth.Put("/auth/email-notify", s.updateEmailNotify)
+				auth.Put("/auth/password", s.changePassword)
 				auth.Post("/auth/password", s.changePassword)
 				auth.Get("/auth/2fa", s.twoFactorStatus)
 				auth.Post("/auth/2fa/setup", s.twoFactorSetup)

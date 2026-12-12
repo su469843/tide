@@ -245,15 +245,20 @@ function TwoFactorCard() {
                 </div>
                 <div className="space-y-2">
                   <Label>otpauth 链接</Label>
-                  <button
-                    type="button"
-                    onClick={() => setup && copy(setup.otpauthUrl, "链接")}
-                    className="block w-full truncate rounded-lg border border-border/60 bg-secondary/40 px-3 py-2 text-left font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
-                    title={setup?.otpauthUrl}
-                  >
-                    {setup?.otpauthUrl}
-                  </button>
-                  <p className="text-xs text-muted-foreground">复制链接可导入支持链接添加的验证器。</p>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={setup?.otpauthUrl}
+                      className="block min-w-0 flex-1 truncate rounded-lg border border-border/60 bg-secondary/40 px-3 py-2 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+                      title={setup?.otpauthUrl}
+                    >
+                      {setup?.otpauthUrl}
+                    </a>
+                    <Button type="button" variant="outline" size="icon" className="size-9 shrink-0 rounded-lg" onClick={() => setup && copy(setup.otpauthUrl, "链接")}>
+                      <Copy className="size-4" />
+                      <span className="sr-only">复制链接</span>
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">手机点开链接可直接添加到验证器；桌面端可复制链接后手动导入。</p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="totp-code">6 位验证码</Label>
@@ -362,6 +367,7 @@ function SessionsCard() {
   const toast = useToast()
   const [sessions, setSessions] = useState<LoginSession[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [showAll, setShowAll] = useState(false)
 
   async function load() {
     try {
@@ -406,6 +412,7 @@ function SessionsCard() {
   }
 
   const others = (sessions ?? []).filter((item) => !item.current).length
+  const visibleSessions = sessions ? (showAll ? sessions : sessions.slice(0, 5)) : []
 
   return (
     <Card>
@@ -434,7 +441,7 @@ function SessionsCard() {
           <p className="rounded-lg bg-secondary/40 px-3 py-2.5 text-sm text-muted-foreground">暂无登录设备记录。</p>
         ) : (
           <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
-            {sessions.map((session) => (
+            {visibleSessions.map((session) => (
               <li key={session.id} className="flex flex-col gap-2 bg-card px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-2.5">
                   <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground">
@@ -472,6 +479,15 @@ function SessionsCard() {
               </li>
             ))}
           </ul>
+        )}
+        {(sessions?.length ?? 0) > 5 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="mt-2 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          >
+            {showAll ? "收起设备列表" : `展开其余 ${sessions.length - 5} 台设备`}
+          </button>
         )}
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
           <RefreshCw className="size-3" />
