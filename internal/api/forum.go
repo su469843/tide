@@ -40,9 +40,7 @@ func (s *Server) publicPluginNav() []plugin.Navigation {
 	}
 	hubAppCenter := false
 	if cfg := s.plugins.Config(appcenter.ID); cfg != nil {
-		if mode, ok := cfg[appcenter.ConfigMode].(string); ok {
-			hubAppCenter = strings.EqualFold(strings.TrimSpace(mode), appcenter.ModeHub)
-		}
+		hubAppCenter = appcenter.HubRuntime(cfg)
 	}
 	if hubAppCenter {
 		return navs

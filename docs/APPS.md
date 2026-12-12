@@ -4,21 +4,25 @@
 
 应用中心是 Tide 编译期官方系统插件 `app-center`，用于浏览、下载、发布和审核社区主题与插件。插件 ID 为 `app-center`，前台入口为 `/apps`，接口前缀为 `/api/plugins/app-center`。
 
-## 运行模式
+## 构建类型与运行模式
 
-| 模式 | 适用 | 能力 |
-| --- | --- | --- |
-| `client` | 自建社区 | 只读官方 Hub 目录并下载；后台不显示应用中心，认证、发布、审核、管理与 Hub 目录接口都不挂载，请求返回 404 |
-| `hub` | 官方站点 | 接收开发者认证、应用发布、版本审核、推荐与下载分发 |
+应用中心的控制权按**构建期**划分，而不是靠运行时配置：
 
-官方 Hub 可在后台「应用中心 → 设置」切换模式、填写 Hub 地址与目录缓存分钟数；自建客户端的后台入口叫「插件」，只保留已安装插件，不出现应用中心这层控制入口。客户端模式远程读取失败时会回退到缓存；无可用缓存时返回 503。
+| 构建 | 构建命令 | 适用 | 能力 |
+| --- | --- | --- | --- |
+| `client`（默认） | `go build` | 自建社区 / 开源版 | 只读官方 Hub 目录并下载、安装本地包；发布、审核、开发者认证、购买与 Hub 分发代码**不在二进制里** |
+| `hub` | `go build -tags tidehub` | 官方站点 | 在 client 基础上额外接收开发者认证、应用发布、版本审核、推荐与下载分发 |
 
-### 自建实例（client 模式）实际能力
+- 两种构建由同一个代码库产出：Hub 专属实现全部位于带 `//go:build tidehub` 标签的文件中，默认构建编译不到它们。
+- client 构建忽略 `mode=hub` 配置：即使有人直接把数据库里的 mode 改成 hub，`/meta` 仍返回 `edition=client`，管理路由也不存在，不存在「先暴露接口再 403」的问题。
+- hub 构建的 `mode` 仍可在后台「应用中心 → 设置」切换；部署脚本用 `TIDE_EDITION=hub` 传 `-tags tidehub`，并在部署后校验 `/meta` 的 `edition`，不一致自动回滚，防止漏传标签导致官方站降级。
+
+### 自建实例（client 构建）实际能力
 
 - 前台 `/apps` 可浏览官方 Hub 的已发布应用，支持按类型筛选、搜索、分页与详情。
 - 详情页展示版本、兼容范围、SHA-256、更新说明和 HTTPS 包地址，可跳转下载；下载计数发生在 Hub。
 - 目录与详情优先实时读取，失败时回退缓存；无缓存返回 503。
-- 认证、发布、审核、推荐与分发设置都在 Hub 专属路由下；client 模式根本不注册这些路由（含 `/admin`、`/hub` 与开发者写接口），请求返回 404。后台入口为「插件」，只有已安装插件，不出现应用中心控制页。
+- 认证、发布、审核、推荐、购买与分发设置的实现随 `tidehub` 标签一起被排除，`/admin`、`/hub` 与开发者写接口在二进制里不存在，请求返回 404。后台入口为「插件」，只有已安装插件，不出现应用中心控制页。
 - 系统组件仅 `app-center`，始终启用；`content-review` 作为核心审核服务运行，不再出现在插件列表。
 - 应用中心只分发 ZIP 主题与 JS 插件；服务端能力（图片压缩、邮件模板、WHOIS、内容审核等）内聚为核心模块，不再作为编译期插件出现在插件列表。
 - 管理员在后台「应用中心 → 已安装插件」上传 ZIP，由内置 JS 引擎校验、安装并热加载，无需重启或重新编译 Tide。
@@ -62,12 +66,12 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/plugins/app-center/meta` | 模式、Hub 地址、当前用户能力、分类与运行时能力（`runtime.compiled`/`runtime.jsPlugins`/`runtime.pluginApi`/`runtime.pluginFormat`） |
+| GET | `/api/plugins/app-center/meta` | 构建类型（`edition`）、模式、Hub 地址、当前用户能力、分类与运行时能力（`runtime.compiled`/`runtime.jsPlugins`/`runtime.pluginApi`/`runtime.pluginFormat`） |
 | GET | `/api/plugins/app-center/catalog` | 目录，支持 `kind`、`q`、`page`、`size` |
 | GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
 | GET | `/api/plugins/app-center/apps/{slug}/download` | 跳转到应用包并计数，可带 `version` |
-| GET | `/api/plugins/app-center/hub/catalog` | 仅 Hub 模式可用的目录接口 |
-| GET | `/api/plugins/app-center/hub/apps/{slug}` | 仅 Hub 模式可用的详情接口 |
+| GET | `/api/plugins/app-center/hub/catalog` | 仅 hub 构建编译的目录接口 |
+| GET | `/api/plugins/app-center/hub/apps/{slug}` | 仅 hub 构建编译的详情接口 |
 
 ## 一键安装接口
 
@@ -83,7 +87,7 @@
 
 ## 成员接口
 
-仅 Hub 模式挂载，需登录；client 模式返回 404：
+`/me`、`/me/apps` 两种构建都挂载；发布写接口只随 `tidehub` 标签编译，client 构建返回 404：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -97,7 +101,7 @@
 
 ## 管理接口
 
-管理路由位于 `/api/plugins/app-center/admin`，仅 Hub 模式挂载；client 实例不注册该路由，请求返回 404。按权限区分：
+管理路由位于 `/api/plugins/app-center/admin`，只随 `tidehub` 标签编译；client 构建中不存在该路由，请求返回 404。按权限区分：
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |

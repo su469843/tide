@@ -12,9 +12,11 @@
 #   TIDE_SSH_KEY      SSH 私钥路径（ssh -i）
 #   TIDE_SSHPASS_FILE 密码文件路径（无密钥时用 sshpass -f 读取）
 #   TIDE_BRANCH       部署分支，默认 main
+#   TIDE_EDITION      构建类型：client（默认，开源版，不含发布/审核代码）或 hub（官方站）
 #   TIDE_SKIP_BUILD   设为 1 时跳过打包与编译，仅替换/重启现有二进制
 #   TIDE_HEALTH_URL   健康检查地址，默认 http://127.0.0.1:3910/api/readyz
 #   TIDE_SITE_URL    用于部署后核对版本号，默认 http://127.0.0.1:3910/api/site
+#   TIDE_META_URL    用于部署后核对构建类型，默认 http://127.0.0.1:3910/api/plugins/app-center/meta
 #   TIDE_BACKUP_DIR   部署前数据库快照目录，默认 /opt/backup
 #   TIDE_SKIP_BACKUP  设为 1 时跳过部署前备份（不建议）
 set -euo pipefail
@@ -29,6 +31,13 @@ PORT="${TIDE_PORT:-22}"
 HEALTH_URL="${TIDE_HEALTH_URL:-http://127.0.0.1:3910/api/readyz}"
 SITE_URL="${TIDE_SITE_URL:-http://127.0.0.1:3910/api/site}"
 BACKUP_DIR="${TIDE_BACKUP_DIR:-/opt/backup}"
+EDITION="${TIDE_EDITION:-client}"
+case "$EDITION" in
+    client) BUILD_TAGS="" ;;
+    hub)    BUILD_TAGS="-tags tidehub" ;;
+    *) echo "错误：TIDE_EDITION 只支持 client 或 hub" >&2; exit 1 ;;
+esac
+META_URL="${TIDE_META_URL:-http://127.0.0.1:3910/api/plugins/app-center/meta}"
 
 SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=accept-new)
 if [ -n "${TIDE_SSH_KEY:-}" ]; then
@@ -99,12 +108,13 @@ export PATH=/usr/local/go/bin:\$PATH
 export GOTOOLCHAIN=local GOFLAGS=-mod=mod CGO_ENABLED=0 GOOS=linux GOARCH=amd64
 export GOPROXY=https://goproxy.cn,direct GOSUMDB=off
 ( cd webui && npm ci --no-audit --no-fund && npm run build )
-go build -trimpath -ldflags "-s -w" -o "$REMOTE_SRC/tide" .
+go build -trimpath -ldflags "-s -w" $BUILD_TAGS -o "$REMOTE_SRC/tide" .
 EOF
 fi
 
 "${SSH_CMD[@]}" "$TIDE_HOST" REMOTE_APP="$REMOTE_APP" REMOTE_SRC="$REMOTE_SRC" PM2_APP="$PM2_APP" \
     HEALTH_URL="$HEALTH_URL" SITE_URL="$SITE_URL" BACKUP_DIR="$BACKUP_DIR" \
+    EDITION="$EDITION" META_URL="$META_URL" \
     SKIP_BACKUP="${TIDE_SKIP_BACKUP:-0}" BUILD_OUT="$REMOTE_SRC/tide" bash -s <<'EOF'
 set -euo pipefail
 
@@ -183,6 +193,21 @@ elif [ "$actual" != "$expected" ]; then
     rollback_and_exit
 else
     echo "version ok: $actual"
+fi
+
+# 构建类型核对：防止漏传 TIDE_EDITION=hub 导致官方站部署成开源客户端，
+# 或开源用户误用 hub 构建。部署后立即检查 /meta 的 edition 字段。
+actual_edition=""
+if command -v python3 >/dev/null 2>&1; then
+    actual_edition=$(curl -fsS "$META_URL" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("data",{}).get("edition",""))' 2>/dev/null || true)
+fi
+if [ -z "$actual_edition" ]; then
+    echo "warn: 无法读取应用中心构建类型（$META_URL），跳过核对" >&2
+elif [ "$actual_edition" != "$EDITION" ]; then
+    echo "构建类型不一致：期望 $EDITION，线上 $actual_edition" >&2
+    rollback_and_exit
+else
+    echo "edition ok: $actual_edition"
 fi
 EOF
 

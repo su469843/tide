@@ -1,3 +1,5 @@
+//go:build tidehub
+
 package appcenter
 
 import "testing"

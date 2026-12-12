@@ -5,6 +5,7 @@ package appcenter
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -104,8 +105,8 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	r.Get("/me", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.me(w, req, runtime) }))
 	r.Get("/me/apps", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.myApps(w, req, runtime) }))
 
-	// 发布、审核、分发设置与 Hub 目录接口只属于官方站点。客户端实例不挂载
-	// 这些路由，请求直接 404，而不是先暴露接口再返回 403。
+	// 发布、审核、分发设置与 Hub 目录接口只属于官方构建。客户端构建里
+	// isHub 恒为 false，这些路由的实现在编译期就不在二进制中。
 	if isHub(s.settings(runtime)) {
 		s.mountHubRoutes(r, runtime)
 	}
@@ -113,47 +114,13 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	return r
 }
 
-// mountHubRoutes 注册官方 Hub 专属的发布、审核与分发路由。
-func (s *service) mountHubRoutes(r chi.Router, runtime *plugin.Context) {
-	r.With(s.memberWriteOnly(runtime)).Post("/apps/{slug}/purchase", func(w http.ResponseWriter, req *http.Request) { s.purchase(w, req, runtime) })
-	r.Get("/hub/catalog", func(w http.ResponseWriter, req *http.Request) { s.hubCatalog(w, req, runtime) })
-	r.Get("/hub/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.hubAppDetail(w, req, runtime) })
+// errHubOnly 由客户端构建的 stub 返回；正常情况下不会被触发，因为调用点
+// 都位于 isHub 分支内。
+var errHubOnly = errors.New("当前构建不含官方应用目录")
 
-	r.With(s.memberWriteOnly(runtime)).Post("/developers/apply", func(w http.ResponseWriter, req *http.Request) { s.applyDeveloper(w, req, runtime) })
-	r.With(s.memberWriteOnly(runtime)).Post("/apps", func(w http.ResponseWriter, req *http.Request) { s.createApp(w, req, runtime) })
-	r.With(s.memberWriteOnly(runtime)).Put("/apps/{id}", func(w http.ResponseWriter, req *http.Request) { s.updateApp(w, req, runtime) })
-	r.With(s.memberWriteOnly(runtime)).Post("/apps/{id}/versions", func(w http.ResponseWriter, req *http.Request) { s.createVersion(w, req, runtime) })
-	r.With(s.memberWriteOnly(runtime)).Post("/apps/{id}/submit", func(w http.ResponseWriter, req *http.Request) { s.submitApp(w, req, runtime) })
-	r.With(s.memberWriteOnly(runtime)).Post("/apps/{id}/archive", func(w http.ResponseWriter, req *http.Request) { s.archiveApp(w, req, runtime) })
-
-	r.Route("/admin", func(admin chi.Router) {
-		admin.Use(func(next http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				if !isHub(s.settings(runtime)) {
-					plugin.Fail(w, http.StatusForbidden, "当前实例为只读应用目录")
-					return
-				}
-				if !hasAny(runtime.User, store.PermApps, store.PermAppsReview) {
-					plugin.Fail(w, http.StatusForbidden, "缺少所需权限")
-					return
-				}
-				next.ServeHTTP(w, req)
-			})
-		})
-		admin.Get("/overview", func(w http.ResponseWriter, req *http.Request) { s.adminOverview(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermApps)).Get("/extensions", func(w http.ResponseWriter, req *http.Request) { s.adminExtensions(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermApps)).Put("/extensions/{id}", func(w http.ResponseWriter, req *http.Request) { s.adminUpdateExtension(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermApps)).Get("/settings", func(w http.ResponseWriter, req *http.Request) { s.adminSettings(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermApps)).Put("/settings", func(w http.ResponseWriter, req *http.Request) { s.adminUpdateSettings(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Get("/developers", func(w http.ResponseWriter, req *http.Request) { s.adminDevelopers(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/developers/{id}", func(w http.ResponseWriter, req *http.Request) { s.adminReviewDeveloper(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Get("/apps", func(w http.ResponseWriter, req *http.Request) { s.adminApps(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}", func(w http.ResponseWriter, req *http.Request) { s.adminUpdateApp(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/review", func(w http.ResponseWriter, req *http.Request) { s.adminReviewApp(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/versions/{versionId}/review", func(w http.ResponseWriter, req *http.Request) { s.adminReviewVersion(w, req, runtime) })
-		admin.With(s.requirePermission(runtime, store.PermAppsReview)).Put("/apps/{id}/versions/{versionId}/archive", func(w http.ResponseWriter, req *http.Request) { s.adminArchiveVersion(w, req, runtime) })
-	})
-}
+// HubRuntime 报告给定配置在当前构建下是否按官方 Hub 运行。客户端构建恒为
+// false，供宿主（如前台导航）与应用中心保持同一套边界判断。
+func HubRuntime(cfg plugin.Config) bool { return isHub(cfg) }
 
 func (s *service) ensureSchema(db *gorm.DB) error {
 	s.mu.Lock()
@@ -322,17 +289,6 @@ func hasAny(user *store.User, perms ...string) bool {
 		}
 	}
 	return false
-}
-
-func modeOf(settings plugin.Config) string {
-	if value, ok := settings[ConfigMode].(string); ok && value != "" {
-		return value
-	}
-	return ModeClient
-}
-
-func isHub(settings plugin.Config) bool {
-	return modeOf(settings) == ModeHub
 }
 
 func hubURL(settings plugin.Config) string {

@@ -1,3 +1,5 @@
+//go:build tidehub
+
 package api
 
 import (
