@@ -37,6 +37,7 @@ import {
   Mail,
   Ban,
   Check,
+  SlidersHorizontal,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AppCenterMeta, AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
@@ -2057,6 +2058,7 @@ function MembersSection({
   const [sort, setSort] = useState("newest")
   const [status, setStatus] = useState("all")
   const [groupFilter, setGroupFilter] = useState("all")
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const pages = Math.max(1, Math.ceil(total / size))
@@ -2185,6 +2187,54 @@ function MembersSection({
     }
   }
 
+  const activeFilters = (sort !== "newest" ? 1 : 0) + (status !== "all" ? 1 : 0) + (groupFilter !== "all" ? 1 : 0)
+  const filterControls = (
+    <>
+      <select
+        value={sort}
+        onChange={(e) => {
+          setSort(e.target.value)
+          setPage(1)
+        }}
+        aria-label="成员排序"
+        className="h-9 w-full shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground md:w-auto"
+      >
+        <option value="newest">最新注册</option>
+        <option value="oldest">最早注册</option>
+        <option value="active">最近活跃</option>
+      </select>
+      <select
+        value={status}
+        onChange={(e) => {
+          setStatus(e.target.value)
+          setPage(1)
+        }}
+        aria-label="账号状态"
+        className="h-9 w-full shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground md:w-auto"
+      >
+        <option value="all">全部状态</option>
+        <option value="active">正常</option>
+        <option value="inactive">已停用</option>
+      </select>
+      <select
+        value={groupFilter}
+        onChange={(e) => {
+          setGroupFilter(e.target.value)
+          setPage(1)
+        }}
+        aria-label="用户组"
+        className="h-9 w-full shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground md:w-auto"
+      >
+        <option value="all">全部用户组</option>
+        {groups.map((g) => (
+          <option key={g.id} value={String(g.id)}>
+            {g.name}
+          </option>
+        ))}
+      </select>
+    </>
+  )
+
   return (
     <div className="space-y-4">
       <div className="space-y-2.5">
@@ -2194,7 +2244,7 @@ function MembersSection({
             <Plus className="size-3.5" /> 新增成员
           </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <CollapsibleSearch
             value={q}
             onChange={(v) => {
@@ -2202,51 +2252,39 @@ function MembersSection({
               setPage(1)
             }}
             placeholder="搜索用户名、昵称或邮箱"
-            className="min-w-[180px] flex-1 sm:max-w-[280px]"
+            className="min-w-0 flex-1 md:max-w-[280px]"
           />
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value)
-              setPage(1)
-            }}
-            aria-label="成员排序"
-            className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 shrink-0 rounded-lg px-3 text-[13px] md:hidden"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((v) => !v)}
           >
-            <option value="newest">最新注册</option>
-            <option value="oldest">最早注册</option>
-            <option value="active">最近活跃</option>
-          </select>
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value)
-              setPage(1)
-            }}
-            aria-label="账号状态"
-            className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
-          >
-            <option value="all">全部状态</option>
-            <option value="active">正常</option>
-            <option value="inactive">已停用</option>
-          </select>
-          <select
-            value={groupFilter}
-            onChange={(e) => {
-              setGroupFilter(e.target.value)
-              setPage(1)
-            }}
-            aria-label="用户组"
-            className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-[13px] text-muted-foreground"
-          >
-            <option value="all">全部用户组</option>
-            {groups.map((g) => (
-              <option key={g.id} value={String(g.id)}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+            <SlidersHorizontal className="size-3.5" /> 筛选{activeFilters > 0 ? ` · ${activeFilters}` : ""}
+          </Button>
+          <div className="hidden items-center gap-2 md:flex">{filterControls}</div>
         </div>
+        {filtersOpen && (
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-secondary/20 p-3 md:hidden">
+            {filterControls}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="col-span-2 h-9 rounded-lg text-[13px] md:hidden"
+              onClick={() => {
+                setSort("newest")
+                setStatus("all")
+                setGroupFilter("all")
+                setQ("")
+                setPage(1)
+                setFiltersOpen(false)
+              }}
+            >
+              重置筛选
+            </Button>
+          </div>
+        )}
       </div>
       <div className="hidden items-center gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_128px_64px_96px_152px]">
         <span>成员</span>
@@ -2263,9 +2301,9 @@ function MembersSection({
         {users.map((u) => (
           <div
             key={u.id}
-            className="flex flex-col gap-3 py-4 md:grid md:grid-cols-[minmax(0,1fr)_128px_64px_96px_152px] md:items-center md:gap-3 md:py-3.5"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3.5 md:grid-cols-[minmax(0,1fr)_128px_64px_96px_152px] md:gap-3 md:py-3.5"
           >
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="col-span-2 flex min-w-0 items-center gap-2.5 md:col-span-1">
               <UserAvatar user={u} className="size-9 md:size-8" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -2288,8 +2326,8 @@ function MembersSection({
                   </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 md:block">
-              <span className="w-12 shrink-0 text-[11px] text-muted-foreground md:hidden">用户组</span>
+            <div className="flex min-w-0 items-center gap-2 md:block">
+              <span className="w-11 shrink-0 text-[11px] text-muted-foreground md:hidden">用户组</span>
               <select
                 value={u.groupId || u.group?.id || 0}
                 onChange={(e) => updateMember(u, { groupId: Number(e.target.value) })}
@@ -2309,7 +2347,7 @@ function MembersSection({
             <div className="hidden text-xs text-muted-foreground md:block">
               {new Date(u.createdAt).toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
             </div>
-            <div className="flex items-center justify-end gap-1 border-t border-border/60 pt-3 md:w-full md:border-0 md:pt-0">
+            <div className="flex items-center justify-end gap-0.5 md:w-full">
               <Button
                 variant="ghost"
                 size="icon"
