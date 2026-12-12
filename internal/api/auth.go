@@ -376,13 +376,37 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	db.Model(&user).Update("last_seen_at", time.Now())
+	tf, err := s.loadTwoFactor(user.ID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "登录失败")
+		return
+	}
+	if tf != nil && tf.Enabled {
+		challenge, err := s.issueTwoFactorChallenge(&user)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "登录失败")
+			return
+		}
+		ok(w, map[string]any{
+			"twoFactorRequired": true,
+			"challenge":         challenge,
+			"expiresIn":         int(twoFactorChallengeTTL.Seconds()),
+		})
+		return
+	}
+	s.finishLogin(w, r, &user)
+}
+
+// finishLogin 在身份校验（含两步验证）通过后创建会话并返回登录结果。
+func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, user *store.User) {
+	db := s.DB()
 	sess, err := s.createSession(w, r, user.ID, user.AuthVersion)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "登录失败")
 		return
 	}
 	user.Hydrate()
-	out := loginResult{User: user}
+	out := loginResult{User: *user}
 	if cfg := readInteractionSettings(db); cfg.Enabled && cfg.Mode == "auto" {
 		if res, err := s.settleSessionCheckin(sess, user.ID, cfg); err == nil && res != nil {
 			out.AutoCheckin = res
@@ -529,7 +553,19 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "修改失败")
 		return
 	}
-	s.DB().Model(u).Update("password_hash", string(hash))
+	// 提升认证版本使旧会话立即失效，同时保留当前设备登录。
+	newVersion := u.AuthVersion + 1
+	db := s.DB()
+	if err := db.Model(u).Updates(map[string]any{"password_hash": string(hash), "auth_version": newVersion}).Error; err != nil {
+		fail(w, http.StatusInternalServerError, "修改失败")
+		return
+	}
+	if sess := currentSession(r); sess != nil {
+		db.Model(&store.Session{}).Where("token = ?", sess.Token).Update("auth_version", newVersion)
+		db.Where("user_id = ? AND token <> ?", u.ID, sess.Token).Delete(&store.Session{})
+	} else {
+		db.Where("user_id = ?", u.ID).Delete(&store.Session{})
+	}
 	ok(w, map[string]any{"changed": true})
 }
 

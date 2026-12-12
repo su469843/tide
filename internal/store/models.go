@@ -124,6 +124,17 @@ type Session struct {
 	CreatedAt   time.Time
 }
 
+// TwoFactor 保存用户的 TOTP 两步验证配置。RecoveryCodes 是 bcrypt 哈希的
+// JSON 数组，仅在启用时生成一次明文返回给用户。
+type TwoFactor struct {
+	UserID        uint   `gorm:"primaryKey;autoIncrement:false"`
+	Secret        string `gorm:"size:64"`
+	Enabled       bool   `gorm:"not null;default:false"`
+	RecoveryCodes string `gorm:"type:text"`
+	ConfirmedAt   *time.Time
+	CreatedAt     time.Time
+}
+
 type Category struct {
 	ID          uint      `gorm:"primaryKey" json:"id"`
 	Slug        string    `gorm:"uniqueIndex;size:64;not null" json:"slug"`

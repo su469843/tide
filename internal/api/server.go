@@ -214,6 +214,7 @@ func (s *Server) Router() http.Handler {
 			pub.With(s.rateLimit("password-reset-request", time.Minute, 5)).Post("/auth/password/reset/request", s.requestPasswordReset)
 			pub.With(s.rateLimit("password-reset-confirm", time.Minute, 30)).Post("/auth/password/reset/confirm", s.confirmPasswordReset)
 			pub.Post("/auth/logout", s.logout)
+			pub.With(s.rateLimit("2fa-verify", time.Minute, 10)).Post("/auth/2fa/verify", s.twoFactorVerify)
 
 			pub.Group(func(auth chi.Router) {
 				auth.Use(s.requireUser)
@@ -250,6 +251,13 @@ func (s *Server) Router() http.Handler {
 				auth.Put("/auth/profile", s.updateProfile)
 				auth.Put("/auth/email-notify", s.updateEmailNotify)
 				auth.Post("/auth/password", s.changePassword)
+				auth.Get("/auth/2fa", s.twoFactorStatus)
+				auth.Post("/auth/2fa/setup", s.twoFactorSetup)
+				auth.Post("/auth/2fa/enable", s.twoFactorEnable)
+				auth.Post("/auth/2fa/disable", s.twoFactorDisable)
+				auth.Get("/auth/sessions", s.listSessions)
+				auth.Delete("/auth/sessions/{id}", s.deleteSession)
+				auth.Post("/auth/sessions/revoke-others", s.revokeOtherSessions)
 				auth.Get("/account/export", s.exportAccount)
 				auth.Get("/account/deletion", s.deletionStatus)
 				auth.Post("/account/deletion", s.requestDeletion)

@@ -26,11 +26,12 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { AvatarCropper } from "@/components/AvatarCropper"
+import { AccountSecurity } from "@/components/AccountSecurity"
 import { cn } from "@/lib/utils"
 
 const TABS = [
   { value: "profile", label: "个人资料", desc: "头像、昵称与签名", icon: UserRound },
-  { value: "security", label: "账号安全", desc: "修改登录密码", icon: ShieldCheck },
+  { value: "security", label: "账号安全", desc: "密码、两步验证与设备", icon: ShieldCheck },
   { value: "notify", label: "通知提醒", desc: "邮件提醒设置", icon: Mail },
   { value: "data", label: "数据与账号", desc: "导出数据、注销账号", icon: Download },
 ] as const
@@ -492,6 +493,7 @@ export function SettingsPage() {
                   </form>
                 </CardContent>
               </Card>
+              <AccountSecurity />
             </TabsContent>
 
             <TabsContent value="notify" className="mt-0 space-y-5 focus-visible:outline-none">
