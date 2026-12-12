@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/hk0/tide/internal/render"
 	"github.com/hk0/tide/internal/store"
 )
 
@@ -135,5 +137,59 @@ func TestSearchUsersMatchesNickname(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &body)
 	if len(body.Data.Items) != 1 || body.Data.Items[0].Username != "wave" {
 		t.Fatalf("unexpected items: %+v", body.Data.Items)
+	}
+}
+
+func TestRenderMentionDisplayUsesNickname(t *testing.T) {
+	server, db, _ := newTestServer(t)
+	now := time.Now()
+	db.Create(&store.User{Username: "alice", Email: "alice@example.test", Nickname: "爱丽丝", PasswordHash: "x", Status: "active", CreatedAt: now})
+	db.Create(&store.User{Username: "bob", Email: "bob@example.test", Nickname: "", PasswordHash: "x", Status: "active", CreatedAt: now})
+	db.Create(&store.User{Username: "xiaoming", Email: "xm@example.test", Nickname: "明明", PasswordHash: "x", Status: "active", CreatedAt: now})
+
+	cases := []struct {
+		body string
+		want string
+	}{
+		{"@alice 你好", "@爱丽丝 你好"},
+		{"@bob 你好", "@bob 你好"},
+		{"@xiaoming你好", "@明明你好"},
+		{"邮箱 a@b.com 不该被替换", "邮箱 a@b.com 不该被替换"},
+		{"@Alice 大小写", "@爱丽丝 大小写"},
+	}
+	for _, c := range cases {
+		if got := server.renderMentionDisplay(c.body); got != c.want {
+			t.Fatalf("body %q: got %q want %q", c.body, got, c.want)
+		}
+	}
+}
+
+func TestRenderMentionDisplaySkipsCodeBlock(t *testing.T) {
+	server, db, _ := newTestServer(t)
+	db.Create(&store.User{Username: "alice", Email: "alice@example.test", Nickname: "爱丽丝", PasswordHash: "x", Status: "active", CreatedAt: time.Now()})
+	body := "正文 @alice\n\n```\ncurl -H 'x: @alice'\n```\n\n结尾 @alice"
+	want := "正文 @爱丽丝\n\n```\ncurl -H 'x: @alice'\n```\n\n结尾 @爱丽丝"
+	if got := server.renderMentionDisplay(body); got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestRenderMentionDisplayEscapesMarkdown(t *testing.T) {
+	server, db, _ := newTestServer(t)
+	db.Create(&store.User{Username: "star", Email: "star@example.test", Nickname: "a*b_c", PasswordHash: "x", Status: "active", CreatedAt: time.Now()})
+	if got, want := server.renderMentionDisplay("hi @star"), `hi @a\*b\_c`; got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestRenderStoredHTMLShowsNicknameOnly(t *testing.T) {
+	server, db, _ := newTestServer(t)
+	db.Create(&store.User{Username: "alice", Email: "alice@example.test", Nickname: "爱丽丝", PasswordHash: "x", Status: "active", CreatedAt: time.Now()})
+	html := server.renderStoredHTML("你好 @alice", "", render.Options{LoggedIn: true, CanViewReply: true, Owner: true})
+	if !strings.Contains(html, "@爱丽丝") {
+		t.Fatalf("rendered html should show nickname, got %s", html)
+	}
+	if strings.Contains(html, "alice") {
+		t.Fatalf("rendered html should not expose username, got %s", html)
 	}
 }

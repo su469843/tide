@@ -74,7 +74,7 @@ func (s *Server) externalizeLinks(src, host string) string {
 }
 
 func (s *Server) renderStoredHTML(raw, host string, opts render.Options) string {
-	return s.renderTopicHTML(s.r.Render(raw, opts), host)
+	return s.renderTopicHTML(s.r.Render(s.renderMentionDisplay(raw), opts), host)
 }
 
 func (s *Server) renderTopicHTML(bodyHTML, host string) string {

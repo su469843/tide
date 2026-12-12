@@ -102,7 +102,7 @@ export function MentionPicker({
                 }
                 if (e.key === "Escape") setOpen(false)
               }}
-              placeholder="搜索用户名或昵称"
+              placeholder="搜索昵称或用户名"
               className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             <button
@@ -131,7 +131,6 @@ export function MentionPicker({
                 >
                   <UserAvatar user={u} className="size-6" />
                   <span className="truncate text-sm">{u.nickname || u.username}</span>
-                  <span className="ml-auto truncate text-xs text-muted-foreground">@{u.username}</span>
                 </button>
               ))
             )}

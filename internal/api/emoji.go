@@ -95,7 +95,7 @@ func (s *Server) applyEmoji(src string) string {
 }
 
 func (s *Server) renderBody(src string) string {
-	return s.applyEmoji(s.r.HTML(src))
+	return s.applyEmoji(s.r.HTML(s.renderMentionDisplay(src)))
 }
 
 func (s *Server) listEmoji(w http.ResponseWriter, r *http.Request) {

@@ -59,7 +59,7 @@ func (s *Server) mentionUsers(body string) []store.User {
 		names = append(names, name)
 	}
 	var users []store.User
-	if err := db.Select("id", "username").Where("lower(username) IN ?", names).Find(&users).Error; err != nil {
+	if err := db.Select("id", "username", "nickname").Where("lower(username) IN ?", names).Find(&users).Error; err != nil {
 		return nil
 	}
 	byName := make(map[string]store.User, len(users))
@@ -120,4 +120,125 @@ func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
 		Limit(8).
 		Scan(&items)
 	ok(w, map[string]any{"items": items})
+}
+
+// markdownSpecial 是昵称写回正文前需要转义的字符，避免昵称里的 * _ [ 等被当成 Markdown 语法。
+const markdownSpecial = "\\`*_{}[]()#+-.!|>~<&"
+
+func escapeMarkdownText(s string) string {
+	var b strings.Builder
+	b.Grow(len(s) + 8)
+	for _, r := range s {
+		if strings.ContainsRune(markdownSpecial, r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// fencedCodeRanges 返回围栏代码块（``` 或 ~~~）覆盖的字节区间，
+// 渲染昵称时跳过这些位置，避免改动帖子里的示例代码。
+func fencedCodeRanges(s string) [][2]int {
+	var ranges [][2]int
+	offset := 0
+	openStart := -1
+	var fenceChar byte
+	fenceLen := 0
+	for _, line := range strings.SplitAfter(s, "\n") {
+		trimmed := strings.TrimLeft(line, " \t")
+		indent := len(line) - len(trimmed)
+		if openStart < 0 {
+			if indent <= 3 && len(trimmed) >= 3 && (trimmed[0] == '`' || trimmed[0] == '~') {
+				ch := trimmed[0]
+				n := 0
+				for n < len(trimmed) && trimmed[n] == ch {
+					n++
+				}
+				if n >= 3 {
+					openStart, fenceChar, fenceLen = offset, ch, n
+				}
+			}
+		} else if len(trimmed) >= fenceLen && trimmed[0] == fenceChar {
+			n := 0
+			for n < len(trimmed) && trimmed[n] == fenceChar {
+				n++
+			}
+			if n >= fenceLen {
+				ranges = append(ranges, [2]int{openStart, offset + len(line)})
+				openStart = -1
+			}
+		}
+		offset += len(line)
+	}
+	if openStart >= 0 {
+		ranges = append(ranges, [2]int{openStart, offset})
+	}
+	return ranges
+}
+
+// renderMentionDisplay 把正文里的 @登录名 换成 @昵称，只影响渲染结果。
+// 存储仍保留登录名：通知解析、搜索都基于登录名，用户名唯一而昵称可能重复。
+func (s *Server) renderMentionDisplay(body string) string {
+	if len(body) > 100000 || !strings.Contains(body, "@") {
+		return body
+	}
+	users := s.mentionUsers(body)
+	if len(users) == 0 {
+		return body
+	}
+	display := make(map[string]string, len(users))
+	for _, u := range users {
+		shown := strings.TrimSpace(u.Nickname)
+		if shown == "" {
+			continue
+		}
+		display[strings.ToLower(u.Username)] = escapeMarkdownText(shown)
+	}
+	if len(display) == 0 {
+		return body
+	}
+	matches := mentionPattern.FindAllStringSubmatchIndex(body, -1)
+	if len(matches) == 0 {
+		return body
+	}
+	code := fencedCodeRanges(body)
+	inCode := func(pos int) bool {
+		for _, r := range code {
+			if pos >= r[0] && pos < r[1] {
+				return true
+			}
+		}
+		return false
+	}
+	var out strings.Builder
+	out.Grow(len(body) + len(matches)*4)
+	last := 0
+	for _, m := range matches {
+		start, end := m[4], m[5]
+		if inCode(start) {
+			continue
+		}
+		runes := []rune(strings.ToLower(body[start:end]))
+		shown, used := "", 0
+		for i := len(runes); i >= 2; i-- {
+			if v, found := display[string(runes[:i])]; found {
+				shown, used = v, i
+				break
+			}
+		}
+		if shown == "" {
+			continue
+		}
+		nameBytes := len(string(runes[:used]))
+		out.WriteString(body[last:start])
+		out.WriteString(shown)
+		out.WriteString(body[start+nameBytes : end])
+		last = end
+	}
+	if last == 0 {
+		return body
+	}
+	out.WriteString(body[last:])
+	return out.String()
 }
