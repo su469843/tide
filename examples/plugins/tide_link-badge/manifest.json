@@ -1,0 +1,8 @@
+{
+  "id": "tide_link-badge",
+  "name": "外链域名角标",
+  "version": "1.0.0",
+  "description": "在正文外部链接后追加来源域名角标，演示 content.link_actions 钩子。无需任何权限。",
+  "entry": "main.js",
+  "limits": { "timeoutMs": 1000, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 4 }
+}

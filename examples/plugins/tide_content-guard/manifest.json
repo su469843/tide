@@ -1,0 +1,9 @@
+{
+  "id": "tide_content-guard",
+  "name": "发布前内容守卫",
+  "version": "1.0.0",
+  "description": "在主题或回复写入前检查敏感词与最小长度，命中时拒绝发布并给出原因。演示 content.before_publish 钩子。",
+  "entry": "main.js",
+  "permissions": ["config.read"],
+  "limits": { "timeoutMs": 1000, "maxRequestBytes": 262144, "maxResponseBytes": 262144, "concurrency": 4 }
+}

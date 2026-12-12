@@ -28,7 +28,115 @@
 
 插件元数据包含 `id`、`name`、`version`、`description`、`official`、`system`、`defaults` 与可选 `navigation`。`id` 只允许小写字母、数字和短横线，导航路径必须以 `/` 开头且不得是协议相对地址。`system=true` 的插件始终启用，且不会写入启停状态。
 
-## 编写插件
+## 30 分钟跑通：写一个 JS 插件
+
+不需要 Go，也不需要重新编译 Tide。一个插件就是一个目录加一个 ZIP：
+
+```text
+tide_hello/
+  manifest.json   清单：id、名称、版本、入口与权限
+  main.js         入口脚本：handle(req) 处理路由，onHook(name, payload) 响应钩子
+```
+
+完整可运行示例在仓库 `examples/plugins/`：
+
+- `tide_content-guard` —— 发布前拦截敏感词与过短内容（`content.before_publish`）
+- `tide_link-badge` —— 给正文外链加域名角标（`content.link_actions`）
+- `tide_heartbeat-ping` —— 定时推送心跳（`schedule`）
+
+### 第 1 步：生成骨架
+
+```bash
+./scripts/tide new plugin tide_hello "示例插件"
+```
+
+会得到 `tide_hello/manifest.json`、`main.js` 与 `README.md`，目录名不合规时会自动补成 `tide_` 作者段。
+
+### 第 2 步：写清单
+
+```json
+{
+  "id": "tide_hello",
+  "name": "示例插件",
+  "version": "1.0.0",
+  "description": "一句话说明这个插件做什么。",
+  "entry": "main.js",
+  "permissions": ["config.read"],
+  "limits": { "timeoutMs": 2000, "maxRequestBytes": 1048576, "maxResponseBytes": 1048576, "concurrency": 4 }
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | `作者标识_插件名称`，小写字母、数字、短横线，用一次下划线分隔 |
+| `name` / `version` | 后台显示名与插件自己的版本号（和 Tide 版本无关） |
+| `entry` | 入口脚本，必须在包内且以 `.js` 结尾 |
+| `permissions` | 只声明真正用到的能力；没声明就调 `tide.config.get` 之类会直接抛错 |
+| `limits` | 单次调用的超时、请求/响应体积与并发上限 |
+| `schedule` | 可选，`{ "everyMinutes": 30 }`，需要定时钩子时加 |
+
+### 第 3 步：响应一个请求
+
+插件路由挂在 `/api/plugins/<id>/` 下，入口是全局函数 `handle(req)`，返回 `{ status, body }`，`body` 必须是字符串：
+
+```js
+function handle(req) {
+  // req: { method, path, query, body }
+  if (req.method === "GET" && req.path === "/ping") {
+    return { status: 200, body: JSON.stringify({ ok: true, data: { pong: true } }) };
+  }
+  return { status: 404, body: JSON.stringify({ ok: false, error: "未知路由" }) };
+}
+```
+
+### 第 4 步：挂一个钩子
+
+钩子才是插件和站点真正互动的地方。宿主同步调用 `onHook(name, payloadJSON)`，返回值会按钩子语义生效；`payloadJSON` 是字符串，先 `JSON.parse`：
+
+```js
+function onHook(name, payloadJSON) {
+  if (name !== "content.before_publish") return null;
+  var payload = JSON.parse(payloadJSON);
+  var cfg = JSON.parse(tide.config.get() || "{}");   // 需要 config.read 权限
+  if (String(cfg.bannedWords || "").split(",").some(function (w) {
+        return w && payload.text.indexOf(w) >= 0;
+      })) {
+    return { blocked: true, provider: "tide_hello", reason: "内容包含不允许的词" };
+  }
+  return { blocked: false };
+}
+```
+
+| 钩子 | 触发时机 | 载荷 | 返回 |
+| --- | --- | --- | --- |
+| `content.before_publish` | 主题/回复写入前 | `{text, kind}` | `{blocked, provider, reason}`，`blocked` 为真时拒绝发布 |
+| `content.link_actions` | 正文渲染后、外链改写前 | `{html, host}` | `{html}` 替换正文；空字符串表示不改 |
+| `image.before_publish` | 图片入库前 | `{name, data}`（`data` 为 base64） | `{blocked, reason, data, extension}`，可拒绝或替换图片 |
+| `mail.render` | 发信前 | `{kind, subject, html, vars}` | `{subject, html}` 替换邮件内容 |
+| `topic.after_create` | 主题落库后 | 主题对象 | 返回值忽略，适合做统计、通知 |
+| `schedule` | 到达 `everyMinutes` 时 | `{at, intervalMinutes}` | 任意可 JSON 化对象，仅用于记录 |
+
+钩子可能对同一段内容触发多次，改写 HTML 时要幂等（`tide_link-badge` 用已有标记直接放行）。
+需要什么能力就加什么能力：能力清单见下方「宿主能力」，没有的可以向官方提，宿主通过新增 `tide.*` 方法扩展，不改变已有接口。
+
+### 第 5 步：打包、安装与重载
+
+```bash
+./scripts/tide pack tide_hello          # 生成 ZIP 与 SHA-256
+./scripts/tide check tide_hello         # 只校验不打包
+```
+
+后台上传 ZIP：先看清单与权限，确认后写入磁盘并热加载，无需重启。改完 `main.js` 可以直接覆盖上传，或调 `POST /api/admin/plugins/runtime/{id}/reload`；升级前的版本会留备份，可一键回滚。
+
+### 第 6 步：调试
+
+- `tide.log(msg)` 写入插件日志，后台「插件日志」面板可见，不要打印用户正文。
+- 超时、抛错只影响这一次调用，返回 500，核心论坛继续可用。
+- 常见错误：权限没声明（`缺少权限: config.read`）、`body` 返回了对象而不是字符串、超过 `limits` 的体积或并发上限。
+
+## 编写编译期插件（仅遗留）
+
+> 编译期 Go 插件只保留给随官方构建的系统能力，第三方扩展请走上文的 JS 运行时路径。
 
 ```go
 package example
@@ -74,7 +182,9 @@ if err := example.Register(s.plugins); err != nil {
 
 处理请求时，`plugin.Context` 提供 `User`、`Registry`、`DB`、`Settings` 与 `Log`。`User` 是当前登录用户，未登录为 `nil`；`Registry` 可用于读取或管理已安装插件（系统组件与运行时插件）。
 
-## 钩子
+## 钩子实现（核心开发者）
+
+JS 插件看到的钩子契约见上文「第 4 步：挂一个钩子」。以下是宿主侧的实现约定：新增钩子时在 `internal/plugin/types.go` 定义稳定常量与强类型 payload，并在核心写入点调用 `Registry.Emit`。
 
 | 事件 | 时机 | 说明 |
 | --- | --- | --- |
@@ -85,7 +195,7 @@ if err := example.Register(s.plugins); err != nil {
 | `content.link_actions` | 正文渲染后、外链改写前 | 返回 `ContentLinkActionsDecision` 改写正文 HTML，适用于链接旁动作按钮 |
 | `schedule` | 按插件声明的间隔 | 宿主每分钟给一次节拍，插件自己判断是否到点；用于摘要推送、站外备份搬运、数据同步等周期任务 |
 
-新增钩子时，在 `internal/plugin/types.go` 定义稳定常量和强类型 payload，并在核心写入点调用 `Registry.Emit`。Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
+Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
 
 钩子的 `runtime.Settings` 由 Registry 按插件 ID 从 `plugin.{id}.config` 加载后再合并 `Defaults`，不会复用调用方或其他插件的配置。插件自行调用 `Registry.Emit` 时同样成立。
 
