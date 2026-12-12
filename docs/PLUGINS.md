@@ -134,6 +134,50 @@ function onHook(name, payloadJSON) {
 - 超时、抛错只影响这一次调用，返回 500，核心论坛继续可用。
 - 常见错误：权限没声明（`缺少权限: config.read`）、`body` 返回了对象而不是字符串、超过 `limits` 的体积或并发上限。
 
+## 插件页面容器
+
+插件不需要改前端也能有自己的页面。约定：
+
+1. 插件实现 `GET /page`，返回声明式 JSON；
+2. 清单里把导航指向 `/p/<插件 id>`；
+3. 前端 `/p/:id` 统一渲染，只认白名单区块，**不渲染插件 HTML**。
+
+页面响应：
+
+```json
+{
+  "title": "会员中心",
+  "description": "等级由积分、主题、回复与签到共同决定。",
+  "blocks": [
+    { "type": "stats", "items": [{ "label": "当前等级", "value": "Lv2" }] },
+    { "type": "progress", "label": "距下一级", "value": 46, "max": 100, "caption": "还差 214 分" },
+    { "type": "list", "items": [{ "title": "No.1 某人", "subtitle": "Lv5 · 远洋", "value": "6041 分", "href": "/u/1" }] },
+    { "type": "actions", "items": [{ "label": "返回首页", "href": "/" }] }
+  ]
+}
+```
+
+可用区块：
+
+| `type` | 字段 |
+| --- | --- |
+| `heading` | `text` |
+| `text` | `text`（纯文本，保留换行） |
+| `notice` | `text`、可选 `tone: "info" / "warn"` |
+| `stats` | `items[]`：`label`、`value`、可选 `hint`，最多 12 个 |
+| `progress` | `label`、`value`、`max`、可选 `caption` |
+| `list` | `items[]`：`title`、可选 `subtitle` / `value` / `href` |
+| `table` | `columns[]`、`rows[][]`，列最多 8 |
+| `actions` | `items[]`：`label`、`href`、可选 `variant: "default" / "outline"` |
+
+约束：
+
+- 单页最多 30 个区块、列表/表格最多 100 行；文本由前端截断，避免插件撑爆页面。
+- `href` 以 `/` 开头走站内路由，其余按外链处理并加 `noopener noreferrer nofollow`。
+- 兼容性由插件自己保证：页面数据里不要放内部实现细节，改版只增字段不删字段。
+
+示例：`examples/plugins/tide_member-level` 的 `/page` 就是会员中心页面，导航声明为 `{ "label": "会员中心", "path": "/p/tide_member-level" }`。
+
 ## 编写编译期插件（仅遗留）
 
 > 编译期 Go 插件只保留给随官方构建的系统能力，第三方扩展请走上文的 JS 运行时路径。

@@ -123,10 +123,88 @@ function fail(status, message) {
   return { status: status, body: JSON.stringify({ ok: false, error: message }) };
 }
 
+function currentMember() {
+  try {
+    if (!tide.user()) return null;
+    return JSON.parse(tide.members.get(0));
+  } catch (e) {
+    return null;
+  }
+}
+
+function topList(cfg, limit) {
+  var members = JSON.parse(tide.members.top(50));
+  var infos = [];
+  for (var i = 0; i < members.length; i++) {
+    var info = levelInfo(members[i], cfg);
+    info.id = Number(members[i].id || 0);
+    infos.push(info);
+  }
+  infos.sort(function (a, b) {
+    return b.score - a.score;
+  });
+  return infos.slice(0, limit);
+}
+
+// 插件页面容器：/api/plugins/<id>/page 返回声明式区块，前端只渲染白名单类型。
+function pageData() {
+  var cfg = config();
+  var me = currentMember();
+  var blocks = [];
+  if (me) {
+    var info = levelInfo(me, cfg);
+    blocks.push({
+      type: "stats",
+      items: [
+        { label: "当前等级", value: "Lv" + info.level },
+        { label: "称号", value: info.title },
+        { label: "综合分", value: info.score },
+        { label: "加入天数", value: info.stats.joinedDays },
+      ],
+    });
+    blocks.push({
+      type: "progress",
+      label: info.nextTitle ? "距离「" + info.nextTitle + "」" : "已达最高等级",
+      value: info.nextTitle ? info.progress : 100,
+      max: 100,
+      caption: info.nextTitle ? "还差 " + info.nextNeed + " 分（主题×10、回复×3、签到×5）" : "继续保持活跃",
+    });
+  } else {
+    blocks.push({ type: "notice", text: "登录后可查看自己的等级、进度与成员榜排名。", tone: "info" });
+  }
+
+  blocks.push({ type: "heading", text: "成员榜" });
+  var top = topList(cfg, 5);
+  var items = [];
+  for (var i = 0; i < top.length; i++) {
+    items.push({
+      title: "No." + (i + 1) + " " + top[i].member,
+      subtitle: "Lv" + top[i].level + " · " + top[i].title,
+      value: top[i].score + " 分",
+      href: top[i].id > 0 ? "/u/" + top[i].id : undefined,
+    });
+  }
+  if (items.length === 0) {
+    blocks.push({ type: "text", text: "还没有成员上榜，去发第一个主题吧。" });
+  } else {
+    blocks.push({ type: "list", items: items });
+  }
+  blocks.push({
+    type: "actions",
+    items: [
+      { label: "返回首页", href: "/" },
+      { label: me ? "我的资料" : "登录", href: me ? "/u/" + me.id : "/login", variant: "default" },
+    ],
+  });
+  return { title: "会员中心", description: "等级由积分、主题、回复与签到共同决定。", blocks: blocks };
+}
+
 function handle(req) {
   var cfg = config();
   var path = String(req.path || "/");
   if (req.method !== "GET") return fail(405, "只支持 GET");
+
+  if (path === "/page") return ok(pageData());
 
   if (path === "/level" || path === "/") {
     if (!tide.user()) return fail(401, "未登录");

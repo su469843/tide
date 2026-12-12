@@ -16,5 +16,9 @@
   },
   "schedule": {
     "everyMinutes": 1440
+  },
+  "navigation": {
+    "label": "会员中心",
+    "path": "/p/tide_member-level"
   }
 }

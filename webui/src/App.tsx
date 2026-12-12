@@ -32,6 +32,7 @@ const CommunityPulsePage = lazy(() => import("@/pages/CommunityPulse").then((m) 
 const AppCenterPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppCenterPage })))
 const AppDetailPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.AppDetailPage })))
 const DeveloperCenterPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.DeveloperCenterPage })))
+const PluginPage = lazy(() => import("@/pages/PluginPage").then((m) => ({ default: m.PluginPage })))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -109,6 +110,7 @@ function Shell() {
           <Route path="apps" element={<AppCenterPage />} />
           <Route path="apps/developer" element={<DeveloperCenterPage />} />
           <Route path="apps/:slug" element={<AppDetailPage />} />
+          <Route path="p/:id" element={<PluginPage />} />
           <Route path="go" element={<GoPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

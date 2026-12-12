@@ -675,3 +675,19 @@ export interface MailLogStats {
   failed: number
   today: number
 }
+
+export type PluginPageBlock =
+  | { type: "heading"; text: string }
+  | { type: "text"; text: string }
+  | { type: "notice"; text: string; tone?: "info" | "warn" }
+  | { type: "stats"; items: { label: string; value: string | number; hint?: string }[] }
+  | { type: "progress"; label: string; value: number; max: number; caption?: string }
+  | { type: "list"; items: { title: string; subtitle?: string; value?: string; href?: string }[] }
+  | { type: "table"; columns: string[]; rows: (string | number)[][] }
+  | { type: "actions"; items: { label: string; href: string; variant?: "default" | "outline" }[] }
+
+export interface PluginPage {
+  title: string
+  description?: string
+  blocks: PluginPageBlock[]
+}

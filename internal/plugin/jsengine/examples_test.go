@@ -123,4 +123,26 @@ func TestExampleMemberLevel(t *testing.T) {
 	if len(items) == 0 {
 		t.Fatal("top list empty")
 	}
+
+	code, out = call(t, p, db, u, "GET", "/page", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("page: code=%d out=%v", code, out)
+	}
+	page := out["data"].(map[string]any)
+	if page["title"] != "会员中心" {
+		t.Fatalf("page title = %v", page["title"])
+	}
+	blocks, _ := page["blocks"].([]any)
+	if len(blocks) < 3 {
+		t.Fatalf("page blocks = %v", blocks)
+	}
+	if blocks[0].(map[string]any)["type"] != "stats" {
+		t.Fatalf("first block = %v", blocks[0])
+	}
+
+	// 未登录也要能打开页面，只是没有个人统计。
+	code, out = call(t, p, db, nil, "GET", "/page", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("anonymous page: code=%d out=%v", code, out)
+	}
 }
