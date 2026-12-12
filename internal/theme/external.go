@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -21,6 +22,7 @@ const (
 
 	maxManifestBytes = 256 * 1024
 	maxCSSBytes      = 256 * 1024
+	maxPreviewBytes  = 512 * 1024
 	maxZipBytes      = 4 * 1024 * 1024
 	maxZipTotal      = 8 * 1024 * 1024
 	maxZipFiles      = 400
@@ -72,6 +74,8 @@ type packageManifest struct {
 	Radius   string         `json:"radius"`
 	Defaults map[string]any `json:"defaults"`
 	CSS      string         `json:"css"`
+	// Preview 指向包内的预览图（png/jpeg/webp），主题市场用它展示效果截图。
+	Preview string `json:"preview"`
 }
 
 var (
@@ -136,6 +140,38 @@ func ReloadExternal() error {
 	dir := externalDir
 	externalMu.RUnlock()
 	return LoadExternal(dir)
+}
+
+// PackagePath returns the on-disk directory of an installed external theme.
+// Built-in themes are not stored on disk, so they report false.
+func PackagePath(id string) (string, bool) {
+	definition, ok := externalLookup(normalizeID(id))
+	if !ok {
+		return "", false
+	}
+	root := ExternalDir()
+	if root == "" {
+		return "", false
+	}
+	return filepath.Join(root, definition.ID), true
+}
+
+// Remove deletes an installed external theme and reloads the catalog. The
+// return value reports a reload error, which may be non-nil even when the
+// directory was deleted successfully.
+func Remove(id string) error {
+	definition, ok := externalLookup(normalizeID(id))
+	if !ok {
+		return errors.New("主题不存在，或为内置主题，无法卸载")
+	}
+	root := ExternalDir()
+	if root == "" {
+		return errors.New("未配置主题目录")
+	}
+	if err := os.RemoveAll(filepath.Join(root, definition.ID)); err != nil {
+		return fmt.Errorf("删除主题目录失败: %w", err)
+	}
+	return LoadExternal(root)
 }
 
 // ExternalDir returns the directory currently used for runtime themes.
@@ -351,7 +387,54 @@ func buildDefinition(raw []byte, readFile func(string) ([]byte, error)) (Definit
 		definition.CSS = css
 	}
 
+	if previewName := strings.TrimSpace(manifest.Preview); previewName != "" {
+		previewName = filepath.ToSlash(previewName)
+		if !safeZipPath(previewName) {
+			return Definition{}, errors.New("预览图路径不合法")
+		}
+		if !previewExtAllowed(previewName) {
+			return Definition{}, errors.New("预览图仅支持 png / jpeg / webp")
+		}
+		content, err := readFile(previewName)
+		if err != nil {
+			return Definition{}, fmt.Errorf("读取预览图失败: %w", err)
+		}
+		if len(content) > maxPreviewBytes {
+			return Definition{}, errors.New("预览图不能超过 512KB")
+		}
+		if !sniffImage(content) {
+			return Definition{}, errors.New("预览图内容不是有效的 png / jpeg / webp")
+		}
+		definition.Preview = previewName
+		definition.PreviewURL = "/api/themes/" + url.PathEscape(id) + "/preview"
+	}
+
 	return definition, nil
+}
+
+func previewExtAllowed(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".png", ".jpg", ".jpeg", ".webp":
+		return true
+	}
+	return false
+}
+
+// sniffImage 只检查文件头，避免把伪装成图片的 HTML/SVG 存下来再被浏览器当页面渲染。
+func sniffImage(content []byte) bool {
+	if len(content) < 12 {
+		return false
+	}
+	if bytes.HasPrefix(content, []byte("\x89PNG\r\n\x1a\n")) {
+		return true
+	}
+	if bytes.HasPrefix(content, []byte{0xFF, 0xD8, 0xFF}) {
+		return true
+	}
+	if bytes.HasPrefix(content, []byte("RIFF")) && bytes.Equal(content[8:12], []byte("WEBP")) {
+		return true
+	}
+	return false
 }
 
 func sanitizeTokens(tokens Tokens) Tokens {

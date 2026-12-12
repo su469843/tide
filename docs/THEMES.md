@@ -105,6 +105,7 @@ aurora/
     "light": { "background": "#f7fbff", "primary": "#3a6ea5" },
     "dark": { "background": "#0c1220", "primary": "#7fb0e0" }
   },
+  "preview": "preview.png",
   "css": "theme.css"
 }
 ```
@@ -120,6 +121,7 @@ aurora/
 | `tokens.light` / `tokens.dark` | 否 | 只需覆盖想改的令牌，缺省项自动回退到 `tide` |
 | `radius` 或 `defaults.radius` | 否 | 默认圆角，仅接受 `0` 或带 `px/rem/em` 的数值，默认 `0.75rem` |
 | `css` | 否 | 指向包内样式文件的相对路径，文件不超过 256KB |
+| `preview` | 否 | 指向包内预览图的相对路径，仅 `png`/`jpeg`/`webp`，不超过 512KB；缺省时后台卡片回退到色块缩略图 |
 
 ### 可覆盖的语义令牌
 
@@ -134,6 +136,21 @@ aurora/
 1. **后台上传（最省事）**：进入后台「主题外观」，点「上传主题包」选择 zip。zip 可直接把 `theme.json` 放在根目录，也可包一层同名文件夹，系统会自动剥离。安装后立即出现在列表，点「启用」即可。
 2. **手工放入**：把主题目录复制到 `data/themes/<id>/`，进入后台点「重新扫描」。
 3. **开发时**：把 `examples/themes/aurora` 复制到 `data/themes/aurora`，改完 `theme.json`／`theme.css` 后在后台点「重新扫描」即可热更新，无需重启。
+
+> 不提供「填链接安装」：服务端代为访问外部地址会引入 SSRF 面，且远端内容可能在你确认预览后、真正下载前被替换。主题包请先下载到本机，核对来源与 SHA-256 再上传；上传入口本身会做清单、路径与文件魔数校验，不执行任何脚本。
+
+预览图通过公开接口 `GET /api/themes/{id}/preview` 提供，带 `Cache-Control: public, max-age=86400`；接口只读 `theme.json` 里声明的那一个文件，路径经过两次目录越界校验。
+
+卸载第三方主题用卡片右上角的「卸载」（`DELETE /api/admin/themes/{id}`）：内置主题与当前启用中的主题会被拒绝，避免站点被无声打回默认外观。
+
+打包交付：
+
+```bash
+./scripts/pack-theme.sh examples/themes/aurora /tmp/out
+# 产物：/tmp/out/tide_theme_aurora.zip + SHA-256
+```
+
+脚本会校验 id、名称、圆角、明暗两套令牌的取值、`css` 与 `preview` 指向的文件是否存在、预览图魔数与体积，然后在主题目录内打包（不带父目录）。
 
 启用后，`/api/site` 的 `activeTheme` 会下发该主题的令牌、配置与可选样式；前端自动切换并注入 `theme.css`。单个主题包校验失败只会被跳过并在后台提示，不影响其它主题与站点运行。
 

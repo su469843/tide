@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowRight, Check, Palette, RefreshCw, Settings2, Upload } from "lucide-react"
+import { ArrowRight, Check, Loader2, Palette, RefreshCw, Settings2, Trash2, Upload } from "lucide-react"
 import { api } from "@/lib/api"
 import type { ThemeCatalogResponse, ThemeDefinition } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
@@ -22,11 +22,22 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
   const [data, setData] = useState<ThemeCatalogResponse | null>(null)
   const [saving, setSaving] = useState("")
   const [uploading, setUploading] = useState(false)
+  const [removing, setRemoving] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     api<ThemeCatalogResponse>("/admin/themes").then(setData).catch((e) => toast.error(e.message || "加载主题失败"))
   }, [])
+
+  function applyInstall(result: { theme: ThemeDefinition; catalog: ThemeCatalogResponse; errors?: string[] }) {
+    setData(result.catalog)
+    void refreshSite()
+    if (result.errors && result.errors.length > 0) {
+      toast.error(`主题已安装，${result.errors.length} 个主题包未通过校验`)
+    } else {
+      toast.success(`已安装主题「${result.theme.name}」`)
+    }
+  }
 
   async function reload() {
     setSaving("reload")
@@ -55,18 +66,28 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
         "/admin/themes/install",
         { method: "POST", body: form },
       )
-      setData(result.catalog)
-      await refreshSite()
-      if (result.errors && result.errors.length > 0) {
-        toast.error(`主题已安装，${result.errors.length} 个主题包未通过校验`)
-      } else {
-        toast.success(`已安装主题「${result.theme.name}」`)
-      }
+      applyInstall(result)
     } catch (e: any) {
       toast.error(e.message || "安装主题失败")
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ""
+    }
+  }
+
+  async function removeTheme(theme: ThemeDefinition) {
+    if (!window.confirm(`确定卸载主题「${theme.name}」吗？data/themes/${theme.id} 目录会被删除。`)) return
+    setRemoving(theme.id)
+    try {
+      await api(`/admin/themes/${encodeURIComponent(theme.id)}`, { method: "DELETE" })
+      const next = await api<ThemeCatalogResponse>("/admin/themes")
+      setData(next)
+      await refreshSite()
+      toast.success(`已卸载主题「${theme.name}」`)
+    } catch (e: any) {
+      toast.error(e.message || "卸载主题失败")
+    } finally {
+      setRemoving("")
     }
   }
 
@@ -94,7 +115,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">主题包</p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              内置主题随程序发布；第三方主题以主题包（zip，含 theme.json）放入 data/themes 或在此上传，无需重新编译。
+              内置主题随程序发布；第三方主题以主题包（zip，含 theme.json）上传安装，无需重新编译。
             </p>
           </div>
         </div>
@@ -133,21 +154,35 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
           const radius = config.radius || theme.defaults.radius || "0.75rem"
           return (
             <section key={theme.id} className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="border-b border-border p-4" style={{ background: theme.light.secondary }}>
-                <div
-                  className="rounded-xl border p-3 shadow-sm"
-                  style={{ background: theme.light.background, borderColor: theme.light.border, borderRadius: radius }}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="size-5 rounded-md" style={{ background: theme.light.primary }} />
-                    <span className="h-1.5 w-20 rounded-full" style={{ background: theme.light.foreground }} />
+              <div
+                className="flex aspect-[16/10] items-center justify-center overflow-hidden border-b border-border"
+                style={{ background: theme.light.secondary }}
+              >
+                {theme.previewUrl ? (
+                  <img
+                    src={theme.previewUrl}
+                    alt={`${theme.name} 效果预览`}
+                    loading="lazy"
+                    className="size-full object-cover object-top"
+                  />
+                ) : (
+                  <div className="mr-4 ml-4 w-full max-w-[260px]">
+                    <div
+                      className="rounded-xl border p-3 shadow-sm"
+                      style={{ background: theme.light.background, borderColor: theme.light.border, borderRadius: radius }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="size-5 rounded-md" style={{ background: theme.light.primary }} />
+                        <span className="h-1.5 w-20 rounded-full" style={{ background: theme.light.foreground }} />
+                      </div>
+                      <div className="mt-4 space-y-2">
+                        <div className="h-2 w-4/5 rounded-full" style={{ background: theme.light.foreground, opacity: 0.75 }} />
+                        <div className="h-2 w-full rounded-full" style={{ background: theme.light.muted }} />
+                        <div className="h-2 w-2/3 rounded-full" style={{ background: theme.light.muted }} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-4 space-y-2">
-                    <div className="h-2 w-4/5 rounded-full" style={{ background: theme.light.foreground, opacity: 0.75 }} />
-                    <div className="h-2 w-full rounded-full" style={{ background: theme.light.muted }} />
-                    <div className="h-2 w-2/3 rounded-full" style={{ background: theme.light.muted }} />
-                  </div>
-                </div>
+                )}
               </div>
               <div className="p-4">
                 <div className="flex flex-wrap items-center gap-2">
@@ -161,6 +196,20 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
                       <Check className="size-3" /> 当前启用
                     </span>
+                  )}
+                  {theme.source === "external" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title={active ? "当前启用的主题不能卸载" : `卸载 ${theme.name}`}
+                      aria-label={`卸载主题 ${theme.name}`}
+                      disabled={active || saving !== "" || removing === theme.id}
+                      onClick={() => void removeTheme(theme)}
+                      className="ml-auto h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                    >
+                      {removing === theme.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                      卸载
+                    </Button>
                   )}
                 </div>
                 <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-muted-foreground">{theme.description}</p>

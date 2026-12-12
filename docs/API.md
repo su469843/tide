@@ -180,6 +180,8 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | PUT | `/api/admin/themes` | 启用主题或保存 `activeId`、`configs` |
 | POST | `/api/admin/themes/reload` | 重新扫描 `data/themes`，返回目录与校验失败列表 `errors` |
 | POST | `/api/admin/themes/install` | 上传主题包（multipart `file`，zip），安装到 `data/themes/<id>` 并热加载 |
+| DELETE | `/api/admin/themes/{id}` | 卸载第三方主题；内置主题与当前启用主题会被拒绝 |
+| GET | `/api/themes/{id}/preview` | 公开接口，返回主题包内的预览图（png/jpeg/webp），无预览图返回 404 |
 | GET | `/api/admin/update` | 检查 Gitea 正式版本更新 |
 | POST | `/api/checkin` | 手动签到，body 可带 `captchaToken`；自动模式返回已结算状态 |
 | GET | `/api/admin/interactions` | 互动统计、签到配置、任务与最近签到 |
@@ -241,10 +243,11 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 ## 主题与插件
 
-- 主题是编译进二进制的 Go 注册表，内置 `tide`；公共主题只下发当前主题，不暴露其他主题令牌。
+- 主题内置在二进制里（`tide`），第三方主题从 `data/themes/<id>/theme.json` 运行时装载；公共接口只下发当前主题，不暴露其他主题令牌。
 - `PUT /api/admin/themes` body：`{ "activeId": "tide", "configs": { "tide": { "radius": "0.75rem" } } }`。未知主题回退 `tide`，非法圆角值会被拒绝。
 - 后台「已安装插件」只展示系统组件与应用中心入口，以及运行时热安装的 JS 插件（`manifest.json` + `main.js`）；编译期功能模块内聚为核心能力，不作为插件出现。接口统一为 `/api/plugins/{id}/*`，响应包裹 `{ok,data}` 或 `{ok,error}`；停用插件后路由直接返回 404。详见 `docs/PLUGINS.md`。
 - 运行时插件管理（需 `apps.manage`）：`GET /api/admin/plugins/runtime` 列表，`POST /api/admin/plugins/runtime` 单字段 `file` 上传 ZIP 包并热安装，`DELETE /api/admin/plugins/runtime/{id}` 停用。
+- 插件只接受管理员上传的本地包，不提供按 URL 安装：服务端不代为访问外部地址，包从哪来、摘要是否可信由管理员在本机核对。
 - `GET /api/site` 返回的 `plugins` 字段列出已启用的运行时插件 ID，供前端按需展示扩展入口。
 - 示例「社区脉搏」提供 `GET /api/plugins/community-pulse/summary`，并在启停后动态加入 `pluginNav`。
 

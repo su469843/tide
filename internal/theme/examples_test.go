@@ -39,6 +39,20 @@ func TestExampleThemesValid(t *testing.T) {
 				}
 			}
 		}
+		// 示例主题是主题市场的门面，必须带预览图；清单声明与实际文件要一致。
+		if def.PreviewURL == "" {
+			t.Errorf("%s: 缺少预览图（theme.json 的 preview 字段）", def.ID)
+			continue
+		}
+		preview := filepath.Join(root, entry.Name(), filepath.FromSlash(def.Preview))
+		info, statErr := os.Stat(preview)
+		if statErr != nil {
+			t.Errorf("%s: 预览图不存在: %v", def.ID, statErr)
+			continue
+		}
+		if info.Size() > maxPreviewBytes {
+			t.Errorf("%s: 预览图 %d 字节，超过 512KB", def.ID, info.Size())
+		}
 	}
 	if seen == 0 {
 		t.Fatal("examples/themes 下没有主题包")

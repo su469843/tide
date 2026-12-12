@@ -152,6 +152,8 @@ export interface ActiveTheme {
 
 export interface ThemeDefinition extends Omit<ActiveTheme, "config" | "css"> {
   defaults: { radius?: string }
+  /** 主题包自带的预览图地址，没有则前端回退到色块缩略图。 */
+  previewUrl?: string
 }
 
 export interface ThemeCatalogResponse {

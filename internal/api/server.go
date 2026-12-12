@@ -191,6 +191,7 @@ func (s *Server) Router() http.Handler {
 			pub.Use(s.loadUser, s.opsGate)
 
 			pub.Get("/site", s.siteInfo)
+			pub.Get("/themes/{id}/preview", s.themePreview)
 			pub.Handle("/plugins/{id}/*", http.HandlerFunc(s.servePlugin))
 			pub.Get("/categories", s.listCategories)
 			pub.Get("/links", s.listLinks)
@@ -316,6 +317,7 @@ func (s *Server) Router() http.Handler {
 				adm.With(perm(store.PermTheme)).Put("/admin/themes", s.updateThemes)
 				adm.With(perm(store.PermTheme)).Post("/admin/themes/reload", s.reloadThemes)
 				adm.With(perm(store.PermTheme)).Post("/admin/themes/install", s.installTheme)
+				adm.With(perm(store.PermTheme)).Delete("/admin/themes/{id}", s.uninstallTheme)
 				adm.With(perm(store.PermTheme)).Get("/admin/theme", s.adminTheme)
 				adm.With(perm(store.PermTheme)).Put("/admin/theme", s.updateTheme)
 				adm.With(perm(store.PermContent)).Post("/admin/categories", s.createCategory)

@@ -32,6 +32,11 @@ type Definition struct {
 	// CSS holds an optional stylesheet bundled with an external theme. It is
 	// applied only for the active theme and is never part of the public catalog.
 	CSS string `json:"-"`
+	// Preview is the package-relative path of the preview image.
+	Preview string `json:"-"`
+	// PreviewURL is the public endpoint serving Preview, empty when the theme
+	// ships no screenshot.
+	PreviewURL string `json:"previewUrl,omitempty"`
 }
 
 // Catalog returns every theme (built-in first, then external sorted by ID) in a

@@ -226,3 +226,74 @@ func makeZip(t *testing.T, files map[string]string) []byte {
 	}
 	return buf.Bytes()
 }
+
+func TestInstallThemeWithPreview(t *testing.T) {
+	resetExternal(t)
+	root := t.TempDir()
+	png := "\x89PNG\r\n\x1a\n" + strings.Repeat("pixel", 32)
+	data := makeZip(t, map[string]string{
+		"theme.json":         `{"id":"shot","name":"带预览图","preview":"assets/preview.png"}`,
+		"assets/preview.png": png,
+	})
+
+	definition, err := theme.InstallZip(root, data)
+	if err != nil {
+		t.Fatalf("InstallZip: %v", err)
+	}
+	if definition.PreviewURL != "/api/themes/shot/preview" {
+		t.Fatalf("PreviewURL = %q", definition.PreviewURL)
+	}
+	if _, err := os.Stat(filepath.Join(root, "shot", "assets", "preview.png")); err != nil {
+		t.Fatalf("preview not written: %v", err)
+	}
+	if dir, ok := theme.PackagePath("shot"); !ok || dir == "" {
+		t.Fatal("PackagePath missing for installed theme")
+	}
+
+	if err := theme.Remove("shot"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if _, ok := theme.Lookup("shot"); ok {
+		t.Fatal("theme still visible after removal")
+	}
+}
+
+func TestThemePreviewRejectsInvalidPackage(t *testing.T) {
+	resetExternal(t)
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{
+			name:  "伪装成图片的脚本",
+			files: map[string]string{"theme.json": `{"id":"fake","name":"x","preview":"p.png"}`, "p.png": "<script>alert(1)</script>"},
+			want:  "不是有效的",
+		},
+		{
+			name:  "不支持的扩展名",
+			files: map[string]string{"theme.json": `{"id":"svg","name":"x","preview":"p.svg"}`, "p.svg": "<svg/>"},
+			want:  "仅支持",
+		},
+		{
+			name:  "声明了却不存在的预览图",
+			files: map[string]string{"theme.json": `{"id":"missing","name":"x","preview":"p.png"}`},
+			want:  "读取预览图失败",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := theme.InstallZip(t.TempDir(), makeZip(t, tc.files))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want contains %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuiltinThemeCannotBeRemoved(t *testing.T) {
+	resetExternal(t)
+	if err := theme.Remove(theme.DefaultID); err == nil {
+		t.Fatal("builtin theme removal should fail")
+	}
+}

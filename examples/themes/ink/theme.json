@@ -56,5 +56,6 @@
       "surface": "#08080a"
     }
   },
+  "preview": "preview.png",
   "css": "theme.css"
 }

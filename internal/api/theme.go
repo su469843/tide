@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
 	"github.com/hk0/tide/internal/store"
@@ -287,12 +289,84 @@ func (s *Server) installTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(currentUser(r).ID, "theme.install", "theme", 0, "安装主题 "+definition.ID)
-	result := map[string]any{
+	ok(w, themeInstallResult(s.DB(), definition, installErr))
+}
+
+// uninstallTheme 卸载第三方主题。内置主题与当前启用的主题不允许删除，
+// 避免把站点直接打回默认外观却没有任何提示。
+func (s *Server) uninstallTheme(w http.ResponseWriter, r *http.Request) {
+	id := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "id")))
+	if id == "" {
+		fail(w, http.StatusBadRequest, "缺少主题 ID")
+		return
+	}
+	definition, found := themeRegistry.Lookup(id)
+	if !found {
+		fail(w, http.StatusNotFound, "主题不存在")
+		return
+	}
+	if definition.Source != themeRegistry.SourceExternal {
+		fail(w, http.StatusBadRequest, "内置主题随程序发布，无法卸载")
+		return
+	}
+	if activeThemeID(s.DB()) == id {
+		fail(w, http.StatusBadRequest, "该主题正在使用中，请先切换到其它主题再卸载")
+		return
+	}
+
+	err := themeRegistry.Remove(id)
+	s.invalidateSite()
+	if err != nil {
+		if _, still := themeRegistry.Lookup(id); still {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		// 目录已删除，只是重扫时别的主题包有问题：照常返回，附带提示。
+		ok(w, map[string]any{"removed": id, "warning": err.Error()})
+		return
+	}
+
+	if configs := readThemeConfigs(s.DB()); configs != nil {
+		if _, exists := configs[id]; exists {
+			delete(configs, id)
+			if raw, marshalErr := json.Marshal(configs); marshalErr == nil {
+				store.SetSetting(s.DB(), "site.theme_configs", string(raw))
+			}
+		}
+	}
+	s.audit(currentUser(r).ID, "theme.uninstall", "theme", 0, "卸载主题 "+id+"（"+definition.Name+"）")
+	ok(w, map[string]any{"removed": id})
+}
+
+// themePreview 以最短路径返回主题包内的预览图，供后台主题卡片与市场列表使用。
+func (s *Server) themePreview(w http.ResponseWriter, r *http.Request) {
+	id := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "id")))
+	definition, found := themeRegistry.Lookup(id)
+	if !found || definition.Preview == "" {
+		http.NotFound(w, r)
+		return
+	}
+	dir, exists := themeRegistry.PackagePath(definition.ID)
+	if !exists {
+		http.NotFound(w, r)
+		return
+	}
+	target := filepath.Join(dir, filepath.FromSlash(definition.Preview))
+	// 双保险：清单已做过路径校验，这里再确认最终路径没跳出主题目录。
+	if rel, relErr := filepath.Rel(dir, target); relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	http.ServeFile(w, r, target)
+}
+
+func themeInstallResult(db *gorm.DB, definition themeRegistry.Definition, installErr error) map[string]any {
+	return map[string]any{
 		"theme":   definition,
-		"catalog": adminThemeCatalog(s.DB()),
+		"catalog": adminThemeCatalog(db),
 		"errors":  themeLoadErrors(installErr),
 	}
-	ok(w, result)
 }
 
 func themeLoadErrors(err error) []string {
