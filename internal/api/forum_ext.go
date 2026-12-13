@@ -544,3 +544,15 @@ func (s *Server) audit(actorID uint, action, targetType string, targetID uint, d
 		TargetID: targetID, Detail: detail, CreatedAt: time.Now(),
 	})
 }
+
+// clearNotifications 清空当前用户的通知。通知属于用户私域数据，
+// 按 user_id 限定范围，避免误删其他人的记录。
+func (s *Server) clearNotifications(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	res := s.DB().Where("user_id = ?", u.ID).Delete(&store.Notification{})
+	if res.Error != nil {
+		fail(w, http.StatusInternalServerError, "清空通知失败")
+		return
+	}
+	ok(w, map[string]any{"deleted": res.RowsAffected})
+}

@@ -56,6 +56,7 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [clearing, setClearing] = useState(false)
 
   function load(p = page) {
     if (!user) {
@@ -77,6 +78,24 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
     load(page)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, page])
+
+  async function clearAll() {
+    if (!items.length || clearing) return
+    if (!window.confirm("确定清空全部通知吗？此操作不可恢复。")) return
+    setClearing(true)
+    try {
+      await api("/notifications", { method: "DELETE" })
+      setItems([])
+      setUnread(0)
+      setTotal(0)
+      setPage(1)
+      toast.success("通知已清空")
+    } catch (e: any) {
+      toast.error(e.message || "清空失败")
+    } finally {
+      setClearing(false)
+    }
+  }
 
   async function markAll() {
     try {
@@ -198,6 +217,11 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
           </h1>
         </div>
         <div className="flex items-center gap-1">
+          {items.length > 0 && (
+            <Button variant="ghost" size="sm" className="rounded-lg text-muted-foreground" disabled={clearing} onClick={clearAll}>
+              清空通知
+            </Button>
+          )}
           {unread > 0 && (
             <Button variant="ghost" size="sm" className="rounded-lg" onClick={markAll}>
               <CheckCheck className="size-4" /> 全部已读

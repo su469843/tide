@@ -243,6 +243,7 @@ func (s *Server) Router() http.Handler {
 				auth.With(s.rateLimitUser("redpacket", time.Minute, 30)).Post("/redpackets/{id}/claim", s.claimRedPacket)
 				auth.With(s.rateLimitUser("tip", time.Minute, 30)).Post("/topics/{id}/tips", s.createTip)
 				auth.Post("/notifications/read", s.readNotifications)
+				auth.Delete("/notifications", s.clearNotifications)
 				auth.Post("/reports", s.createReport)
 				auth.Put("/auth/profile", s.updateProfile)
 				auth.Put("/auth/email-notify", s.updateEmailNotify)
