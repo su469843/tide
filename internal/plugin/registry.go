@@ -76,6 +76,7 @@ func (r *Registry) Register(p Plugin) error {
 	if p.Definition.Navigation != nil {
 		nav := *p.Definition.Navigation
 		nav.PluginID = ""
+		nav.Slot = NormalizeNavSlot(nav.Slot)
 		if strings.TrimSpace(nav.Label) == "" || !strings.HasPrefix(nav.Path, "/") || strings.HasPrefix(nav.Path, "//") {
 			return fmt.Errorf("%w: invalid navigation for %q", ErrInvalidPluginID, id)
 		}
@@ -250,6 +251,17 @@ func (r *Registry) Panels(slot string) []Panel {
 				items = append(items, Panel{PluginID: p.Definition.ID, Label: p.Definition.Name})
 				break
 			}
+		}
+	}
+	return items
+}
+
+// NavigationBySlot returns enabled destinations for one slot, in stable ID order.
+func (r *Registry) NavigationBySlot(slot string) []Navigation {
+	items := make([]Navigation, 0)
+	for _, nav := range r.Navigation() {
+		if NormalizeNavSlot(nav.Slot) == NormalizeNavSlot(slot) {
+			items = append(items, nav)
 		}
 	}
 	return items

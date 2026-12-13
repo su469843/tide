@@ -104,6 +104,7 @@ func (m Manifest) Normalize() (Manifest, error) {
 	if m.Navigation != nil {
 		nav := *m.Navigation
 		nav.PluginID = ""
+		nav.Slot = plugin.NormalizeNavSlot(nav.Slot)
 		if strings.TrimSpace(nav.Label) == "" || !strings.HasPrefix(nav.Path, "/") || strings.HasPrefix(nav.Path, "//") {
 			return m, errors.New("插件导航配置无效")
 		}

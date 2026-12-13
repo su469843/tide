@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -40,6 +41,30 @@ type Navigation struct {
 	Label    string `json:"label"`
 	Path     string `json:"path"`
 	Icon     string `json:"icon,omitempty"`
+	// Slot 控制入口出现的位置：header 顶部导航 + 悬浮菜单（默认，兼容旧插件），
+	// quick 只进悬浮菜单，more 只进「更多」聚合页，none 不显示。
+	Slot string `json:"slot,omitempty"`
+}
+
+const (
+	NavSlotHeader = "header"
+	NavSlotQuick  = "quick"
+	NavSlotMore   = "more"
+	NavSlotNone   = "none"
+)
+
+// NormalizeNavSlot 把未知或空槽位回落到 header，避免存量插件入口突然消失。
+func NormalizeNavSlot(slot string) string {
+	switch strings.ToLower(strings.TrimSpace(slot)) {
+	case NavSlotQuick:
+		return NavSlotQuick
+	case NavSlotMore:
+		return NavSlotMore
+	case NavSlotNone:
+		return NavSlotNone
+	default:
+		return NavSlotHeader
+	}
 }
 
 // Panel is an enabled plugin's contribution to a host page slot, for example

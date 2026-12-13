@@ -2240,22 +2240,24 @@ function MembersSection({
     <div className="space-y-4">
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">共 {total} 位成员</span>
+          <span className="order-1 text-xs text-muted-foreground">共 {total} 位成员</span>
           <Button
             variant="outline"
             size="sm"
-            className="ml-auto h-9 shrink-0 rounded-lg px-3 text-[13px] md:hidden"
+            className="order-2 ml-auto h-9 shrink-0 rounded-lg px-3 text-[13px] md:hidden"
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((v) => !v)}
           >
             <SlidersHorizontal className="size-3.5" /> 筛选{activeFilters > 0 ? ` · ${activeFilters}` : ""}
           </Button>
-          <Button size="sm" className="h-9 shrink-0 rounded-lg px-3 text-[13px] md:ml-auto" onClick={() => setCreateOpen(true)}>
+          <Button
+            size="sm"
+            className="order-3 h-9 shrink-0 rounded-lg px-3 text-[13px] md:order-5 md:ml-auto"
+            onClick={() => setCreateOpen(true)}
+          >
             <Plus className="size-3.5" /> 新增成员
           </Button>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1 md:max-w-[280px]">
+          <div className="order-4 relative w-full min-w-0 md:order-2 md:w-[260px] md:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
@@ -2267,7 +2269,7 @@ function MembersSection({
               className="h-9 rounded-lg pl-9 text-[13px]"
             />
           </div>
-          <div className="hidden items-center gap-2 md:flex">{filterControls}</div>
+          <div className="hidden items-center gap-2 md:order-3 md:flex">{filterControls}</div>
         </div>
         {filtersOpen && (
           <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-secondary/20 p-3 md:hidden">

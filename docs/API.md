@@ -58,7 +58,9 @@ MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`�
 | `installed` | 是否已完成安装 |
 | `theme` | 品牌、悬浮菜单、信息流配图、暗色动画等共享主题配置 |
 | `activeTheme` | 当前主题 `{id,name,description,source,version,author,light,dark,config,css?}`，前台据此应用 CSS 令牌与可选样式 |
-| `pluginNav` | 已启用插件声明的公开导航 `{pluginId,label,path,icon}` |
+| `pluginNav` | 顶部导航：已启用插件的 `slot=header` 入口 `{pluginId,label,path,icon,slot}` |
+| `pluginQuick` | 悬浮菜单入口：header + `slot=quick` |
+| `pluginMore` | 「更多」聚合页入口：`slot=more` |
 | `security` | `enabled` 与 `login/register/topic/post` 场景开关；`enabled=false` 时服务端完全跳过验证 |
 | `seo` | 默认标题、描述、关键词、分享图、Twitter 账号与全局 noindex |
 | `permalink` | 主题链接模式：`default`、`archives`、`thread`、`topic` |

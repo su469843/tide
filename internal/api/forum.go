@@ -116,6 +116,8 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"theme":            readTheme(db),
 		"activeTheme":      readActiveTheme(db),
 		"pluginNav":        s.publicPluginNav(),
+		"pluginQuick":      append(s.publicPluginNav(), s.plugins.NavigationBySlot(plugin.NavSlotQuick)...),
+		"pluginMore":       s.plugins.NavigationBySlot(plugin.NavSlotMore),
 		"profilePanels":    s.profilePanels(),
 		"plugins":          s.enabledPlugins(),
 		"uploads":          readUploadSettings(db),

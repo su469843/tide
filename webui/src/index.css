@@ -1026,3 +1026,12 @@
   .coin-burst__card { animation: none; }
   .coin-burst__spark { animation: none; opacity: 0; }
 }
+
+/* 顶部导航横向滚动时不显示滚动条，保留左右滑动能力 */
+.nav-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.nav-scroll::-webkit-scrollbar {
+  display: none;
+}

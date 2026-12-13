@@ -41,7 +41,7 @@ import { AutoCheckinNotice } from "@/components/AutoCheckinNotice"
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "rounded-lg px-2.5 py-1.5 text-sm transition-colors",
+    "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors",
     isActive ? "font-medium text-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
   )
 
@@ -119,7 +119,7 @@ export function Layout() {
             <span className="mark-text truncate">{name}</span>
           </Link>
 
-          <nav className="ml-3 hidden items-center gap-0.5 md:flex">
+          <nav className="nav-scroll ml-3 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto md:flex">
             <NavLink to="/" end className={navLink}>
               首页
             </NavLink>
@@ -134,6 +134,11 @@ export function Layout() {
                 {item.label}
               </NavLink>
             ))}
+            {!!site?.pluginMore?.length && (
+              <NavLink to="/more" className={navLink}>
+                更多
+              </NavLink>
+            )}
           </nav>
 
           <Button
@@ -353,7 +358,7 @@ function MobileNav() {
                   </Link>
                 )
               })}
-              {site?.pluginNav?.map((item) => (
+              {(site?.pluginQuick ?? site?.pluginNav)?.map((item) => (
                 <Link
                   key={item.pluginId}
                   to={item.path}

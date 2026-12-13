@@ -178,6 +178,21 @@ function onHook(name, payloadJSON) {
 
 导航是可选的：不写 `navigation` 时页面仍可通过 `/p/<id>` 直达，插件不会出现在站点的顶部导航里。
 
+## 入口放在哪里：navigation.slot
+
+插件声明 `navigation` 时可以指定 `slot`，决定入口出现在哪：
+
+| slot | 位置 |
+| --- | --- |
+| `header`（默认） | 顶部导航 + 手机悬浮菜单，兼容未写 slot 的存量插件 |
+| `quick` | 只进手机悬浮菜单 |
+| `more` | 只进 `/more`「更多」聚合页 |
+| `none` | 不显示入口，页面仍可用 `/p/<id>` 直达 |
+
+建议第三方插件用 `more`：极简主题的顶部 tab 位置有限，聚合到「更多」比每个插件占一个 tab 更可持续；只有官方或用户明确要高频访问的插件才用 `header`。
+
+`GET /api/site` 对应字段：`pluginNav`（header）、`pluginQuick`（header + quick，给悬浮菜单）、`pluginMore`（more）。
+
 ## 个人主页面板
 
 比新开页面更轻的做法，是把内容嵌进「我的」：会员等级、签到统计、成就这类信息本来就属于个人资料。
