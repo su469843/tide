@@ -43,6 +43,56 @@ func TestCleanupExpiredSessions(t *testing.T) {
 	}
 }
 
+func TestCleanupExpiredSessionsMixedTimeZones(t *testing.T) {
+	db := newDB(t)
+	shanghai := time.FixedZone("UTC+8", 8*60*60)
+	now := time.Now()
+	// 直接写文本，模拟历史数据里 +08:00 与 UTC 混存的情况。
+	rows := []struct {
+		token   string
+		expires string
+	}{
+		{"expired-utc", now.Add(-2 * time.Hour).UTC().Format(time.RFC3339Nano)},
+		{"expired-shanghai", now.Add(-2 * time.Hour).In(shanghai).Format(time.RFC3339Nano)},
+		{"valid-utc", now.Add(2 * time.Hour).UTC().Format(time.RFC3339Nano)},
+		{"valid-shanghai", now.Add(2 * time.Hour).In(shanghai).Format(time.RFC3339Nano)},
+	}
+	for _, row := range rows {
+		if err := db.Exec(
+			"INSERT INTO sessions (token, user_id, auth_version, expires_at, created_at) VALUES (?, 1, 1, ?, ?)",
+			row.token, row.expires, now.UTC().Format(time.RFC3339Nano),
+		).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	n, err := CleanupExpiredSessions(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("expected only the 2 truly expired sessions removed, got %d", n)
+	}
+	var tokens []string
+	if err := db.Model(&store.Session{}).Pluck("token", &tokens).Error; err != nil {
+		t.Fatal(err)
+	}
+	remaining := map[string]bool{}
+	for _, token := range tokens {
+		remaining[token] = true
+	}
+	for _, token := range []string{"valid-utc", "valid-shanghai"} {
+		if !remaining[token] {
+			t.Fatalf("valid session %q was removed: %v", token, tokens)
+		}
+	}
+	for _, token := range []string{"expired-utc", "expired-shanghai"} {
+		if remaining[token] {
+			t.Fatalf("expired session %q survived: %v", token, tokens)
+		}
+	}
+}
+
 func TestPurgeSoftDeletedRespectsRetention(t *testing.T) {
 	db := newDB(t)
 	old := time.Now().AddDate(0, 0, -40)

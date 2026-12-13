@@ -243,6 +243,7 @@ export function AdminPage() {
       !!user.permissions?.includes("*") ||
       (Array.isArray(perm) ? perm.some((item) => user.permissions?.includes(item)) : !!user.permissions?.includes(perm)))
   const [appMode, setAppMode] = useState<AppCenterMeta["mode"] | null>(null)
+  const [appEdition, setAppEdition] = useState<AppCenterMeta["edition"] | null>(null)
   // 应用中心的发布与审核只属于官方 Hub。自建实例把入口还原成「插件」，
   // 只保留已安装插件的上传与启停，不再出现“应用中心”这层控制入口。
   const sectionsForMode = sections.map((item) =>
@@ -389,8 +390,16 @@ export function AdminPage() {
     if (!hasPerm(["apps.manage", "apps.review"])) return
     let alive = true
     api<AppCenterMeta>("/plugins/app-center/meta")
-      .then((d) => alive && setAppMode(d.mode))
-      .catch(() => alive && setAppMode("client"))
+      .then((d) => {
+        if (!alive) return
+        setAppMode(d.mode)
+        setAppEdition(d.edition)
+      })
+      .catch(() => {
+        if (!alive) return
+        setAppMode("client")
+        setAppEdition("client")
+      })
     return () => {
       alive = false
     }
@@ -580,7 +589,7 @@ export function AdminPage() {
           ) : section === "interactions" ? (
             <OperationsSection />
           ) : section === "apps" ? (
-            <AppsSection mode={appMode} />
+            <AppsSection mode={appMode} edition={appEdition} />
           ) : section === "backups" ? (
             <BackupSection />
           ) : section === "mail-logs" ? (

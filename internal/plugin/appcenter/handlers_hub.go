@@ -17,7 +17,8 @@ import (
 func (s *service) hubCatalog(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {
 	settings := s.settings(runtime)
 	if !isHub(settings) {
-		plugin.Fail(w, http.StatusNotFound, "接口不存在")
+		// 路由始终挂载，只读模式下明确回 403，前端可提示「当前为只读模式」。
+		plugin.Fail(w, http.StatusForbidden, readOnlyMessage)
 		return
 	}
 	s.catalog(w, req, runtime)
@@ -26,7 +27,7 @@ func (s *service) hubCatalog(w http.ResponseWriter, req *http.Request, runtime *
 func (s *service) hubAppDetail(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {
 	settings := s.settings(runtime)
 	if !isHub(settings) {
-		plugin.Fail(w, http.StatusNotFound, "接口不存在")
+		plugin.Fail(w, http.StatusForbidden, readOnlyMessage)
 		return
 	}
 	s.appDetail(w, req, runtime)
@@ -207,7 +208,7 @@ func (s *service) hubDownload(w http.ResponseWriter, req *http.Request, runtime 
 		plugin.Fail(w, http.StatusNotFound, "下载地址不可用")
 		return
 	}
-	if !tideVersionCompatible(release.MinTideVersion, release.MaxTideVersion) {
+	if !tideVersionCompatible(hostVersion(runtime), release.MinTideVersion, release.MaxTideVersion) {
 		plugin.Fail(w, http.StatusConflict, "该版本与当前 Tide 版本不兼容")
 		return
 	}

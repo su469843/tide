@@ -156,10 +156,10 @@ func (s *service) createApp(w http.ResponseWriter, req *http.Request, runtime *p
 		return
 	}
 	app.OwnerID = user.ID
-	app.Status = AppPending
-	if input.Draft {
-		app.Status = AppDraft
-	}
+	// 新建应用一律先落为草稿；draft=false（保存并提交）时在同一个事务里
+	// 再走一次 submitForReview，保证 pending 状态只有一个入口，避免出现
+	// 「创建即 pending、却无法再 submit 也无法补充版本」的死状态。
+	app.Status = AppDraft
 	release.Status = VersionPending
 	err = db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&app).Error; err != nil {
@@ -168,6 +168,9 @@ func (s *service) createApp(w http.ResponseWriter, req *http.Request, runtime *p
 		release.AppID = app.ID
 		if err := tx.Create(&release).Error; err != nil {
 			return err
+		}
+		if !input.Draft {
+			return submitForReview(tx, app.ID)
 		}
 		return nil
 	})
@@ -274,6 +277,15 @@ func (s *service) createVersion(w http.ResponseWriter, req *http.Request, runtim
 	plugin.OK(w, s.appWithVersions(db, app.ID))
 }
 
+// submitForReview 把草稿/被拒应用送进待审队列，并清空上一轮审核痕迹。
+// 创建（保存并提交）与 /submit 共用这一处状态迁移，避免两条路径写出不一致的
+// pending 状态。
+func submitForReview(tx *gorm.DB, appID uint) error {
+	return tx.Model(&App{}).Where("id = ?", appID).Updates(map[string]any{
+		"status": AppPending, "review_note": "", "reviewed_by": 0, "reviewed_at": nil,
+	}).Error
+}
+
 func (s *service) submitApp(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {
 	if !isHub(s.settings(runtime)) {
 		plugin.Fail(w, http.StatusForbidden, "当前实例为只读应用目录")
@@ -287,7 +299,7 @@ func (s *service) submitApp(w http.ResponseWriter, req *http.Request, runtime *p
 	if !ok {
 		return
 	}
-	if app.Status != AppDraft && app.Status != AppRejected {
+	if app.Status != AppDraft && app.Status != AppRejected && app.Status != AppPending {
 		plugin.Fail(w, http.StatusConflict, "当前状态不可提交审核")
 		return
 	}
@@ -298,9 +310,12 @@ func (s *service) submitApp(w http.ResponseWriter, req *http.Request, runtime *p
 		plugin.Fail(w, http.StatusBadRequest, "请先添加待审版本")
 		return
 	}
-	if err := db.Model(&App{}).Where("id = ?", app.ID).Updates(map[string]any{
-		"status": AppPending, "review_note": "", "reviewed_by": 0, "reviewed_at": nil,
-	}).Error; err != nil {
+	if app.Status == AppPending {
+		// 已在待审队列：重复提交按幂等成功返回当前应用，而不是 409。
+		plugin.OK(w, s.appWithVersions(db, app.ID))
+		return
+	}
+	if err := submitForReview(db, app.ID); err != nil {
 		plugin.Fail(w, http.StatusInternalServerError, "提交审核失败")
 		return
 	}

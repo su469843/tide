@@ -240,3 +240,173 @@ func TestHubPaidAppInsufficientCoins(t *testing.T) {
 		t.Fatalf("buyer coins = %d, want unchanged 5", buyerAfter.Coins)
 	}
 }
+
+// TestHubDownloadChecksSiteVersion 覆盖 P4：下载兼容性必须按站点真实版本
+// （VERSION 注入的 0.30.0）判断，而不是应用中心插件自身的 0.13.6。
+func TestHubDownloadChecksSiteVersion(t *testing.T) {
+	db := testDB(t)
+	owner := testUser(t, db, "compat-owner", "member")
+	member := testUser(t, db, "compat-reader", "member")
+	svc := &service{cache: map[string]remoteCacheEntry{}}
+	if err := svc.ensureSchema(db); err != nil {
+		t.Fatal(err)
+	}
+	memberRT := testRuntime(t, db, member, ModeHub, defaultHubURL)
+
+	app := App{OwnerID: owner.ID, Slug: "compat-app", Kind: KindTheme, Name: "兼容性测试主题", Status: AppPublished}
+	if err := db.Create(&app).Error; err != nil {
+		t.Fatal(err)
+	}
+	releases := []AppVersion{
+		{Version: "1.0.0", MinTideVersion: "0.20.0", DownloadURL: "https://example.com/compat-1.0.0.zip"},
+		{Version: "1.1.0", MinTideVersion: "0.99.0", DownloadURL: "https://example.com/compat-1.1.0.zip"},
+		{Version: "1.2.0", DownloadURL: "https://example.com/compat-1.2.0.zip"},
+	}
+	for i := range releases {
+		releases[i].AppID = app.ID
+		releases[i].SHA256 = strings.Repeat("c", 64)
+		releases[i].Status = VersionPublished
+		if err := db.Create(&releases[i]).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 宿主 0.30.0，min=0.20.0：可下载。
+	if rec := request(t, svc, memberRT, http.MethodGet, "/apps/compat-app/download?version=1.0.0", nil); rec.Code != http.StatusFound {
+		t.Fatalf("min 0.20.0 download = %d %s", rec.Code, rec.Body.String())
+	}
+	// 宿主 0.30.0，min=0.99.0：不可下载。
+	if rec := request(t, svc, memberRT, http.MethodGet, "/apps/compat-app/download?version=1.1.0", nil); rec.Code != http.StatusConflict {
+		t.Fatalf("min 0.99.0 download = %d %s", rec.Code, rec.Body.String())
+	}
+	// 空范围：永远可下载。
+	if rec := request(t, svc, memberRT, http.MethodGet, "/apps/compat-app/download?version=1.2.0", nil); rec.Code != http.StatusFound {
+		t.Fatalf("unbounded download = %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 边界包含：宿主正好 0.20.0 时 min=0.20.0 仍兼容。
+	lowerRT := testRuntime(t, db, member, ModeHub, defaultHubURL)
+	lowerRT.AppVersion = "0.20.0"
+	if rec := request(t, svc, lowerRT, http.MethodGet, "/apps/compat-app/download?version=1.0.0", nil); rec.Code != http.StatusFound {
+		t.Fatalf("host 0.20.0 download = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestHubAdminRoutesSurviveClientMode 覆盖 P5：管理接口始终挂载，client 模式
+// 下返回 403 当前为只读模式而不是 404；设置入口保留为切回 hub 的唯一出口。
+func TestHubAdminRoutesSurviveClientMode(t *testing.T) {
+	db := testDB(t)
+	admin := testUser(t, db, "switch-admin", "admin")
+	svc := &service{cache: map[string]remoteCacheEntry{}}
+	if err := svc.ensureSchema(db); err != nil {
+		t.Fatal(err)
+	}
+	hubRT := testRuntime(t, db, admin, ModeHub, "https://hub.invalid")
+
+	// hub 模式：管理接口正常。
+	if rec := request(t, svc, hubRT, http.MethodGet, "/admin/overview", nil); rec.Code != http.StatusOK {
+		t.Fatalf("hub overview = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := request(t, svc, hubRT, http.MethodGet, "/admin/settings", nil); rec.Code != http.StatusOK {
+		t.Fatalf("hub settings = %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 后台把实例切成 client（只读镜像）。
+	responseData(t, request(t, svc, hubRT, http.MethodPut, "/admin/settings", map[string]any{
+		"mode": ModeClient, "hubUrl": "https://hub.invalid", "cacheMinutes": 10,
+	}))
+	clientRT := runtimeFromDB(t, db, admin)
+	if mode := clientRT.Settings[ConfigMode]; mode != ModeClient {
+		t.Fatalf("stored mode = %v, want client", mode)
+	}
+
+	// 管理接口仍然存在：403 + 只读文案，而不是 404。
+	for _, path := range []string{"/admin/overview", "/admin/extensions", "/admin/developers", "/admin/apps"} {
+		rec := request(t, svc, clientRT, http.MethodGet, path, nil)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("client GET %s = %d %s", path, rec.Code, rec.Body.String())
+		}
+		if message := responseError(t, rec); message != readOnlyMessage {
+			t.Fatalf("client GET %s error = %q, want %q", path, message, readOnlyMessage)
+		}
+	}
+	if rec := request(t, svc, clientRT, http.MethodGet, "/hub/catalog", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("client hub catalog = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := request(t, svc, clientRT, http.MethodGet, "/catalog", nil); rec.Code == http.StatusNotFound || rec.Code == http.StatusForbidden {
+		t.Fatalf("client catalog should stay routable, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 设置入口在只读模式下仍可读写，管理员才能把实例改回 hub。
+	if rec := request(t, svc, clientRT, http.MethodGet, "/admin/settings", nil); rec.Code != http.StatusOK {
+		t.Fatalf("client settings read = %d %s", rec.Code, rec.Body.String())
+	}
+	responseData(t, request(t, svc, clientRT, http.MethodPut, "/admin/settings", map[string]any{
+		"mode": ModeHub, "hubUrl": "https://hub.invalid", "cacheMinutes": 10,
+	}))
+	backRT := runtimeFromDB(t, db, admin)
+	if rec := request(t, svc, backRT, http.MethodGet, "/admin/overview", nil); rec.Code != http.StatusOK {
+		t.Fatalf("back to hub overview = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestCreateAppDraftAndSubmitStateMachine 覆盖 P6：创建只产出草稿
+// （draft=false 也走同一 submit 迁移），已有待审版本时重复 submit 幂等 200。
+func TestCreateAppDraftAndSubmitStateMachine(t *testing.T) {
+	db := testDB(t)
+	owner := testUser(t, db, "state-owner", "member")
+	svc := &service{cache: map[string]remoteCacheEntry{}}
+	if err := svc.ensureSchema(db); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&Developer{
+		UserID: owner.ID, DisplayName: "状态机工坊", RealName: "王五",
+		Contact: "state@example.com", Experience: "用于验证创建与提交状态机的开发者经历说明。",
+		Status: DeveloperApproved,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	rt := testRuntime(t, db, owner, ModeHub, defaultHubURL)
+
+	newApp := func(slug string, draft bool) map[string]any {
+		return map[string]any{
+			"name": "状态机测试应用", "slug": slug, "kind": KindTheme,
+			"summary":     "用于验证创建与提交状态机的测试摘要。",
+			"description": "这是用于验证应用创建、草稿保存与提交审核状态机的完整说明文本。",
+			"license":     "MIT", "version": "1.0.0",
+			"downloadUrl": "https://example.com/" + slug + ".zip",
+			"sha256":      strings.Repeat("d", 64), "changelog": "首个版本。",
+			"draft": draft,
+		}
+	}
+
+	// 保存草稿：只产出 draft，不进入待审。
+	data := responseData(t, request(t, svc, rt, http.MethodPost, "/apps", newApp("state-draft", true)))
+	if data["status"] != AppDraft {
+		t.Fatalf("draft create status = %v, want draft", data["status"])
+	}
+	draftID := uint(data["id"].(float64))
+
+	// 草稿提交审核：进入 pending。
+	data = responseData(t, request(t, svc, rt, http.MethodPost, fmt.Sprintf("/apps/%d/submit", draftID), map[string]any{}))
+	if data["status"] != AppPending {
+		t.Fatalf("submit status = %v, want pending", data["status"])
+	}
+	// 已有待审版本时重复提交：幂等 200，而不是 409。
+	data = responseData(t, request(t, svc, rt, http.MethodPost, fmt.Sprintf("/apps/%d/submit", draftID), map[string]any{}))
+	if data["status"] != AppPending {
+		t.Fatalf("repeat submit status = %v, want pending", data["status"])
+	}
+
+	// 创建并提交（draft=false）：走同一 submit 迁移，状态为 pending。
+	data = responseData(t, request(t, svc, rt, http.MethodPost, "/apps", newApp("state-direct", false)))
+	if data["status"] != AppPending {
+		t.Fatalf("direct create status = %v, want pending", data["status"])
+	}
+	directID := uint(data["id"].(float64))
+	// 状态机一致：再 submit 一次不会 409。
+	data = responseData(t, request(t, svc, rt, http.MethodPost, fmt.Sprintf("/apps/%d/submit", directID), map[string]any{}))
+	if data["status"] != AppPending {
+		t.Fatalf("direct repeat submit status = %v, want pending", data["status"])
+	}
+}

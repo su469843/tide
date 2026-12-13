@@ -399,6 +399,7 @@ export interface AppCenterRuntime {
 }
 
 export interface AppCenterMeta {
+  edition?: "client" | "hub"
   mode: "client" | "hub"
   hubUrl: string
   hub: boolean

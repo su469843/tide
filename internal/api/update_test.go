@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/hk0/tide/internal/plugin"
 )
 
 func TestFetchLatestReleaseParsesResponse(t *testing.T) {
@@ -271,6 +273,10 @@ func TestSetAppVersionTrimsAndIgnoresEmpty(t *testing.T) {
 	SetAppVersion(" 1.2.3\n")
 	if appVersion != "1.2.3" {
 		t.Fatalf("appVersion = %q, want 1.2.3", appVersion)
+	}
+	// 站点版本还要同步给插件注册表，应用中心才能按真实版本判断兼容性。
+	if got := plugin.HostVersion(); got != "1.2.3" {
+		t.Fatalf("plugin.HostVersion = %q, want 1.2.3", got)
 	}
 
 	SetAppVersion("   ")

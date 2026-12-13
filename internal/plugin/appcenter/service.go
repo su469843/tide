@@ -29,6 +29,11 @@ const (
 	ConfigCacheMinutes      = "cacheMinutes"
 	ConfigCommissionPercent = "commissionPercent"
 
+	// readOnlyMessage 是实例运行在只读（client）模式时拒绝 Hub 专属写操作的
+	// 统一错误文案。路由仍然存在，返回 403 而不是 404，前端据此区分
+	// 「不支持」与「路由不存在」。
+	readOnlyMessage = "当前为只读模式"
+
 	defaultHubURL            = "https://bbs.hk0.cc"
 	defaultCacheMinutes      = 10
 	defaultCommissionPercent = 20
@@ -105,11 +110,11 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 	r.Get("/me", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.me(w, req, runtime) }))
 	r.Get("/me/apps", s.memberOnly(runtime, func(w http.ResponseWriter, req *http.Request) { s.myApps(w, req, runtime) }))
 
-	// 发布、审核、分发设置与 Hub 目录接口只属于官方构建。客户端构建里
-	// isHub 恒为 false，这些路由的实现在编译期就不在二进制中。
-	if isHub(s.settings(runtime)) {
-		s.mountHubRoutes(r, runtime)
-	}
+	// 发布、审核、分发设置与 Hub 目录接口始终挂载：mode 只是运行期配置，
+	// 若按 mode 决定是否挂载，管理员把实例切成 client 后就再也访问不到
+	// /admin/settings 改回 hub。只读限制改在 handler 内部判断并返回 403。
+	// 客户端构建（无 tidehub 标签）里这些实现不存在，路由也一并缺席。
+	s.mountHubRoutes(r, runtime)
 
 	return r
 }

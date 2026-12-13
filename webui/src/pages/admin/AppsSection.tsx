@@ -57,9 +57,11 @@ const DEV_STATUS: Record<string, { label: string; tone: string }> = {
   revoked: { label: "已撤销", tone: "text-destructive" },
 }
 
-export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
+export function AppsSection({ mode, edition }: { mode: AppCenterMeta["mode"] | null; edition: AppCenterMeta["edition"] | null }) {
   const { user, refreshSite } = useApp()
   const isHub = mode === "hub"
+  // 官方 hub 二进制里始终显示设置入口，即使实例被误切成只读，也能在后台切回。
+  const canConfigure = isHub || edition === "hub"
   const toast = useToast()
   const canManage = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("apps.manage"))
   const canReview = !!user && (user.role === "admin" || !!user.permissions?.includes("*") || !!user.permissions?.includes("apps.review"))
@@ -74,7 +76,7 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
   const [tab, setTab] = useState(showReview ? "review" : canManage ? "plugins" : "review")
 
   async function load() {
-    if (mode === "client") {
+    if (mode === "client" && !canConfigure) {
       setLoading(false)
       return
     }
@@ -147,16 +149,16 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
     }
   }
 
-  const fallbackTab = canManage ? (isHub ? "settings" : "plugins") : "review"
+  const fallbackTab = canManage ? (canConfigure ? "settings" : "plugins") : "review"
   const activeTab =
     !showReview && (tab === "review" || tab === "apps" || tab === "developers")
       ? fallbackTab
-      : tab === "settings" && !isHub
+      : tab === "settings" && !canConfigure
         ? (canManage ? "plugins" : "review")
         : tab
 
   // 自建实例没有发布、审核与分发控制权，后台只保留插件管理。
-  if (mode === "client") return <PluginsSection />
+  if (mode === "client" && !canConfigure) return <PluginsSection />
 
   if (loading && !overview) return <Spinner />
 
@@ -183,7 +185,7 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
             {showReview && <TabsTrigger value="apps" className="shrink-0 gap-1.5"><Store className="size-3.5" /> 应用库</TabsTrigger>}
             {showReview && <TabsTrigger value="developers" className="shrink-0 gap-1.5"><BadgeCheck className="size-3.5" /> 开发者认证</TabsTrigger>}
             {canManage && <TabsTrigger value="plugins" className="shrink-0 gap-1.5"><Boxes className="size-3.5" /> 已安装插件</TabsTrigger>}
-            {isHub && canManage && <TabsTrigger value="settings" className="shrink-0 gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
+            {canConfigure && canManage && <TabsTrigger value="settings" className="shrink-0 gap-1.5"><Settings2 className="size-3.5" /> 设置</TabsTrigger>}
           </TabsList>
         </div>
 
@@ -316,7 +318,7 @@ export function AppsSection({ mode }: { mode: AppCenterMeta["mode"] | null }) {
           </TabsContent>
         )}
 
-        {isHub && canManage && settings && (
+        {canConfigure && canManage && settings && (
           <TabsContent value="settings">
             <form onSubmit={saveSettings} className="w-full min-w-0 max-w-xl space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
               <div className="space-y-2">

@@ -4,7 +4,6 @@ package appcenter
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 )
 
@@ -113,41 +112,4 @@ func validateNewApp(input appRequest) (App, AppVersion, error) {
 		return App{}, AppVersion{}, err
 	}
 	return app, release, nil
-}
-
-func compareVersion(a, b string) int {
-	partsA := versionNumbers(a)
-	partsB := versionNumbers(b)
-	for i := 0; i < 3; i++ {
-		if partsA[i] < partsB[i] {
-			return -1
-		}
-		if partsA[i] > partsB[i] {
-			return 1
-		}
-	}
-	return 0
-}
-
-func versionNumbers(value string) [3]int {
-	value = strings.SplitN(value, "-", 2)[0]
-	value = strings.SplitN(value, "+", 2)[0]
-	parts := strings.Split(value, ".")
-	var out [3]int
-	for i := 0; i < len(parts) && i < 3; i++ {
-		out[i], _ = strconv.Atoi(parts[i])
-	}
-	return out
-}
-
-// tideVersionCompatible reports whether the running Tide version satisfies the
-// declared [min, max] range. Empty bounds are treated as open.
-func tideVersionCompatible(min, max string) bool {
-	if min != "" && compareVersion(Version, min) < 0 {
-		return false
-	}
-	if max != "" && compareVersion(Version, max) > 0 {
-		return false
-	}
-	return true
 }

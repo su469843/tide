@@ -23,9 +23,12 @@ import (
 var appVersion = "0.0.0-dev"
 
 // SetAppVersion 注入站点版本号；空白值会被忽略，保留占位版本以便排查注入遗漏。
+// 同时同步给插件注册表：插件不能 import api，需要靠 plugin.HostVersion 拿到
+// 站点真实版本（例如应用中心判断 minTideVersion 兼容性）。
 func SetAppVersion(v string) {
 	if v = strings.TrimSpace(v); v != "" {
 		appVersion = v
+		plugin.SetHostVersion(appVersion)
 	}
 }
 
