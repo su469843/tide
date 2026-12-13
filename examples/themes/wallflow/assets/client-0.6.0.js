@@ -20,6 +20,31 @@
 
   const thumb = (url) => (url ? url + (url.includes("?") ? "&" : "?") + "w=720" : "")
 
+  // 图片渐入 + 加载前占位，降低首屏与追加时的布局抖动。
+  function prepareImage(img) {
+    if (!img || img.dataset.wallflowReady) return
+    img.dataset.wallflowReady = "1"
+    const done = () => {
+      img.classList.add("is-loaded")
+      img.classList.remove("is-pending")
+    }
+    const fail = () => {
+      img.classList.remove("is-pending")
+      img.closest(".image-card")?.classList.add("is-broken")
+    }
+    if (img.complete && img.naturalWidth > 0) {
+      done()
+      return
+    }
+    img.classList.add("is-pending")
+    img.addEventListener("load", done, { once: true })
+    img.addEventListener("error", fail, { once: true })
+  }
+
+  function prepareAllImages(root) {
+    root.querySelectorAll("img.image-card-cover").forEach(prepareImage)
+  }
+
   function params(nextPage) {
     const qs = new URLSearchParams(window.location.search)
     qs.set("page", String(nextPage))
@@ -45,6 +70,7 @@
       img.alt = ""
       img.src = thumb(cover)
       a.appendChild(img)
+      prepareImage(img)
     } else {
       const empty = document.createElement("span")
       empty.className = "image-card-empty"
@@ -133,6 +159,7 @@
       }
       loaded += appended
       hidePager()
+      prepareAllImages(feed)
       if (!items.length || items.length < 15 || (total && loaded >= total)) {
         done = true
         sentinel?.classList.add("is-done")
@@ -176,12 +203,19 @@
       if (id) seen.add(id)
     })
     done = false
+    prepareAllImages(feed)
     buildColumns(feed)
     hidePager()
 
-    sentinel = document.createElement("div")
+    sentinel = document.createElement("button")
+    sentinel.type = "button"
     sentinel.className = "wallflow-sentinel"
     sentinel.textContent = "继续下滑加载更多"
+    sentinel.addEventListener("click", () => {
+      if (done) return
+      sentinel.textContent = "继续下滑加载更多"
+      void loadMore()
+    })
     feed.parentElement?.appendChild(sentinel)
 
     userScrolled = false
@@ -189,7 +223,10 @@
       userScrolled = true
     }
     window.addEventListener("scroll", scrollHandler, { passive: true })
-    if (!("IntersectionObserver" in window)) return
+    if (!("IntersectionObserver" in window)) {
+      sentinel.textContent = "点击加载更多"
+      return
+    }
     observer = new IntersectionObserver(
       (entries) => {
         if (userScrolled && entries.some((entry) => entry.isIntersecting)) void loadMore()

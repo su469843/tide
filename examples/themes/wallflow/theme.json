@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
-  "description": "纯白背景的简约壁纸流：图片瀑布流，浅绿点缀，手机两列、桌面多列。",
+  "description": "纯白简约的壁纸瀑布流：图片渐入、无限加载、手机两列、桌面多列。",
   "radius": "1rem",
   "tokens": {
     "light": {
@@ -57,7 +57,7 @@
     }
   },
   "css": "theme.css",
-  "preview": "preview-oneline.jpg",
+  "preview": "preview-v06.jpg",
   "settings": [
     {
       "key": "feed-layout",
@@ -128,5 +128,5 @@
       "max": 18
     }
   ],
-  "client": "assets/client-0.5.5.js"
+  "client": "assets/client-0.6.0.js"
 }

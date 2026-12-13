@@ -165,3 +165,71 @@ html[data-theme="wallflow"] body:has(.image-feed) div.flex.items-center.justify-
 html[data-theme="wallflow"] body.wallflow-home div.flex.items-center.justify-center.gap-3.pt-2:has(button[aria-label="上一页"]) {
   display: none;
 }
+
+/* 0.6.0：图片渐入、加载占位与信息区整理 */
+html[data-theme="wallflow"] .image-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+html[data-theme="wallflow"] body.wallflow-home .image-card-cover {
+  opacity: 0;
+  transition: opacity 320ms ease, transform 480ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+html[data-theme="wallflow"] body.wallflow-home .image-card-cover.is-loaded {
+  opacity: 1;
+}
+
+html[data-theme="wallflow"] .image-card-cover.is-pending {
+  aspect-ratio: 3 / 4;
+  background: linear-gradient(135deg, #f2f8f5, #e7f1ec);
+}
+
+html[data-theme="wallflow"] .image-card.is-broken .image-card-cover {
+  display: none;
+}
+
+html[data-theme="wallflow"] .image-card.is-broken::after {
+  content: "图片加载失败";
+  display: grid;
+  min-height: 9rem;
+  place-items: center;
+  color: #9aaca4;
+  font-size: 12px;
+}
+
+/* 标题与 meta 分成两行，避免长标题与作者信息重叠 */
+html[data-theme="wallflow"] .image-card-title {
+  inset-inline: 0.7rem;
+  bottom: 0.55rem;
+}
+
+html[data-theme="wallflow"] .image-card-meta {
+  left: 0.7rem;
+  right: auto;
+  bottom: 2.15rem;
+  max-width: calc(100% - 1.4rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 底部哨兵按钮化，可点击重试 */
+html[data-theme="wallflow"] .wallflow-sentinel {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+html[data-theme="wallflow"] .wallflow-sentinel.is-done {
+  cursor: default;
+}
+
+/* 底部 dock 与顶栏统一为白玻璃，不侵入后台 */
+html[data-theme="wallflow"] body:not(.wallflow-home) header {
+  background: color-mix(in srgb, #ffffff 88%, transparent);
+}
