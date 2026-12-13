@@ -14,11 +14,12 @@ import { cn } from "@/lib/utils"
 
 const SIZE = 15
 
-function topicPath(q: string, tag: string, category: string, sort: string, page: number) {
+function topicPath(q: string, tag: string, category: string, sort: string, page: number, categories = "") {
   const qs = new URLSearchParams({ sort, page: String(page), size: String(SIZE) })
   if (q) qs.set("q", q)
   if (tag) qs.set("tag", tag)
   if (category) qs.set("category", category)
+  else if (categories) qs.set("categories", categories)
   return `/topics?${qs.toString()}`
 }
 
@@ -43,6 +44,7 @@ const prefetch =
 
 export function HomePage() {
   const { site, user } = useApp()
+  const themeCategories = String(site?.activeTheme?.config?.categories || "")
   const [params, setParams] = useSearchParams()
   const q = params.get("q") || ""
   const tag = params.get("tag") || ""
@@ -56,7 +58,7 @@ export function HomePage() {
   useEffect(() => {
     let alive = true
     setLoading(true)
-    const path = topicPath(q, tag, category, sort, page)
+    const path = topicPath(q, tag, category, sort, page, themeCategories)
     const usePrefetch = !!prefetch && path === prefetch.path && !prefetch.topicsUsed
     const controller = new AbortController()
     const request = usePrefetch ? prefetch!.topics : api<Paged<Topic>>(path, { signal: controller.signal })
@@ -75,7 +77,7 @@ export function HomePage() {
       alive = false
       controller.abort()
     }
-  }, [q, tag, category, sort, page])
+  }, [q, tag, category, sort, page, themeCategories])
 
   useEffect(() => {
     let alive = true

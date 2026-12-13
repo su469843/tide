@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, Check, Loader2, Palette, RefreshCw, Settings2, Trash2, Upload } from "lucide-react"
 import { api } from "@/lib/api"
-import type { ThemeCatalogResponse, ThemeDefinition, ThemeSetting } from "@/lib/types"
+import type { Category, ThemeCatalogResponse, ThemeDefinition, ThemeSetting } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Button } from "@/components/ui/button"
@@ -23,10 +23,12 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
   const [saving, setSaving] = useState("")
   const [uploading, setUploading] = useState(false)
   const [removing, setRemoving] = useState("")
+  const [categories, setCategories] = useState<Category[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     api<ThemeCatalogResponse>("/admin/themes").then(setData).catch((e) => toast.error(e.message || "加载主题失败"))
+    api<{ items: Category[] }>("/categories").then((d) => setCategories(d.items || [])).catch(() => setCategories([]))
   }, [])
 
   function applyInstall(result: { theme: ThemeDefinition; catalog: ThemeCatalogResponse; errors?: string[] }) {
@@ -243,6 +245,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                       <ThemeSettingField
                         key={setting.key}
                         setting={setting}
+                        categories={categories}
                         value={config[setting.key] ?? setting.default}
                         disabled={saving !== ""}
                         onCommit={(value) => save({ themeId: theme.id, config: { ...config, [setting.key]: value } }, `${theme.id}-${setting.key}`)}
@@ -275,11 +278,13 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
 
 function ThemeSettingField({
   setting,
+  categories,
   value,
   disabled,
   onCommit,
 }: {
   setting: ThemeSetting
+  categories: Category[]
   value: string | number | boolean | undefined
   disabled: boolean
   onCommit: (value: string | number | boolean) => void
@@ -320,6 +325,29 @@ function ThemeSettingField({
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
+      ) : setting.type === "categories" ? (
+        <div className="flex max-h-32 flex-wrap gap-x-3 gap-y-1.5 overflow-y-auto rounded-md border border-input p-2">
+          {categories.map((category) => {
+            const chosen = String(value ?? "").split(",").filter(Boolean)
+            const checked = chosen.includes(category.slug)
+            return (
+              <label key={category.id} className="inline-flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={disabled}
+                  className="size-3.5 accent-[var(--primary)]"
+                  onChange={() => {
+                    const next = checked ? chosen.filter((slug) => slug !== category.slug) : [...chosen, category.slug]
+                    onCommit(next.join(","))
+                  }}
+                />
+                {category.name}
+              </label>
+            )
+          })}
+          {categories.length === 0 && <span className="text-xs text-muted-foreground">暂无版块</span>}
+        </div>
       ) : (
         <input
           type={setting.type === "color" ? "color" : "text"}

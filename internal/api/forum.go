@@ -187,6 +187,16 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	tx := db.Model(&store.Topic{}).Where("topics.deleted = ?", false)
 	if category != "" {
 		tx = tx.Where("topics.category_id = (SELECT id FROM categories WHERE slug = ?)", category)
+	} else if raw := strings.TrimSpace(r.URL.Query().Get("categories")); raw != "" {
+		slugs := make([]string, 0, 8)
+		for _, part := range strings.Split(raw, ",") {
+			if slug := strings.TrimSpace(part); slug != "" {
+				slugs = append(slugs, slug)
+			}
+		}
+		if len(slugs) > 0 {
+			tx = tx.Where("topics.category_id IN (SELECT id FROM categories WHERE slug IN ?)", slugs)
+		}
 	}
 	if authorID != "" {
 		if id, valid := strconvUint(authorID); valid {

@@ -52,6 +52,7 @@
     { "key": "gap", "label": "卡片间距", "type": "number", "default": 12, "min": 8, "max": 28 },
     { "key": "show-cover", "label": "显示封面", "type": "switch", "default": true },
     { "key": "tone", "label": "色调", "type": "color", "default": "#aabbcc" },
+    { "key": "categories", "label": "限定版块", "type": "categories", "default": "" },
     { "key": "layout", "label": "布局", "type": "select", "default": "flow",
       "options": [{ "value": "flow", "label": "瀑布流" }, { "value": "list", "label": "单列" }] }
   ]

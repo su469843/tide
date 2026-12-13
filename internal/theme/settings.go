@@ -12,11 +12,12 @@ import (
 type SettingType string
 
 const (
-	SettingNumber SettingType = "number"
-	SettingSelect SettingType = "select"
-	SettingSwitch SettingType = "switch"
-	SettingColor  SettingType = "color"
-	SettingText   SettingType = "text"
+	SettingNumber     SettingType = "number"
+	SettingSelect     SettingType = "select"
+	SettingSwitch     SettingType = "switch"
+	SettingColor      SettingType = "color"
+	SettingText       SettingType = "text"
+	SettingCategories SettingType = "categories"
 )
 
 // SettingOption is one choice of a select setting.
@@ -134,6 +135,10 @@ func normalizeSetting(item Setting) (Setting, error) {
 		}
 		item.Default = value
 		item.Min, item.Max, item.Options = nil, nil, nil
+	case SettingCategories:
+		value, _ := item.Default.(string)
+		item.Default = cleanCategorySlugs(value)
+		item.Min, item.Max, item.Options = nil, nil, nil
 	default:
 		return Setting{}, fmt.Errorf("主题设置 %s 的类型不支持：%s", item.Key, item.Type)
 	}
@@ -189,6 +194,14 @@ func normalizeSettingValue(item Setting, value any) any {
 			return fallback
 		}
 		return next
+	case SettingCategories:
+		fallback, _ := item.Default.(string)
+		next, _ := value.(string)
+		cleaned := cleanCategorySlugs(next)
+		if cleaned == "" && strings.TrimSpace(next) != "" {
+			return fallback
+		}
+		return cleaned
 	}
 	return item.Default
 }
@@ -224,4 +237,24 @@ func toFloat(value any) (float64, bool) {
 		return parsed, true
 	}
 	return 0, false
+}
+
+var categorySlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+
+// cleanCategorySlugs keeps at most 20 unique category slugs in input order.
+func cleanCategorySlugs(raw string) string {
+	seen := make(map[string]bool)
+	out := make([]string, 0, 4)
+	for _, part := range strings.Split(raw, ",") {
+		slug := strings.ToLower(strings.TrimSpace(part))
+		if slug == "" || seen[slug] || !categorySlugPattern.MatchString(slug) {
+			continue
+		}
+		seen[slug] = true
+		out = append(out, slug)
+		if len(out) == 20 {
+			break
+		}
+	}
+	return strings.Join(out, ",")
 }

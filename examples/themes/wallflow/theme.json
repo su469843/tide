@@ -77,6 +77,13 @@
       "help": "图片流以封面为主，手机两列"
     },
     {
+      "key": "categories",
+      "label": "限定版块",
+      "type": "categories",
+      "default": "",
+      "help": "不选则显示全部版块"
+    },
+    {
       "key": "columns",
       "label": "PC 列数",
       "type": "number",

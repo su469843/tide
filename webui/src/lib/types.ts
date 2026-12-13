@@ -153,7 +153,7 @@ export interface ActiveTheme {
 export interface ThemeSetting {
   key: string
   label: string
-  type: "number" | "select" | "switch" | "color" | "text"
+  type: "number" | "select" | "switch" | "color" | "text" | "categories"
   default: string | number | boolean
   min?: number
   max?: number
