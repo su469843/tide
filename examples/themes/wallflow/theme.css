@@ -1021,3 +1021,25 @@ html[data-theme="wallflow"] .wallflow-chip.is-active {
     order: -1;
   }
 }
+
+/* 0.14.0：卡片信息按主题设置显示 */
+html[data-theme="wallflow"] .image-card-title[hidden],
+html[data-theme="wallflow"] .image-card-meta[hidden] {
+  display: none !important;
+}
+
+html[data-theme="wallflow"] .image-card.no-title:hover .image-card-shade {
+  background: linear-gradient(to top, rgb(0 0 0 / 0.42), transparent 42%);
+}
+
+html[data-theme="wallflow"] .image-card:not(.no-title) .image-card-meta {
+  bottom: 2.15rem;
+}
+
+html[data-theme="wallflow"] .image-card.no-title .image-card-meta {
+  bottom: 0.55rem;
+  left: 0.7rem;
+  right: auto;
+  color: rgb(255 255 255 / 0.82);
+  font-size: 11px;
+}

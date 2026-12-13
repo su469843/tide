@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -126,7 +126,26 @@
       "default": 13,
       "min": 11,
       "max": 18
+    },
+    {
+      "key": "show-views",
+      "label": "显示浏览量",
+      "type": "switch",
+      "default": true
+    },
+    {
+      "key": "show-author",
+      "label": "显示作者",
+      "type": "switch",
+      "default": false
+    },
+    {
+      "key": "show-title",
+      "label": "显示标题",
+      "type": "switch",
+      "default": false,
+      "help": "关闭后卡片只显示图片"
     }
   ],
-  "client": "assets/client-0.13.0.js"
+  "client": "assets/client-0.14.0.js"
 }

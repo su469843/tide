@@ -11,7 +11,14 @@ export function ImageFeed({ topics }: { topics: Topic[] }) {
         const cover = topic.cover ? thumbUrl(topic.cover, 720) : ""
         const ratio = [0.72, 1.15, 0.86, 1.35, 0.8, 1.05][index % 6]
         return (
-          <Link key={topic.id} to={topicPath(topic.id)} className="image-card">
+          <Link
+            key={topic.id}
+            to={topicPath(topic.id)}
+            className="image-card"
+            data-views={topic.views || 0}
+            data-author={displayName(topic.user)}
+            title={topic.title}
+          >
             {cover ? (
               <img src={cover} alt="" loading="lazy" decoding="async" className="image-card-cover" />
             ) : (
