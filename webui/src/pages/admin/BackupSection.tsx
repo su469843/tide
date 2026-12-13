@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/Spinner"
+import { timeAgo } from "@/lib/format"
 import { useToast } from "@/components/Toast"
 
 function formatBytes(n: number): string {
@@ -248,6 +249,7 @@ export function BackupSection() {
                   min={1}
                   max={720}
                   inputMode="numeric"
+                  autoFocus
                   value={draft?.intervalHours ?? ""}
                   disabled={savingSchedule}
                   onChange={(e) => draft && setDraft({ ...draft, intervalHours: e.target.value })}
@@ -364,7 +366,7 @@ export function BackupSection() {
                       </Badge>
                     )}
                   </div>
-                  <span className="text-xs tabular-nums text-muted-foreground">{formatTime(b.createdAt)}</span>
+                  <span className="truncate text-xs tabular-nums text-muted-foreground" title={formatTime(b.createdAt)}>{timeAgo(b.createdAt)}</span>
                   <span className="text-xs tabular-nums text-muted-foreground">{formatBytes(b.size)}</span>
                   <div className="flex items-center justify-end gap-1.5">
                     <Button
@@ -408,7 +410,7 @@ export function BackupSection() {
                   <div className="min-w-0">
                     <p className="truncate font-mono text-[12px]">{b.name}</p>
                     <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
-                      {formatTime(b.createdAt)} · {formatBytes(b.size)}
+                      {timeAgo(b.createdAt)} · {formatBytes(b.size)}
                     </p>
                   </div>
                   {b.uploadsIncluded && (
