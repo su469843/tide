@@ -316,7 +316,7 @@ func trackAudit(db *gorm.DB, actorID uint, action, targetType string, targetID u
 		return
 	}
 	_ = db.Create(&store.AuditLog{
-		ActorID: actorID, Action: action, TargetType: targetType,
+		ActorID: store.PtrUint(actorID), Action: action, TargetType: targetType,
 		TargetID: targetID, Detail: text(detail, 500),
 	}).Error
 }

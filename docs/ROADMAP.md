@@ -55,4 +55,6 @@
 - [x] 持续集成：`.gitea/workflows/ci.yml` 在前端构建后跑 gofmt、tests 与 `tsc -b`，与 `make check` 同源。
 - [x] 路由清单自动生成与文档对账：`make api-routes` 产出 `docs/API_ROUTES.md`，测试校验其与真实路由一致、`docs/API.md` 引用的路径都存在；比手写 OpenAPI 更轻，仍是接口真值。
 - [x] 插件契约简化：取消 `apiVersion` 分代与弃用机制，改为单一稳定接口（只增不改），与 Typecho 模型一致。
+- [x] 事件钩子与受控发币：`user.registered` / `post.after_create` / `checkin.after` + `tide.grantCoins`（额度、审计），配套「新人礼包」示例。
+- [x] 行为验证体验与抗滥用：挑战/校验限流、倒计时、过期刷新、失败换图与移动端适配。
 - [ ] 完整 OpenAPI 3.1 描述（请求/响应 schema，可导入 Apifox/Postman）；届时以 `docs/API_ROUTES.md` 的路径集合为底。

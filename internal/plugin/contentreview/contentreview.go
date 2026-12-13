@@ -481,7 +481,7 @@ func audit(runtime *plugin.Context, action, detail string) {
 		return
 	}
 	entry := store.AuditLog{
-		ActorID: runtime.User.ID, Action: action, TargetType: "plugin",
+		ActorID: store.PtrUint(runtime.User.ID), Action: action, TargetType: "plugin",
 		Detail: detail, CreatedAt: time.Now(),
 	}
 	_ = runtime.DB.Create(&entry).Error

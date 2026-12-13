@@ -540,7 +540,7 @@ func (s *Server) notify(base string, userID, actorID uint, typ string, topicID, 
 
 func (s *Server) audit(actorID uint, action, targetType string, targetID uint, detail string) {
 	s.DB().Create(&store.AuditLog{
-		ActorID: actorID, Action: action, TargetType: targetType,
+		ActorID: store.PtrUint(actorID), Action: action, TargetType: targetType,
 		TargetID: targetID, Detail: detail, CreatedAt: time.Now(),
 	})
 }

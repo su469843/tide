@@ -261,6 +261,10 @@ func captchaReasonText(reason string) string {
 		return "轨迹异常，请重新拖动"
 	case "mismatch":
 		return "答案不正确"
+	case "count":
+		return "请按提示完成全部点选"
+	case "no_id":
+		return "验证已失效，请刷新重试"
 	default:
 		return "验证未通过，请重试"
 	}

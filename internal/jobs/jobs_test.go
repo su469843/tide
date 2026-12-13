@@ -71,8 +71,8 @@ func TestPurgeSoftDeletedRespectsRetention(t *testing.T) {
 func TestPruneAuditLogs(t *testing.T) {
 	db := newDB(t)
 	old := time.Now().AddDate(0, 0, -400)
-	db.Create(&store.AuditLog{ActorID: 1, Action: "x", CreatedAt: old})
-	db.Create(&store.AuditLog{ActorID: 1, Action: "y", CreatedAt: time.Now()})
+	db.Create(&store.AuditLog{ActorID: store.PtrUint(1), Action: "x", CreatedAt: old})
+	db.Create(&store.AuditLog{ActorID: store.PtrUint(1), Action: "y", CreatedAt: time.Now()})
 	n, err := PruneAuditLogs(db, 365)
 	if err != nil || n != 1 {
 		t.Fatalf("expected 1 pruned, got %d err=%v", n, err)

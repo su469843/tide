@@ -26,11 +26,41 @@ const (
 	HookMailRender = "mail.render"
 	// HookContentLinkActions runs after body rendering and before link rewriting.
 	HookContentLinkActions = "content.link_actions"
+	// HookUserRegistered runs after a new account is created.
+	HookUserRegistered = "user.registered"
+	// HookPostAfterCreate runs after a reply has been persisted.
+	HookPostAfterCreate = "post.after_create"
+	// HookCheckinAfter runs after a successful daily check-in.
+	HookCheckinAfter = "checkin.after"
 	// HookSchedule wakes a plugin on its declared interval. Plugins that need
 	// periodic work (digests, off-site backup pushes, sync) use this instead of
 	// asking the host for a cron entry.
 	HookSchedule = "schedule"
 )
+
+// UserRegisteredPayload is the payload for HookUserRegistered.
+type UserRegisteredPayload struct {
+	UserID   uint   `json:"userId"`
+	Username string `json:"username"`
+	Nickname string `json:"nickname"`
+}
+
+// PostAfterCreatePayload is the payload for HookPostAfterCreate.
+type PostAfterCreatePayload struct {
+	TopicID       uint `json:"topicId"`
+	PostID        uint `json:"postId"`
+	UserID        uint `json:"userId"`
+	TopicAuthorID uint `json:"topicAuthorId"`
+	Floor         int  `json:"floor"`
+}
+
+// CheckinAfterPayload is the payload for HookCheckinAfter.
+type CheckinAfterPayload struct {
+	UserID uint   `json:"userId"`
+	Day    string `json:"day"`
+	Points int    `json:"points"`
+	Streak int    `json:"streak"`
+}
 
 // Config contains JSON-compatible plugin configuration.
 type Config map[string]any

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
+	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/store"
 )
 
@@ -272,6 +274,9 @@ func (s *Server) settleCheckin(userID uint, cfg interactionSettings) (map[string
 	var balance int
 	db.Model(&store.User{}).Where("id = ?", userID).Select("points").Scan(&balance)
 	s.audit(userID, "interaction.checkin", "user", userID, "每日签到")
+	s.emitPlugin(context.Background(), plugin.HookCheckinAfter, plugin.CheckinAfterPayload{
+		UserID: userID, Day: day, Points: points, Streak: streak,
+	}, nil)
 	return map[string]any{
 		"checkedIn": true, "streak": streak, "todayPoints": points, "balance": balance,
 		"awarded": awarded, "tasks": buildCheckinTasks(db, userID, cfg, day, s.siteLoc()),

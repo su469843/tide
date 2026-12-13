@@ -110,6 +110,18 @@ func hookResult(name string, exported any) (any, error) {
 	}
 }
 
+func (p *Plugin) hookUserRegistered(ctx context.Context, rt *plugin.Context, raw any) (any, error) {
+	return p.callHook(ctx, rt, plugin.HookUserRegistered, raw)
+}
+
+func (p *Plugin) hookPostAfterCreate(ctx context.Context, rt *plugin.Context, raw any) (any, error) {
+	return p.callHook(ctx, rt, plugin.HookPostAfterCreate, raw)
+}
+
+func (p *Plugin) hookCheckinAfter(ctx context.Context, rt *plugin.Context, raw any) (any, error) {
+	return p.callHook(ctx, rt, plugin.HookCheckinAfter, raw)
+}
+
 func (p *Plugin) hookMail(ctx context.Context, rt *plugin.Context, raw any) (any, error) {
 	return p.callHook(ctx, rt, plugin.HookMailRender, raw)
 }

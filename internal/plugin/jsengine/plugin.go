@@ -50,6 +50,9 @@ func (p *Plugin) Build() plugin.Plugin {
 			})
 		},
 		Hooks: map[string]plugin.HookFunc{
+			plugin.HookUserRegistered:       p.hookUserRegistered,
+			plugin.HookPostAfterCreate:      p.hookPostAfterCreate,
+			plugin.HookCheckinAfter:         p.hookCheckinAfter,
 			plugin.HookMailRender:           p.hookMail,
 			plugin.HookImageBeforePublish:   p.hookImage,
 			plugin.HookContentLinkActions:   p.hookLinks,

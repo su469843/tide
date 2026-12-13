@@ -580,6 +580,9 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		"updated_at":        now,
 	})
 	db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", gorm.Expr("post_count + 1"))
+	s.emitPlugin(r.Context(), plugin.HookPostAfterCreate, plugin.PostAfterCreatePayload{
+		TopicID: topic.ID, PostID: post.ID, UserID: u.ID, TopicAuthorID: topic.UserID, Floor: post.Floor,
+	}, u)
 	s.notify(s.siteBaseURL(r), topic.UserID, u.ID, "reply", topic.ID, post.ID)
 	if replyTo != nil && replyTo.UserID != topic.UserID {
 		s.notify(s.siteBaseURL(r), replyTo.UserID, u.ID, "post_reply", topic.ID, post.ID)

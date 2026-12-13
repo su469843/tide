@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -20,6 +21,12 @@ import (
 )
 
 const maxHTTPBody = 16 << 20
+
+// 插件发币的硬性上限：单次 1000，单插件每日 5000。
+const (
+	maxGrantPerCall = 1000
+	maxGrantPerDay  = 5000
+)
 
 func httpClient() *http.Client {
 	dialer := &net.Dialer{
@@ -216,6 +223,60 @@ func (p *Plugin) hookHost(api map[string]interface{}, rt *plugin.Context) {
 			store.SetSetting(db, "plugin."+p.manifest.ID+".config", string(encoded))
 			return jsonStr(map[string]any{"saved": true})
 		},
+	}
+	api["grantCoins"] = func(userID int64, coins int, memo string) (string, error) {
+		if err := p.require(PermCoinsGrant); err != nil {
+			return "", err
+		}
+		if db == nil {
+			return "", errors.New("存储不可用")
+		}
+		if userID <= 0 {
+			return "", errors.New("用户无效")
+		}
+		if coins <= 0 || coins > maxGrantPerCall {
+			return "", errors.New("单次发放数量无效")
+		}
+		day := time.Now().Format("2006-01-02")
+		key := "grant:" + day
+		memo = strings.TrimSpace(memo)
+		if len(memo) > 80 {
+			memo = memo[:80]
+		}
+		var balance int
+		err := db.Transaction(func(tx *gorm.DB) error {
+			var row store.PluginKV
+			used := 0
+			if err := tx.Where("plugin_id = ? AND key = ?", p.manifest.ID, key).First(&row).Error; err == nil {
+				if n, convErr := strconv.Atoi(row.Value); convErr == nil {
+					used = n
+				}
+			}
+			if used+coins > maxGrantPerDay {
+				return errors.New("今日发放额度已用完")
+			}
+			bal, err := store.GrantCoins(tx, uint(userID), coins, "插件发放："+p.manifest.ID+" "+memo, time.Now())
+			if err != nil {
+				return errors.New("发放失败：用户不存在或未激活")
+			}
+			balance = bal
+			if row.ID == 0 {
+				if err := tx.Create(&store.PluginKV{PluginID: p.manifest.ID, Key: key, Value: strconv.Itoa(used + coins), UpdatedAt: time.Now()}).Error; err != nil {
+					return err
+				}
+			} else if err := tx.Model(&row).Updates(map[string]any{"value": strconv.Itoa(used + coins), "updated_at": time.Now()}).Error; err != nil {
+				return err
+			}
+			detail, _ := json.Marshal(map[string]any{"plugin": p.manifest.ID, "userId": userID, "coins": coins, "memo": memo})
+			return tx.Create(&store.AuditLog{
+				Action: "plugin.coins.grant", TargetType: "user", TargetID: uint(userID),
+				Detail: string(detail), CreatedAt: time.Now(),
+			}).Error
+		})
+		if err != nil {
+			return "", err
+		}
+		return jsonStr(map[string]any{"granted": coins, "balance": balance})
 	}
 	api["members"] = map[string]interface{}{
 		"get": func(id int64) (string, error) {

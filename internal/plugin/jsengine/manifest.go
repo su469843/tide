@@ -45,6 +45,7 @@ const (
 	PermUserRead       = "user.read"
 	PermCoinsRead      = "coins.read"
 	PermCoinsTransfer  = "coins.transfer"
+	PermCoinsGrant     = "coins.grant"
 	PermKV             = "kv"
 	PermRedPacketFund  = "redpacket.fund"
 	PermRedPacketClaim = "redpacket.claim"
@@ -182,7 +183,7 @@ func validEntry(name string) bool {
 }
 
 var knownPermissions = map[string]bool{
-	PermUserRead: true, PermCoinsRead: true, PermCoinsTransfer: true,
+	PermUserRead: true, PermCoinsRead: true, PermCoinsTransfer: true, PermCoinsGrant: true,
 	PermKV: true, PermRedPacketFund: true, PermRedPacketClaim: true,
 	PermRedPacketRead: true, PermHTTPRequest: true, PermHTTPProxy: true,
 	PermConfigRead: true, PermConfigWrite: true, PermImageOptimize: true,

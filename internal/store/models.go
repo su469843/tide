@@ -348,7 +348,7 @@ type Report struct {
 
 type AuditLog struct {
 	ID         uint      `gorm:"primaryKey" json:"id"`
-	ActorID    uint      `gorm:"index" json:"actorId"`
+	ActorID    *uint     `gorm:"index" json:"actorId,omitempty"`
 	Action     string    `gorm:"size:32;index" json:"action"`
 	TargetType string    `gorm:"size:16" json:"targetType"`
 	TargetID   uint      `json:"targetId"`

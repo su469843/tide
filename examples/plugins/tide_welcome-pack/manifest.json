@@ -1,0 +1,9 @@
+{
+  "id": "tide_welcome-pack",
+  "name": "新人礼包",
+  "version": "1.0.0",
+  "description": "注册送币、首帖奖励、连续签到奖励。演示 user.registered、post.after_create、checkin.after 三个钩子与 tide.grantCoins。",
+  "entry": "main.js",
+  "permissions": ["coins.grant", "user.read", "config.read"],
+  "limits": { "timeoutMs": 1500, "maxRequestBytes": 65536, "maxResponseBytes": 65536, "concurrency": 4 }
+}

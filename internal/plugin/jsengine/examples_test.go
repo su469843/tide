@@ -3,10 +3,12 @@ package jsengine
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/hk0/tide/internal/plugin"
+	"github.com/hk0/tide/internal/store"
 )
 
 func exampleDir(name string) string {
@@ -145,5 +147,81 @@ func TestExampleMemberLevel(t *testing.T) {
 	code, out = call(t, p, db, nil, "GET", "/profile", "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("anonymous profile: code=%d out=%v", code, out)
+	}
+}
+
+func TestExampleWelcomePack(t *testing.T) {
+	db := testDB(t)
+	u := testUser(t, db, "welcome", 0)
+	p, err := LoadDir(exampleDir("tide_welcome-pack"))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	rt := &plugin.Context{DB: db, Settings: plugin.Config{"registerCoins": 50, "firstPostCoins": 20, "checkinBonus": 5, "checkinEvery": 7}}
+	hooks := p.Build().Hooks
+
+	if _, err := hooks[plugin.HookUserRegistered](context.Background(), rt, plugin.UserRegisteredPayload{UserID: u.ID, Username: "welcome"}); err != nil {
+		t.Fatalf("register hook: %v", err)
+	}
+	var fresh store.User
+	db.First(&fresh, u.ID)
+	if fresh.Coins != 50 {
+		t.Fatalf("register coins = %d, want 50", fresh.Coins)
+	}
+
+	if err := db.Model(&store.User{}).Where("id = ?", u.ID).UpdateColumn("post_count", 1).Error; err != nil {
+		t.Fatalf("bump post count: %v", err)
+	}
+	if _, err := hooks[plugin.HookPostAfterCreate](context.Background(), rt, plugin.PostAfterCreatePayload{TopicID: 1, PostID: 1, UserID: u.ID}); err != nil {
+		t.Fatalf("post hook: %v", err)
+	}
+	db.First(&fresh, u.ID)
+	if fresh.Coins != 70 {
+		t.Fatalf("first post coins = %d, want 70", fresh.Coins)
+	}
+
+	if _, err := hooks[plugin.HookCheckinAfter](context.Background(), rt, plugin.CheckinAfterPayload{UserID: u.ID, Streak: 7}); err != nil {
+		t.Fatalf("checkin hook: %v", err)
+	}
+	db.First(&fresh, u.ID)
+	if fresh.Coins != 75 {
+		t.Fatalf("checkin coins = %d, want 75", fresh.Coins)
+	}
+
+	var ledger int64
+	db.Model(&store.CoinLedger{}).Where("user_id = ?", u.ID).Count(&ledger)
+	if ledger != 3 {
+		t.Fatalf("ledger rows = %d, want 3", ledger)
+	}
+	var audits int64
+	db.Model(&store.AuditLog{}).Where("action = ?", "plugin.coins.grant").Count(&audits)
+	if audits != 3 {
+		t.Fatalf("audit rows = %d, want 3", audits)
+	}
+}
+
+func TestGrantCoinsDailyQuota(t *testing.T) {
+	db := testDB(t)
+	p, err := LoadDir(exampleDir("tide_welcome-pack"))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	// 单次 1000，每天 5000：前 5 个用户成功，第 6 个被额度拦住。
+	rt := &plugin.Context{DB: db, Settings: plugin.Config{"registerCoins": 1000}}
+	hook := p.Build().Hooks[plugin.HookUserRegistered]
+	for i := 0; i < 5; i++ {
+		u := testUser(t, db, "quota"+strconv.Itoa(i), 0)
+		if _, err := hook(context.Background(), rt, plugin.UserRegisteredPayload{UserID: u.ID}); err != nil {
+			t.Fatalf("grant %d: %v", i, err)
+		}
+	}
+	over := testUser(t, db, "quota-over", 0)
+	if _, err := hook(context.Background(), rt, plugin.UserRegisteredPayload{UserID: over.ID}); err != nil {
+		t.Fatalf("quota hook should swallow error: %v", err)
+	}
+	var fresh store.User
+	db.First(&fresh, over.ID)
+	if fresh.Coins != 0 {
+		t.Fatalf("over-quota user coins = %d, want 0", fresh.Coins)
 	}
 }

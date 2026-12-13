@@ -193,3 +193,11 @@ func SeedEmoji(db *gorm.DB) error {
 	}
 	return nil
 }
+
+// PtrUint 返回 uint 的指针，0 视为不记录（用于可空审计人）。
+func PtrUint(v uint) *uint {
+	if v == 0 {
+		return nil
+	}
+	return &v
+}

@@ -114,6 +114,9 @@ function onHook(name, payloadJSON) {
 | `image.before_publish` | 图片入库前 | `{name, data}`（`data` 为 base64） | `{blocked, reason, data, extension}`，可拒绝或替换图片 |
 | `mail.render` | 发信前 | `{kind, subject, html, vars}` | `{subject, html}` 替换邮件内容 |
 | `topic.after_create` | 主题落库后 | 主题对象 | 返回值忽略，适合做统计、通知 |
+| `post.after_create` | 回复落库后 | `{topicId, postId, userId, topicAuthorId, floor}` | 忽略；适合首帖奖励、自动回复 |
+| `user.registered` | 新账号创建后 | `{userId, username, nickname}` | 忽略；适合欢迎、初始化 |
+| `checkin.after` | 签到成功后 | `{userId, day, points, streak}` | 忽略；适合签到奖励 |
 | `schedule` | 到达 `everyMinutes` 时 | `{at, intervalMinutes}` | 任意可 JSON 化对象，仅用于记录 |
 
 钩子可能对同一段内容触发多次，改写 HTML 时要幂等（`tide_link-badge` 用已有标记直接放行）。
@@ -390,6 +393,7 @@ function handle(req) {
 | `tide.members.top(limit)` | `user.read` | 按积分排序的成员统计列表，`limit` 1–50，默认 10 |
 | `tide.balance()` | `coins.read` | `{coins,points,rate}` |
 | `tide.transfer(toUserId, coins, memo)` | `coins.transfer` | 调用者向他人转账，事务内双笔记账 |
+| `tide.grantCoins(userId, coins, memo)` | `coins.grant` | 给成员发放金币；单次 ≤1000、每插件每日 ≤5000，写审计日志 |
 | `tide.kv.get/set/del(key[,value])` | `kv` | 插件专属键值存储，按插件 ID 隔离 |
 | `tide.redpacket.fund(topicId,coins,count,message,replyRequired)` | `redpacket.fund` | 发红包，宿主原子托管资金 |
 | `tide.redpacket.claim(packetId)` | `redpacket.claim` | 领取一个红包份额 |

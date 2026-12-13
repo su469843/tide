@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -12,9 +14,20 @@ import (
 
 	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/plugin/jsengine"
+	"github.com/hk0/tide/internal/store"
 )
 
 const maxRuntimeUpload = 9 << 20
+
+// emitPlugin 触发一次插件钩子；插件失败只记日志，不影响核心写流程。
+func (s *Server) emitPlugin(ctx context.Context, name string, payload any, u *store.User) {
+	if s.plugins == nil {
+		return
+	}
+	if _, err := s.plugins.Emit(ctx, s.pluginRuntime("", u), name, payload); err != nil {
+		log.Printf("plugin hook %s: %v", name, err)
+	}
+}
 
 type runtimePluginView struct {
 	plugin.Definition

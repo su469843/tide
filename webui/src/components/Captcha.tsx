@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Check, Loader2, RefreshCw, X } from "lucide-react"
+import { AlertCircle, Check, Loader2, RefreshCw, X } from "lucide-react"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -43,57 +43,81 @@ const STAGE_H = 220
 const TRAIL_MIN_GAP = 8
 const TRAIL_MAX = 120
 
+// 秒数格式化为「59s / 4:59」，与站点现有中文文案风格保持一致。
+function formatRemaining(total: number): string {
+  if (total >= 60) {
+    const m = Math.floor(total / 60)
+    const s = total % 60
+    return `${m}:${String(s).padStart(2, "0")}`
+  }
+  return `${total}s`
+}
+
 export function Captcha({ scene, onToken, className }: { scene: string; onToken: (token: string | null) => void; className?: string }) {
   const [ch, setCh] = useState<Challenge | null>(null)
-  const [status, setStatus] = useState<"loading" | "ready" | "checking" | "pass" | "fail">("loading")
-  const [message, setMessage] = useState("")
-  const retryRef = useRef<number | null>(null)
+  const [status, setStatus] = useState<"loading" | "ready" | "checking" | "pass" | "error">("loading")
+  const [loadError, setLoadError] = useState("")
+  const [notice, setNotice] = useState("")
+  const [remaining, setRemaining] = useState(0)
 
-  const clearRetry = useCallback(() => {
-    if (retryRef.current !== null) {
-      window.clearTimeout(retryRef.current)
-      retryRef.current = null
-    }
-  }, [])
-
-  const load = useCallback(async () => {
-    clearRetry()
-    setStatus("loading")
-    setMessage("")
-    onToken(null)
-    try {
-      const data = await api<Challenge>(`/captcha/challenge?scene=${scene}`)
-      if (data.required === false) {
-        setStatus("pass")
-        onToken("")
-        return
+  const load = useCallback(
+    async (keepNotice = false) => {
+      setStatus("loading")
+      setLoadError("")
+      if (!keepNotice) setNotice("")
+      onToken(null)
+      try {
+        const data = await api<Challenge>(`/captcha/challenge?scene=${scene}`)
+        if (data.required === false) {
+          setCh(null)
+          setRemaining(0)
+          setNotice("")
+          setStatus("pass")
+          onToken("")
+          return
+        }
+        setCh(data)
+        setRemaining(Math.max(0, Math.floor(data.expiresIn || 0)))
+        setStatus("ready")
+      } catch (e: any) {
+        setCh(null)
+        setRemaining(0)
+        setStatus("error")
+        setLoadError(e?.message || "验证加载失败，请重试")
       }
-      setCh(data)
-      setStatus("ready")
-    } catch {
-      setStatus("fail")
-      setMessage("验证加载失败，请点击刷新")
-    }
-  }, [scene, onToken, clearRetry])
+    },
+    [scene, onToken],
+  )
 
   useEffect(() => {
     void load()
-    return clearRetry
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene])
 
-  function scheduleRetry() {
-    clearRetry()
-    retryRef.current = window.setTimeout(() => {
-      retryRef.current = null
-      void load()
-    }, 1500)
-  }
+  // 以挑战下发时间为基准倒计时；归零即停止，不做自动刷新，避免无限换图。
+  useEffect(() => {
+    if (!ch || !ch.expiresIn || ch.expiresIn <= 0) {
+      setRemaining(0)
+      return
+    }
+    const deadline = Date.now() + ch.expiresIn * 1000
+    setRemaining(ch.expiresIn)
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+      setRemaining(left)
+      if (left <= 0) window.clearInterval(timer)
+    }, 500)
+    return () => window.clearInterval(timer)
+  }, [ch?.id, ch?.expiresIn])
+
+  // expiresIn 缺失或为 0 时不做过期判定，避免旧后端/异常数据把验证直接锁死。
+  const hasTimer = !!ch && Number(ch.expiresIn) > 0
+  const expired = hasTimer && status !== "pass" && status !== "error" && remaining <= 0
 
   async function verify(payload: Record<string, unknown>) {
-    if (!ch) return
+    if (!ch || expired) return
     setStatus("checking")
-    setMessage("")
+    setNotice("")
     try {
       const res = await api<{ ok: boolean; token?: string; reason?: string; message?: string }>("/captcha/verify", {
         method: "POST",
@@ -101,55 +125,87 @@ export function Captcha({ scene, onToken, className }: { scene: string; onToken:
       })
       if (res.ok && res.token) {
         setStatus("pass")
+        setNotice("")
         onToken(res.token)
         return
       }
-      setStatus("fail")
-      setMessage(res.message || "验证未通过，正在重新加载")
+      // 校验失败后立即换一张新挑战，避免旧挑战被重放；失败原因保留展示。
+      setNotice(res.message || "验证未通过，请重新尝试")
       onToken(null)
-      scheduleRetry()
+      void load(true)
     } catch (e: any) {
-      setStatus("fail")
-      setMessage(e?.message || "验证失败，正在重新加载")
+      setNotice(e?.message || "验证失败，请重新尝试")
       onToken(null)
-      scheduleRetry()
+      void load(true)
     }
   }
 
   return (
     <div className={cn("rounded-xl border border-border bg-secondary/20 p-3", className)}>
       <div className="mb-2 flex items-center gap-2">
-        <span className="text-xs font-medium">安全验证</span>
-        {status === "checking" && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-        {status === "pass" && <Check className="size-3.5 text-emerald-600" />}
-        {status === "fail" && <X className="size-3.5 text-destructive" />}
-        <button
-          type="button"
-          onClick={() => {
-            clearRetry()
-            void load()
-          }}
-          disabled={status === "checking"}
-          className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-        >
-          <RefreshCw className={cn("size-3", status === "loading" && "animate-spin")} />
-          刷新
-        </button>
+        <span className="shrink-0 text-xs font-medium">安全验证</span>
+        {status === "checking" && <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+        {status === "pass" && <Check className="size-3.5 shrink-0 text-emerald-600" />}
+        {(status === "error" || expired) && <X className="size-3.5 shrink-0 text-destructive" />}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {(status === "ready" || status === "checking") && hasTimer && (
+            <span className={cn("text-[11px] tabular-nums", expired ? "text-destructive" : "text-muted-foreground")}>
+              {expired ? "已过期" : `剩余 ${formatRemaining(remaining)}`}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={status === "checking"}
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+          >
+            <RefreshCw className={cn("size-3", status === "loading" && "animate-spin")} />
+            刷新
+          </button>
+        </div>
       </div>
 
-      {!ch || status === "loading" ? (
+      {status === "error" ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 sm:flex-row sm:items-center">
+          <p className="flex min-w-0 items-start gap-1.5 text-xs break-words text-destructive">
+            <AlertCircle className="mt-px size-3.5 shrink-0" />
+            <span className="min-w-0">{loadError || "验证加载失败，请重试"}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="shrink-0 rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background sm:ml-auto"
+          >
+            重试
+          </button>
+        </div>
+      ) : !ch || status === "loading" ? (
         <div className="grid h-28 place-items-center text-xs text-muted-foreground">正在加载验证…</div>
       ) : status === "pass" ? (
         <div className="grid h-28 place-items-center text-sm text-emerald-600">验证通过</div>
+      ) : expired ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 sm:flex-row sm:items-center">
+          <p className="flex min-w-0 items-start gap-1.5 text-xs break-words text-destructive">
+            <AlertCircle className="mt-px size-3.5 shrink-0" />
+            <span className="min-w-0">验证已过期，请刷新后重新验证</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="shrink-0 rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background sm:ml-auto"
+          >
+            刷新
+          </button>
+        </div>
       ) : ch.type === "slider" ? (
-        <SliderBox ch={ch} disabled={status === "checking"} onVerify={verify} />
+        <SliderBox key={ch.id} ch={ch} disabled={status === "checking"} onVerify={verify} />
       ) : ch.type === "point" || ch.type === "text" ? (
-        <ClickBox ch={ch} disabled={status === "checking"} onVerify={verify} />
+        <ClickBox key={ch.id} ch={ch} disabled={status === "checking"} onVerify={verify} />
       ) : (
-        <InputBox ch={ch} disabled={status === "checking"} onVerify={verify} />
+        <InputBox key={ch.id} ch={ch} disabled={status === "checking"} onVerify={verify} />
       )}
 
-      {message && <p className="mt-2 text-xs text-destructive">{message}</p>}
+      {notice && <p className="mt-2 text-xs break-words text-destructive">{notice}</p>}
     </div>
   )
 }
@@ -235,16 +291,20 @@ function SliderBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolea
   }
 
   return (
-    <div>
-      <p className="mb-2 text-xs text-muted-foreground">{ch.prompt}</p>
-      <div ref={stageRef} className="relative w-full select-none overflow-hidden rounded-lg border border-border bg-muted" style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }}>
-        <img src={ch.image} alt="验证背景" draggable={false} className="absolute inset-0 h-full w-full select-none" />
+    <div className="min-w-0">
+      <p className="mb-2 text-xs break-words text-muted-foreground">{ch.prompt}</p>
+      <div
+        ref={stageRef}
+        className="relative w-full max-w-full select-none overflow-hidden rounded-lg border border-border bg-muted"
+        style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }}
+      >
+        <img src={ch.image} alt="验证背景" draggable={false} className="absolute inset-0 h-full w-full max-w-full select-none object-cover" />
         {ch.thumb && (
           <img
             src={ch.thumb}
             alt=""
             draggable={false}
-            className="absolute"
+            className="absolute max-w-full"
             style={{
               left: `${(tx / STAGE_W) * 100}%`,
               top: `${(thumbY / STAGE_H) * 100}%`,
@@ -257,7 +317,7 @@ function SliderBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolea
         )}
       </div>
 
-      <div ref={trackRef} className="relative mt-3 h-10 rounded-full bg-secondary">
+      <div ref={trackRef} className="relative mt-3 h-10 touch-none rounded-full bg-secondary">
         <div className="absolute inset-y-2 left-1 right-1 rounded-full bg-border/60" />
         <div className="absolute inset-y-2 left-1 rounded-full bg-foreground/15" style={{ width: `${((hx + 8) / STAGE_W) * 100}%` }} />
         <button
@@ -291,7 +351,7 @@ function SliderBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolea
               setRot(next)
             }}
             aria-label="旋转拼图到正位"
-            className="h-1.5 flex-1 cursor-pointer accent-[var(--primary)]"
+            className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--primary)]"
           />
           <span className="w-10 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">{Math.round(rot)}°</span>
         </div>
@@ -317,9 +377,9 @@ function ClickBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolean
   }
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-2 flex items-center gap-2">
-        <p className="text-xs text-muted-foreground">{ch.prompt}</p>
+        <p className="min-w-0 text-xs break-words text-muted-foreground">{ch.prompt}</p>
         <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
           {clicks.length} / {count}
         </span>
@@ -330,10 +390,10 @@ function ClickBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolean
         role="button"
         tabIndex={0}
         aria-label="按提示点击图片中的目标"
-        className="relative w-full cursor-crosshair select-none overflow-hidden rounded-lg border border-border bg-muted"
+        className="relative w-full max-w-full touch-none cursor-crosshair select-none overflow-hidden rounded-lg border border-border bg-muted"
         style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }}
       >
-        <img src={ch.image} alt="验证图片" draggable={false} className="absolute inset-0 h-full w-full select-none" />
+        <img src={ch.image} alt="验证图片" draggable={false} className="absolute inset-0 h-full w-full max-w-full select-none object-cover" />
         {clicks.map((c, i) => (
           <span
             key={i}
@@ -350,11 +410,12 @@ function ClickBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolean
 
 function InputBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolean; onVerify: (p: Record<string, unknown>) => void }) {
   const [value, setValue] = useState("")
+
   return (
-    <div>
-      <p className="mb-2 text-xs text-muted-foreground">{ch.prompt}</p>
+    <div className="min-w-0">
+      <p className="mb-2 text-xs break-words text-muted-foreground">{ch.prompt}</p>
       <div className="flex items-center gap-2">
-        <img src={ch.image} alt="验证字符" draggable={false} className="h-12 w-auto rounded-md border border-border bg-white" />
+        <img src={ch.image} alt="验证字符" draggable={false} className="h-12 w-auto max-w-full shrink-0 rounded-md border border-border bg-white" />
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}

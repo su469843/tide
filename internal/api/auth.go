@@ -15,6 +15,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/store"
 )
 
@@ -314,6 +315,9 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "注册失败")
 		return
 	}
+	s.emitPlugin(r.Context(), plugin.HookUserRegistered, plugin.UserRegisteredPayload{
+		UserID: user.ID, Username: user.Username, Nickname: user.Nickname,
+	}, nil)
 	if verifyRequired {
 		s.sendVerificationMail(r, user, verifyToken)
 		ok(w, map[string]any{"verificationRequired": true})

@@ -58,3 +58,29 @@ func TransferCoins(tx *gorm.DB, fromID, toID uint, coins int, debitReason, credi
 		UserID: toID, Delta: coins, Balance: toBalance, Reason: creditReason, CreatedAt: now,
 	}).Error
 }
+
+// GrantCoins 给指定用户发放金币（插件奖励、运营补偿），写入不可变流水。
+// 与 TransferCoins 不同，它不需要付款方；调用方必须自行完成权限与额度校验。
+func GrantCoins(tx *gorm.DB, userID uint, coins int, reason string, now time.Time) (int, error) {
+	if coins <= 0 || userID == 0 {
+		return 0, ErrInvalidTransfer
+	}
+	res := tx.Model(&User{}).Where("id = ? AND status = ?", userID, "active").
+		UpdateColumn("coins", gorm.Expr("coins + ?", coins))
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return 0, ErrInvalidTransfer
+	}
+	var balance int
+	if err := tx.Model(&User{}).Where("id = ?", userID).Select("coins").Scan(&balance).Error; err != nil {
+		return 0, err
+	}
+	if err := tx.Create(&CoinLedger{
+		UserID: userID, Delta: coins, Balance: balance, Reason: reason, CreatedAt: now,
+	}).Error; err != nil {
+		return 0, err
+	}
+	return balance, nil
+}

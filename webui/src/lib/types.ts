@@ -352,7 +352,7 @@ export interface Report {
 
 export interface AuditLog {
   id: number
-  actorId: number
+  actorId?: number
   action: string
   targetType: string
   targetId: number
