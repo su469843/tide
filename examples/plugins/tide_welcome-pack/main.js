@@ -5,8 +5,17 @@
 // 宿主对 tide.grantCoins 有硬上限：单次 1000、每个插件每天 5000，并写审计日志。
 
 function config() {
+  var raw = "";
   try {
-    return JSON.parse(tide.config.get() || "{}");
+    raw = tide.config.get();
+  } catch (e) {
+    return {};
+  }
+  if (!raw) return {};
+  try {
+    var cfg = JSON.parse(raw);
+    // 宿主可能把配置对象直接返回；JSON.parse 在这种情况下不保证抛错。
+    return cfg && typeof cfg === "object" ? cfg : {};
   } catch (e) {
     return {};
   }
