@@ -4,6 +4,7 @@ import { AppProvider, useApp } from "@/context/AppContext"
 import { ToastProvider } from "@/components/Toast"
 import { RouteMetadataProvider } from "@/components/RouteMetadata"
 import { Layout } from "@/components/Layout"
+import { ThemeCaptchaBridge } from "@/components/ThemeCaptchaBridge"
 import { HomePage } from "@/pages/Home"
 import { CategoryPage } from "@/pages/Category"
 import { TopicPage } from "@/pages/Topic"
@@ -154,6 +155,7 @@ export default function App() {
           <RouteMetadataProvider>
             <ScrollToTop />
             <ThemePreviewBadge />
+            <ThemeCaptchaBridge />
             <Shell />
           </RouteMetadataProvider>
         </AppProvider>

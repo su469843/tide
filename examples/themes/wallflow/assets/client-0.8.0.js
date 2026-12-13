@@ -179,6 +179,12 @@
   let detailRoot = null
   let detailAbort = null
   let detailId = ""
+  let detailUser = null
+  let detailLiked = false
+  let detailBookmarked = false
+  let detailPosts = []
+  let detailPostBusy = false
+  let detailCaptcha = null
 
   function firstImage(body) {
     const m = /!\[[^\]]*\]\(([^)\s]+)/.exec(body || "")
@@ -195,6 +201,175 @@
   function humanDate(value) {
     const d = new Date(value)
     return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("zh-CN")
+  }
+
+  function notice(text) {
+    const old = document.querySelector(".wallpaper-notice")
+    old?.remove()
+    const n = el("div", "wallpaper-notice", text)
+    document.body.appendChild(n)
+    window.setTimeout(() => n.remove(), 2400)
+  }
+
+  function requireLogin() {
+    if (detailUser) return true
+    notice("请先登录后再操作")
+    return false
+  }
+
+  async function toggleLike(topic) {
+    if (!requireLogin() || detailPostBusy) return
+    try {
+      const res = await fetch(`/api/topics/${topic.id}/like`, { method: "POST", credentials: "same-origin" })
+      const payload = await res.json()
+      if (!res.ok) throw new Error(payload.error || "操作失败")
+      detailLiked = !!payload.data.liked
+      const button = detailRoot?.querySelector(".wallpaper-action-like")
+      button?.classList.toggle("is-active", detailLiked)
+      const count = detailRoot?.querySelector(".wallpaper-like-count")
+      if (count) count.textContent = String(payload.data.likeCount || 0)
+      notice(detailLiked ? "已喜欢这张壁纸" : "已取消喜欢")
+    } catch (err) {
+      notice(err.message || "操作失败")
+    }
+  }
+
+  async function toggleBookmark(topic) {
+    if (!requireLogin() || detailPostBusy) return
+    try {
+      const res = await fetch(`/api/topics/${topic.id}/bookmark`, { method: "POST", credentials: "same-origin" })
+      const payload = await res.json()
+      if (!res.ok) throw new Error(payload.error || "操作失败")
+      detailBookmarked = !!payload.data.bookmarked
+      detailRoot?.querySelector(".wallpaper-action-bookmark")?.classList.toggle("is-active", detailBookmarked)
+      notice(detailBookmarked ? "已收藏这张壁纸" : "已取消收藏")
+    } catch (err) {
+      notice(err.message || "操作失败")
+    }
+  }
+
+  function renderComments() {
+    const list = detailRoot?.querySelector(".wallpaper-comments-list")
+    if (!list) return
+    list.textContent = ""
+    if (!detailPosts.length) {
+      list.appendChild(el("p", "wallpaper-comments-empty", "还没有评论，来留下第一条。"))
+      return
+    }
+    for (const post of detailPosts) {
+      const item = el("article", "wallpaper-comment")
+      const head = el("div", "wallpaper-comment-head")
+      head.appendChild(el("strong", "", post.user?.nickname || post.user?.username || "匿名"))
+      head.appendChild(el("time", "", humanDate(post.createdAt)))
+      item.appendChild(head)
+      // 回复正文只允许文本，避免把帖子 HTML 直接注入主题详情。
+      item.appendChild(el("p", "wallpaper-comment-body", post.rawBody || ""))
+      list.appendChild(item)
+    }
+  }
+
+  function openCaptcha(onPass) {
+    detailCaptcha?.remove()
+    const mask = el("div", "wallpaper-captcha-mask")
+    const box = el("div", "wallpaper-captcha-box")
+    box.appendChild(el("strong", "", "安全验证"))
+    const frame = el("div", "wallpaper-captcha-frame")
+    box.appendChild(frame)
+    const close = el("button", "wallpaper-captcha-close", "×")
+    close.type = "button"
+    close.addEventListener("click", () => mask.remove())
+    box.appendChild(close)
+    mask.appendChild(box)
+    document.body.appendChild(mask)
+    detailCaptcha = mask
+    const options = { scene: "post", container: frame, onPass: (token) => { mask.remove(); onPass(token) } }
+    if (window.TideCaptcha?.mount) window.TideCaptcha.mount(options)
+    else window.dispatchEvent(new CustomEvent("tide:captcha", { detail: options }))
+    if (!frame.childNodes.length) {
+      frame.appendChild(el("p", "wallpaper-captcha-fallback", "请先在原帖完成一次安全验证，或联系站长关闭评论验证码。"))
+    }
+  }
+
+  async function submitComment(topic, event) {
+    event.preventDefault()
+    if (!requireLogin() || detailPostBusy) return
+    const input = detailRoot?.querySelector(".wallpaper-comment-input")
+    const body = input?.value.trim() || ""
+    if (!body) {
+      notice("先写点评论内容")
+      return
+    }
+    detailPostBusy = true
+    const submit = detailRoot?.querySelector(".wallpaper-comment-submit")
+    if (submit) submit.textContent = "发布中…"
+    try {
+      const token = event.captchaToken || ""
+      const res = await fetch(`/api/topics/${topic.id}/posts`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body, parentId: 0, captchaToken: token }),
+      })
+      const payload = await res.json()
+      if (!res.ok) throw new Error(payload.error || "评论发布失败")
+      detailPosts = [...detailPosts, payload.data]
+      renderComments()
+      if (input) input.value = ""
+      const count = detailRoot?.querySelector(".wallpaper-comment-count")
+      if (count) count.textContent = String(detailPosts.length)
+      notice("评论已发布")
+    } catch (err) {
+      if (/验证码|captcha/i.test(err.message || "")) {
+        openCaptcha((token) => submitComment(topic, { preventDefault() {}, captchaToken: token }))
+      } else {
+        notice(err.message || "评论发布失败")
+      }
+    } finally {
+      detailPostBusy = false
+      if (submit) submit.textContent = "发布评论"
+    }
+  }
+
+  function appendInteractions(topic, panel) {
+    const actions = el("div", "wallpaper-actions")
+    const like = el("button", `wallpaper-action wallpaper-action-like${detailLiked ? " is-active" : ""}`)
+    like.type = "button"
+    like.innerHTML = `<span aria-hidden="true">♥</span><span>喜欢</span><span class="wallpaper-like-count">${topic.likeCount || 0}</span>`
+    like.addEventListener("click", () => void toggleLike(topic))
+    actions.appendChild(like)
+    const bookmark = el("button", `wallpaper-action wallpaper-action-bookmark${detailBookmarked ? " is-active" : ""}`)
+    bookmark.type = "button"
+    bookmark.innerHTML = `<span aria-hidden="true">★</span><span>${detailBookmarked ? "已收藏" : "收藏"}</span>`
+    bookmark.addEventListener("click", () => void toggleBookmark(topic))
+    actions.appendChild(bookmark)
+    panel.appendChild(actions)
+  }
+
+  function appendComments(topic) {
+    const section = el("section", "wallpaper-comments")
+    const heading = el("div", "wallpaper-comments-heading")
+    heading.appendChild(el("h2", "", "评论"))
+    heading.appendChild(el("span", "wallpaper-comment-count", String(detailPosts.length)))
+    section.appendChild(heading)
+    const form = el("form", "wallpaper-comment-form")
+    const input = el("textarea", "wallpaper-comment-input")
+    input.rows = 3
+    input.maxLength = 5000
+    input.placeholder = detailUser ? "写下你对这张壁纸的看法…" : "登录后即可评论"
+    input.disabled = !detailUser
+    form.appendChild(input)
+    const bottom = el("div", "wallpaper-comment-form-bottom")
+    bottom.appendChild(el("span", "wallpaper-comment-hint", detailUser ? "友善交流，分享喜欢的理由。" : "请先登录后评论"))
+    const submit = el("button", "wallpaper-comment-submit", "发布评论")
+    submit.type = "submit"
+    submit.disabled = !detailUser
+    bottom.appendChild(submit)
+    form.appendChild(bottom)
+    form.addEventListener("submit", (event) => void submitComment(topic, event))
+    section.appendChild(form)
+    section.appendChild(el("div", "wallpaper-comments-list"))
+    detailRoot?.appendChild(section)
+    renderComments()
   }
 
   async function buildDetail(topic) {
@@ -245,11 +420,14 @@
     download.rel = "noopener"
     panel.appendChild(download)
 
+    appendInteractions(topic, panel)
+
     const back = el("a", "wallpaper-back", "返回壁纸首页")
     back.href = "/"
     panel.appendChild(back)
 
     layout.appendChild(panel)
+    appendComments(topic)
     main.style.display = "none"
     main.parentElement.appendChild(detailRoot)
 
@@ -306,7 +484,16 @@
       .then((payload) => {
         const topic = payload?.data?.topic
         if (!topic || topic.category?.slug !== "wallpaper") return
-        return buildDetail(topic)
+        detailUser = payload.data.viewer || null
+        detailLiked = !!payload.data.liked
+        detailBookmarked = !!payload.data.bookmarked
+        detailPosts = payload.data.posts || []
+        // 接口未显式返回 viewer 时，用 auth/me 判断登录态。
+        const me = detailUser ? Promise.resolve(detailUser) : fetch("/api/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((p) => p.data || null).catch(() => null)
+        return me.then((user) => {
+          detailUser = user
+          return buildDetail(topic)
+        })
       })
       .catch(() => {})
   }

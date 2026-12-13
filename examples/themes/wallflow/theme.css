@@ -402,3 +402,212 @@ html[data-theme="wallflow"] .wallpaper-related-name {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 0.8.0：壁纸互动与评论 */
+html[data-theme="wallflow"] .wallpaper-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+html[data-theme="wallflow"] .wallpaper-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  border: 1px solid #e3ece7;
+  border-radius: 0.65rem;
+  background: #fbfdfc;
+  color: #52645c;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+html[data-theme="wallflow"] .wallpaper-action:hover {
+  border-color: #b9d8cb;
+  color: #0b8a69;
+}
+
+html[data-theme="wallflow"] .wallpaper-action.is-active {
+  border-color: #b5e0ce;
+  background: #e8f5ef;
+  color: #0b8a69;
+}
+
+html[data-theme="wallflow"] .wallpaper-action-like.is-active > span:first-child {
+  color: #ef7066;
+}
+
+html[data-theme="wallflow"] .wallpaper-comments {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #edf2ef;
+}
+
+html[data-theme="wallflow"] .wallpaper-comments-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-comments-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-count {
+  color: #8a9a93;
+  font-size: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-form {
+  padding: 12px;
+  border: 1px solid #e8efec;
+  border-radius: 0.8rem;
+  background: #fbfdfc;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-input {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #24332d;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-input::placeholder {
+  color: #9aaca4;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-form-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-hint {
+  color: #8a9a93;
+  font-size: 11px;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-submit {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 0.55rem;
+  background: #0f9f7a;
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-submit:disabled {
+  background: #c9d8d1;
+  cursor: not-allowed;
+}
+
+html[data-theme="wallflow"] .wallpaper-comments-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment {
+  padding: 12px 14px;
+  border-bottom: 1px solid #eef2f0;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #8a9a93;
+  font-size: 11px;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-head strong {
+  color: #33443d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-body {
+  margin: 8px 0 0;
+  color: #3e4e47;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+html[data-theme="wallflow"] .wallpaper-comments-empty {
+  padding: 16px 0;
+  color: #8a9a93;
+  font-size: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  z-index: 60;
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  border: 1px solid #dce8e2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #33443d;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.1);
+  font-size: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-captcha-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+}
+
+html[data-theme="wallflow"] .wallpaper-captcha-box {
+  position: relative;
+  width: min(360px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid #e3ece7;
+  border-radius: 1rem;
+  background: #ffffff;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.16);
+}
+
+html[data-theme="wallflow"] .wallpaper-captcha-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  border: 0;
+  background: transparent;
+  color: #8a9a93;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+html[data-theme="wallflow"] .wallpaper-captcha-frame {
+  margin-top: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-captcha-fallback {
+  color: #8a9a93;
+  font-size: 12px;
+  line-height: 1.6;
+}
