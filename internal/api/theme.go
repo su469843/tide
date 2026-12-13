@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -336,6 +338,49 @@ func (s *Server) uninstallTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(currentUser(r).ID, "theme.uninstall", "theme", 0, "卸载主题 "+id+"（"+definition.Name+"）")
 	ok(w, map[string]any{"removed": id})
+}
+
+// themeAsset 返回主题包 assets 目录内的图片/字体。主题只读，文件名不可越界。
+func (s *Server) themeAsset(w http.ResponseWriter, r *http.Request) {
+	id := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "id")))
+	definition, found := themeRegistry.Lookup(id)
+	if !found || definition.Source != themeRegistry.SourceExternal {
+		http.NotFound(w, r)
+		return
+	}
+	dir, exists := themeRegistry.PackagePath(definition.ID)
+	if !exists {
+		http.NotFound(w, r)
+		return
+	}
+	rel := strings.Trim(strings.TrimSpace(chi.URLParam(r, "*")), "/")
+	rel = strings.ReplaceAll(rel, "\\", "/")
+	if rel == "" || strings.Contains(rel, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	clean := path.Clean(rel)
+	if clean != rel || clean == "." || strings.HasPrefix(clean, "../") {
+		http.NotFound(w, r)
+		return
+	}
+	switch strings.ToLower(path.Ext(clean)) {
+	case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2", ".woff", ".ttf":
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	target := filepath.Join(dir, "assets", filepath.FromSlash(clean))
+	if info, err := os.Stat(target); err != nil || info.IsDir() || info.Size() > 8<<20 {
+		http.NotFound(w, r)
+		return
+	}
+	if relToDir, err := filepath.Rel(dir, target); err != nil || strings.HasPrefix(relToDir, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	http.ServeFile(w, r, target)
 }
 
 // themePreview 以最短路径返回主题包内的预览图，供后台主题卡片与市场列表使用。

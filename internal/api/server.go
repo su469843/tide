@@ -184,6 +184,7 @@ func (s *Server) Router() http.Handler {
 
 			pub.Get("/site", s.siteInfo)
 			pub.Get("/themes/{id}/preview", s.themePreview)
+			pub.Get("/themes/{id}/asset/*", s.themeAsset)
 			pub.Handle("/plugins/{id}/*", http.HandlerFunc(s.servePlugin))
 			pub.Get("/categories", s.listCategories)
 			pub.Get("/links", s.listLinks)

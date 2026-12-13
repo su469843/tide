@@ -45,6 +45,20 @@
 
 `@theme inline` 把变量映射为 Tailwind 工具类，例如 `bg-background`、`text-muted-foreground`、`border-border`、`bg-primary`。组件中只使用语义类、不写死色值，主题切换才能整体生效。
 
+主题包可以附带 `assets/` 目录（壁纸、纹理、字体），通过公开接口 `GET /api/themes/{id}/asset/{path}` 访问，例如 `url("/api/themes/wallflow/asset/wall-light.svg")`。只允许 png/jpg/webp/svg/woff/woff2/ttf，单文件不超过 8MB，路由会拒绝目录穿越。
+
+首页列表与卡片提供稳定的 CSS 钩子：`.feed-list` 与 `.feed-card`，主题可以用 `columns` 做瀑布流，不需要改 DOM。根元素带 `data-theme="<id>"`，便于把样式限定在当前主题：
+
+```css
+html[data-theme="wallflow"] .feed-list {
+  columns: 2;
+  column-gap: 12px;
+}
+html[data-theme="wallflow"] .feed-card {
+  break-inside: avoid;
+}
+```
+
 主题包可选附带一份 `theme.css`，仅在启用该主题时注入到页面 `<head>`，用于令牌覆盖不到的细节（字体、背景纹理、选区颜色等）。
 
 ## 排版与节奏

@@ -1,0 +1,57 @@
+html[data-theme="wallflow"] body {
+  background: #f4efe6 url("/api/themes/wallflow/asset/wall-light.svg") center / cover fixed no-repeat;
+}
+
+html[data-theme="wallflow"].dark body {
+  background: #0b1220 url("/api/themes/wallflow/asset/wall-dark.svg") center / cover fixed no-repeat;
+}
+
+html[data-theme="wallflow"] .bg-background {
+  background: transparent;
+}
+
+html[data-theme="wallflow"] header {
+  background: color-mix(in srgb, var(--background) 55%, transparent);
+  border-color: color-mix(in srgb, var(--border) 60%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+html[data-theme="wallflow"] .feed-list {
+  columns: 2;
+  column-gap: 12px;
+  border-top: 0;
+}
+
+html[data-theme="wallflow"] .feed-list > .feed-card {
+  break-inside: avoid;
+  margin: 0 0 12px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.08);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="wallflow"] .feed-card .feed-immersive-bg {
+  opacity: 0.4;
+}
+
+html[data-theme="wallflow"] .feed-title {
+  font-size: 16px;
+}
+
+html[data-theme="wallflow"] footer {
+  background: color-mix(in srgb, var(--background) 45%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 640px) {
+  html[data-theme="wallflow"] .feed-list {
+    columns: 1;
+  }
+}

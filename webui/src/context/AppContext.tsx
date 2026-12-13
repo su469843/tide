@@ -50,6 +50,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const names = Object.keys(tokens || {})
     names.forEach((name) => root.style.setProperty(`--${name}`, tokens![name]))
     appliedThemeTokens.current = names
+    root.dataset.theme = site?.activeTheme?.id || "tide"
     const radius = site?.activeTheme?.config?.radius
     if (radius) root.style.setProperty("--radius", radius)
     else root.style.removeProperty("--radius")

@@ -30,7 +30,7 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
       to={topicPath(topic.id)}
       style={feedItemStyle}
       className={cn(
-        "feed-item group relative block overflow-hidden py-5",
+        "feed-card feed-item group relative block overflow-hidden py-5",
         cover
           ? "feed-immersive min-h-[132px] rounded-[var(--radius)] py-5 sm:min-h-[148px]"
           : "px-1 sm:px-2",

@@ -4,7 +4,7 @@
 > 路由增删会先改这里，再同步到 [API 说明](API.md) 的表格；CI 会对账。`ANY` 表示未限定方法。
 > 插件自身的子路由（如 `/api/plugins/content-review/admin/settings`）由 `/api/plugins/{id}/*` 分发，不单独列出。
 
-共 194 个接口，均以 `/api` 开头。
+共 195 个接口，均以 `/api` 开头。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -180,6 +180,7 @@
 | POST | `/api/reports` |
 | GET | `/api/site` |
 | GET | `/api/tags` |
+| GET | `/api/themes/{id}/asset/*` |
 | GET | `/api/themes/{id}/preview` |
 | GET | `/api/tools/whois` |
 | GET | `/api/topics` |

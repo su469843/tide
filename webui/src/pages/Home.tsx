@@ -218,7 +218,7 @@ export function HomePage() {
             }
           />
         ) : (
-          <div className="divide-y divide-border">
+          <div className="feed-list divide-y divide-border">
             {data.items.map((t, i) => (
               <TopicCard key={t.id} topic={t} index={(page - 1) * SIZE + i + 1} />
             ))}
