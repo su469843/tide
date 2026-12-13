@@ -13,6 +13,9 @@
   let loaded = 0
   let mountedPath = ""
   let columnCount = 0
+  let userScrolled = false
+  let scrollHandler = null
+  let themeConfig = {}
   const seen = new Set()
 
   const thumb = (url) => (url ? url + (url.includes("?") ? "&" : "?") + "w=720" : "")
@@ -21,6 +24,11 @@
     const qs = new URLSearchParams(window.location.search)
     qs.set("page", String(nextPage))
     qs.set("size", "15")
+    // 首页由主题限定版块时，URL 里没有 categories；翻页必须补上，否则会混入全站内容。
+    if (!qs.has("category") && !qs.has("categories") && themeConfig["category-mode"] === "single") {
+      const categories = String(themeConfig.categories || "").trim()
+      if (categories) qs.set("categories", categories)
+    }
     return qs
   }
 
@@ -150,6 +158,7 @@
       return
     }
     mountedPath = "/"
+    themeConfig = ctx?.config || {}
     page = Math.max(1, Number(new URLSearchParams(window.location.search).get("page") || 1) || 1)
     loaded = document.querySelectorAll(".image-card").length
     seen.clear()
@@ -165,10 +174,15 @@
     sentinel.textContent = "继续下滑加载更多"
     feed.parentElement?.appendChild(sentinel)
 
+    userScrolled = false
+    scrollHandler = () => {
+      userScrolled = true
+    }
+    window.addEventListener("scroll", scrollHandler, { passive: true })
     if (!("IntersectionObserver" in window)) return
     observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMore()
+        if (userScrolled && entries.some((entry) => entry.isIntersecting)) void loadMore()
       },
       { rootMargin: "600px 0px" },
     )
@@ -178,6 +192,10 @@
   function unmount() {
     waitObserver?.disconnect()
     waitObserver = null
+    if (scrollHandler) {
+      window.removeEventListener("scroll", scrollHandler)
+      scrollHandler = null
+    }
     observer?.disconnect()
     observer = null
     controller?.abort()
