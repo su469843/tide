@@ -626,10 +626,12 @@ function DeveloperForm({ initial, onDone }: { initial?: AppCenterDeveloper; onDo
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-      {hint && <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>}
+    <div className="grid gap-1.5 border-b border-border/60 pb-3 sm:grid-cols-[112px_minmax(0,1fr)] sm:items-center sm:gap-3 sm:border-0 sm:pb-0">
+      <Label className="text-xs text-muted-foreground sm:text-[13px]">{label}</Label>
+      <div className="min-w-0">
+        {children}
+        {hint && <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{hint}</p>}
+      </div>
     </div>
   )
 }
@@ -674,7 +676,7 @@ function AppForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={(event) => submit(event)} className="space-y-4">
+    <form onSubmit={(event) => submit(event)} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="应用名称">
           <Input value={form.name} onChange={set("name")} maxLength={80} required />
@@ -691,7 +693,14 @@ function AppForm({ onDone }: { onDone: () => void }) {
           </select>
         </Field>
         <Field label="许可证">
-          <Input value={form.license} onChange={set("license")} maxLength={40} />
+          <select value={form.license} onChange={set("license")} className="h-10 w-full rounded-xl border border-input bg-card px-3.5 text-sm">
+            <option value="MIT">MIT</option>
+            <option value="Apache-2.0">Apache-2.0</option>
+            <option value="GPL-3.0">GPL-3.0</option>
+            <option value="BSD-3-Clause">BSD-3-Clause</option>
+            <option value="MPL-2.0">MPL-2.0</option>
+            <option value="Proprietary">专有许可</option>
+          </select>
         </Field>
       </div>
       <Field label="一句话简介">
@@ -708,8 +717,8 @@ function AppForm({ onDone }: { onDone: () => void }) {
           <Input value={form.repoUrl} onChange={set("repoUrl")} placeholder="https://..." />
         </Field>
       </div>
-      <div className="border-t border-border pt-4">
-        <p className="text-xs font-medium">首个版本</p>
+      <div className="border-t border-border pt-5">
+        <p className="text-xs font-medium text-muted-foreground">首个版本</p>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <Field label="版本号">
             <Input value={form.version} onChange={set("version")} placeholder="1.0.0" required />
