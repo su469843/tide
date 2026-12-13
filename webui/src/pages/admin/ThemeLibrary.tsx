@@ -5,7 +5,7 @@ import type { Category, ThemeCatalogResponse, ThemeDefinition, ThemeSetting } fr
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Spinner } from "@/components/Spinner"
 
 const RADII = [
@@ -24,6 +24,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
   const [uploading, setUploading] = useState(false)
   const [removing, setRemoving] = useState("")
   const [categories, setCategories] = useState<Category[]>([])
+  const [settingsTheme, setSettingsTheme] = useState<ThemeDefinition | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -216,43 +217,20 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                 </div>
                 <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-muted-foreground">{theme.description}</p>
                 {theme.author && <p className="mt-1 text-[11px] text-muted-foreground">作者：{theme.author}</p>}
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <Label className="text-xs">圆角风格</Label>
-                    <select
-                      value={RADII.some((item) => item.value === radius) ? radius : "0.75rem"}
-                      disabled={saving !== ""}
-                      onChange={(e) => save({ themeId: theme.id, config: { ...config, radius: e.target.value } }, `${theme.id}-config`)}
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                    >
-                      {RADII.map((item) => (
-                        <option key={item.value} value={item.value}>{item.label}</option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Button
                     variant={active ? "outline" : "default"}
                     disabled={active || saving !== ""}
                     onClick={() => save({ activeId: theme.id }, `${theme.id}-active`)}
-                    className="h-9 w-full rounded-lg px-3 sm:w-auto"
+                    className="h-9 rounded-lg px-3"
                   >
                     {saving === `${theme.id}-active` ? "启用中…" : active ? "已启用" : "启用"}
                   </Button>
+                  <Button variant="outline" onClick={() => setSettingsTheme(theme)} className="h-9 rounded-lg px-3">
+                    <Settings2 className="size-3.5" /> 设置
+                  </Button>
                 </div>
-                {theme.settings && theme.settings.length > 0 && (
-                  <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-                    {theme.settings.map((setting) => (
-                      <ThemeSettingField
-                        key={setting.key}
-                        setting={setting}
-                        categories={categories}
-                        value={config[setting.key] ?? setting.default}
-                        disabled={saving !== ""}
-                        onCommit={(value) => save({ themeId: theme.id, config: { ...config, [setting.key]: value } }, `${theme.id}-${setting.key}`)}
-                      />
-                    ))}
-                  </div>
-                )}
+
               </div>
             </section>
           )
@@ -271,6 +249,53 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
           <Settings2 className="size-3.5" /> 共享设置 <ArrowRight className="size-3.5" />
         </Button>
       </section>
+
+      <Dialog open={!!settingsTheme} onOpenChange={(open) => !open && setSettingsTheme(null)}>
+        <DialogContent className="max-h-[86vh] overflow-y-auto">
+          {settingsTheme && (() => {
+            const theme = data.items.find((item) => item.id === settingsTheme.id) || settingsTheme
+            const config = data.configs[theme.id] || theme.defaults
+            const radius = String(config.radius || theme.defaults.radius || "0.75rem")
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle>{theme.name} 设置</DialogTitle>
+                  <DialogDescription>保存后立即生效，只影响当前主题。</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <label className="block space-y-1">
+                    <span className="text-xs text-muted-foreground">圆角风格</span>
+                    <select
+                      value={RADII.some((item) => item.value === radius) ? radius : "0.75rem"}
+                      disabled={saving !== ""}
+                      onChange={(e) => save({ themeId: theme.id, config: { ...config, radius: e.target.value } }, `${theme.id}-radius`)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                    >
+                      {RADII.map((item) => (
+                        <option key={item.value} value={item.value}>{item.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {theme.settings && theme.settings.length > 0 && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {theme.settings.map((setting) => (
+                        <ThemeSettingField
+                          key={setting.key}
+                          setting={setting}
+                          categories={categories}
+                          value={config[setting.key] ?? setting.default}
+                          disabled={saving !== ""}
+                          onCommit={(value) => save({ themeId: theme.id, config: { ...config, [setting.key]: value } }, `${theme.id}-${setting.key}`)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
