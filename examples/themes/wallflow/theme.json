@@ -60,21 +60,37 @@
   "preview": "preview.jpg",
   "settings": [
     {
+      "key": "feed-layout",
+      "label": "首页布局",
+      "type": "select",
+      "default": "image",
+      "options": [
+        {
+          "value": "image",
+          "label": "图片瀑布流"
+        },
+        {
+          "value": "list",
+          "label": "文字列表"
+        }
+      ],
+      "help": "图片流以封面为主，手机两列"
+    },
+    {
       "key": "columns",
-      "label": "桌面列数",
+      "label": "PC 列数",
       "type": "number",
-      "default": 2,
+      "default": 3,
       "min": 1,
-      "max": 3,
-      "help": "手机始终单列"
+      "max": 4
     },
     {
       "key": "gap",
       "label": "卡片间距",
       "type": "number",
-      "default": 12,
-      "min": 8,
-      "max": 28,
+      "default": 10,
+      "min": 6,
+      "max": 24,
       "help": "单位 px"
     },
     {
@@ -83,8 +99,7 @@
       "type": "number",
       "default": 18,
       "min": 0,
-      "max": 60,
-      "help": "0 表示不压暗"
+      "max": 60
     },
     {
       "key": "blur",
@@ -92,8 +107,7 @@
       "type": "number",
       "default": 14,
       "min": 0,
-      "max": 24,
-      "help": "单位 px"
+      "max": 24
     },
     {
       "key": "card-opacity",
@@ -101,17 +115,15 @@
       "type": "number",
       "default": 72,
       "min": 45,
-      "max": 95,
-      "help": "百分比"
+      "max": 95
     },
     {
       "key": "title-size",
       "label": "标题字号",
       "type": "number",
-      "default": 16,
-      "min": 14,
-      "max": 20,
-      "help": "单位 px"
+      "default": 13,
+      "min": 11,
+      "max": 18
     }
   ]
 }

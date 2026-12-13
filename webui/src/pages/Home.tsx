@@ -6,6 +6,7 @@ import { api, isAbortError } from "@/lib/api"
 import type { Category, Paged, Topic } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { TopicCard } from "@/components/TopicCard"
+import { ImageFeed } from "@/components/ImageFeed"
 import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
 import { Pagination } from "@/components/Pagination"
@@ -217,6 +218,8 @@ export function HomePage() {
               </Button>
             }
           />
+        ) : site?.activeTheme?.config?.["feed-layout"] === "image" ? (
+          <ImageFeed topics={data.items} />
         ) : (
           <div className="feed-list divide-y divide-border">
             {data.items.map((t, i) => (
