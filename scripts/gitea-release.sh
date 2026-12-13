@@ -69,15 +69,17 @@ if [[ -n "$existing" ]]; then
   info "Release $TAG 已存在（id=$existing），只补充缺失附件"
   RELEASE_ID="$existing"
 else
-  payload="$(NOTES=\"$NOTES_BODY\" TAG=\"$TAG\" python3 -c 'import json,os
-print(json.dumps({"tag_name":os.environ["TAG"],"name":os.environ["TAG"],"body":os.environ["NOTES"],"draft":False,"prerelease":False},ensure_ascii=False))' )"
+  PAYLOAD_FILE="$(mktemp)"
+  NOTES="$NOTES_BODY" TAG="$TAG" python3 -c 'import json,os
+print(json.dumps({"tag_name":os.environ["TAG"],"name":os.environ["TAG"],"body":os.environ["NOTES"],"draft":False,"prerelease":False},ensure_ascii=False))' > "$PAYLOAD_FILE"
   info "创建 Release $TAG"
-  created="$(curl -sS -m 30 -X POST "${auth[@]}" "${json[@]}" --data-binary "$payload" \
+  created="$(curl -sS -m 30 -X POST "${auth[@]}" "${json[@]}" --data-binary @"$PAYLOAD_FILE" \
     "$API/repos/$REPO/releases" -w '\n%{http_code}')"
   code="$(printf '%s' "$created" | tail -n1)"
   body="$(printf '%s' "$created" | sed '$d')"
   [[ "$code" = "201" ]] || die "创建 Release 失败（HTTP $code）：$(printf '%s' "$body" | head -c 200)"
   RELEASE_ID="$(printf '%s' "$body" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')"
+  rm -f "$PAYLOAD_FILE"
   info "已创建 Release id=$RELEASE_ID"
 fi
 
