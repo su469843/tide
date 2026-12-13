@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react"
-import { Clock, DatabaseBackup, Download, Loader2, Pencil, RotateCcw, Trash2, X } from "lucide-react"
+import { Clock, DatabaseBackup, Download, Loader2, RotateCcw, Settings2, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { BackupEntry, BackupSchedule } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/Spinner"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { timeAgo } from "@/lib/format"
 import { useToast } from "@/components/Toast"
 
@@ -215,126 +216,31 @@ export function BackupSection() {
       </div>
 
       <div className="rounded-xl border border-border">
-        <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-3.5">
+        <div className="flex items-start justify-between gap-3 px-3.5 py-3">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 text-sm font-medium">
               <Clock className="size-4" /> 定时备份
             </h3>
-            <p className="mt-1 text-[12px] text-muted-foreground">
-              后台任务按设定的间隔自动生成快照，与手动备份共用同一份保留策略。
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {draft?.enabled ? `每 ${draft?.intervalHours || "—"} 小时自动快照，保留 ${draft?.keep || "—"} 份` : "未开启，手动备份不受影响"}
             </p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={draft?.enabled ?? false}
-            aria-label="开启定时备份"
-            disabled={!draft || savingSchedule}
-            onClick={() => draft && setDraft({ ...draft, enabled: !draft.enabled })}
-            className={`mt-0.5 flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
-              draft?.enabled ? "justify-end bg-foreground" : "justify-start bg-secondary"
-            }`}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 shrink-0 rounded-lg px-3 text-[12px]"
+            onClick={() => {
+              if (schedule) setDraft({ enabled: schedule.enabled, intervalHours: String(schedule.intervalHours), keep: String(schedule.keep) })
+              setEditing(true)
+            }}
           >
-            <span className="size-5 shrink-0 rounded-full bg-background shadow-sm transition-[margin] duration-200" />
-          </button>
+            <Settings2 className="size-3.5" /> 设置
+          </Button>
         </div>
-
-        {editing ? (
-          <div className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="text-[12px] font-medium text-foreground">备份间隔</span>
-              <div className="mt-1.5 flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={1}
-                  max={720}
-                  inputMode="numeric"
-                  autoFocus
-                  value={draft?.intervalHours ?? ""}
-                  disabled={savingSchedule}
-                  onChange={(e) => draft && setDraft({ ...draft, intervalHours: e.target.value })}
-                  className="h-9 w-20 rounded-lg text-[13px] tabular-nums"
-                />
-                <span className="text-[12px] text-muted-foreground">小时</span>
-              </div>
-              <span className="mt-1 block text-[11px] text-muted-foreground">24 = 每天一次，168 = 每周一次</span>
-            </label>
-            <label className="block">
-              <span className="text-[12px] font-medium text-foreground">保留份数</span>
-              <div className="mt-1.5 flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={1}
-                  max={50}
-                  inputMode="numeric"
-                  value={draft?.keep ?? ""}
-                  disabled={savingSchedule}
-                  onChange={(e) => draft && setDraft({ ...draft, keep: e.target.value })}
-                  className="h-9 w-20 rounded-lg text-[13px] tabular-nums"
-                />
-                <span className="text-[12px] text-muted-foreground">份</span>
-              </div>
-              <span className="mt-1 block text-[11px] text-muted-foreground">超出后自动删除最旧的一份</span>
-            </label>
-          </div>
-        ) : (
-          <div className="grid gap-3 px-4 py-3.5 sm:grid-cols-2">
-            <div className="flex items-baseline justify-between gap-2 sm:justify-start sm:gap-3">
-              <span className="text-[12px] text-muted-foreground">备份间隔</span>
-              <span className="font-mono text-[13px] font-medium tabular-nums">
-                {draft?.enabled === false ? "未开启" : `每 ${draft?.intervalHours || schedule?.intervalHours || "—"} 小时`}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2 sm:justify-start sm:gap-3">
-              <span className="text-[12px] text-muted-foreground">保留份数</span>
-              <span className="font-mono text-[13px] font-medium tabular-nums">{draft?.keep || schedule?.keep || "—"} 份</span>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2.5 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <p className="text-[11px] tabular-nums text-muted-foreground">
-            上次备份：{schedule?.lastAt ? formatTime(schedule.lastAt) : "暂无"}
-            <span className="mx-1.5 text-border">|</span>
-            下次预计：{nextPreview}
-          </p>
-          <div className="flex gap-2">
-            {editing ? (
-              <>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 flex-1 rounded-lg px-3 text-[12px] sm:flex-none"
-                  disabled={savingSchedule}
-                  onClick={() => {
-                    setEditing(false)
-                    if (schedule) {
-                      setDraft({ enabled: schedule.enabled, intervalHours: String(schedule.intervalHours), keep: String(schedule.keep) })
-                    }
-                  }}
-                >
-                  <X className="size-3.5" /> 取消
-                </Button>
-                <Button
-                  size="sm"
-                  className="h-8 flex-1 rounded-lg px-3 text-[12px] sm:flex-none"
-                  disabled={!scheduleDirty || savingSchedule}
-                  onClick={saveSchedule}
-                >
-                  {savingSchedule && <Loader2 className="size-3.5 animate-spin" />} 保存设置
-                </Button>
-              </>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 w-full rounded-lg px-3 text-[12px] sm:w-auto"
-                onClick={() => setEditing(true)}
-              >
-                <Pencil className="size-3.5" /> 修改设置
-              </Button>
-            )}
-          </div>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border px-3.5 py-2.5 text-[11px] tabular-nums text-muted-foreground">
+          <span>上次备份：{schedule?.lastAt ? formatTime(schedule.lastAt) : "暂无"}</span>
+          <span className="hidden text-border sm:inline">|</span>
+          <span>下次预计：{nextPreview}</span>
         </div>
       </div>
 
@@ -454,6 +360,78 @@ export function BackupSection() {
           </div>
         </>
       )}
+
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>定时备份</DialogTitle>
+            <DialogDescription>后台任务按间隔生成快照，超出保留份数会删除最旧的一份。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-secondary/40 px-3 py-2">
+              <span className="min-w-0">
+                <span className="block text-[13px] font-medium">开启定时备份</span>
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">与手动备份共用保留策略</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={draft?.enabled ?? false}
+                onChange={(event) => draft && setDraft({ ...draft, enabled: event.target.checked })}
+                disabled={savingSchedule}
+                className="size-4 shrink-0 rounded border-border accent-[var(--primary)]"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-medium text-muted-foreground">间隔（小时）</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={720}
+                  inputMode="numeric"
+                  autoFocus
+                  value={draft?.intervalHours ?? ""}
+                  disabled={savingSchedule}
+                  onChange={(event) => draft && setDraft({ ...draft, intervalHours: event.target.value })}
+                  className="h-8 w-full rounded-lg text-[13px] tabular-nums"
+                />
+                <span className="block text-[11px] text-muted-foreground">24 = 每天</span>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-medium text-muted-foreground">保留份数</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={50}
+                  inputMode="numeric"
+                  value={draft?.keep ?? ""}
+                  disabled={savingSchedule}
+                  onChange={(event) => draft && setDraft({ ...draft, keep: event.target.value })}
+                  className="h-8 w-full rounded-lg text-[13px] tabular-nums"
+                />
+                <span className="block text-[11px] text-muted-foreground">1–50 份</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-muted-foreground">上次备份：{schedule?.lastAt ? formatTime(schedule.lastAt) : "暂无"} · 下次预计：{nextPreview}</p>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              className="h-8 rounded-lg px-3 text-[12px]"
+              disabled={savingSchedule}
+              onClick={() => {
+                setEditing(false)
+                if (schedule) setDraft({ enabled: schedule.enabled, intervalHours: String(schedule.intervalHours), keep: String(schedule.keep) })
+              }}
+            >
+              取消
+            </Button>
+            <Button className="h-8 rounded-lg px-3 text-[12px]" disabled={!scheduleDirty || savingSchedule} onClick={saveSchedule}>
+              {savingSchedule && <Loader2 className="size-3.5 animate-spin" />} 保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
