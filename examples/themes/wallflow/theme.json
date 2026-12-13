@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -128,5 +128,5 @@
       "max": 18
     }
   ],
-  "client": "assets/client-0.10.0.js"
+  "client": "assets/client-0.11.0.js"
 }

@@ -195,6 +195,8 @@
   let lightboxZoom = 1
   let lightboxPreviousFocus = null
   let lightboxKeyHandler = null
+  let lightboxItems = []
+  let lightboxIndex = 0
 
   function firstImage(body) {
     const m = /!\[[^\]]*\]\(([^)\s]+)/.exec(body || "")
@@ -219,6 +221,29 @@
     const n = el("div", "wallpaper-notice", text)
     document.body.appendChild(n)
     window.setTimeout(() => n.remove(), 2400)
+  }
+
+  function lightboxSetCurrent(index) {
+    if (!lightboxItems.length) return
+    lightboxIndex = (index + lightboxItems.length) % lightboxItems.length
+    const item = lightboxItems[lightboxIndex]
+    const image = lightbox?.querySelector(".wallpaper-lightbox-image")
+    if (image) {
+      image.src = item.image
+      image.alt = item.title || "壁纸"
+    }
+    const title = lightbox?.querySelector(".wallpaper-lightbox-title")
+    if (title) title.textContent = item.title || "壁纸"
+    const save = lightbox?.querySelector(".wallpaper-lightbox-save")
+    if (save) save.href = item.image
+    const counter = lightbox?.querySelector(".wallpaper-lightbox-counter")
+    if (counter) counter.textContent = `${lightboxIndex + 1} / ${lightboxItems.length}`
+    setLightboxZoom(1)
+  }
+
+  function lightboxNav(delta) {
+    if (lightboxItems.length < 2) return
+    lightboxSetCurrent(lightboxIndex + delta)
   }
 
   function setLightboxZoom(next) {
@@ -253,6 +278,17 @@
     const toolbar = el("div", "wallpaper-lightbox-toolbar")
     toolbar.appendChild(el("span", "wallpaper-lightbox-title", title || "壁纸"))
     const tools = el("div", "wallpaper-lightbox-tools")
+    const prev = el("button", "wallpaper-lightbox-button", "‹")
+    prev.type = "button"
+    prev.setAttribute("aria-label", "上一张")
+    prev.addEventListener("click", () => lightboxNav(-1))
+    tools.appendChild(prev)
+    tools.appendChild(el("span", "wallpaper-lightbox-counter", ""))
+    const next = el("button", "wallpaper-lightbox-button", "›")
+    next.type = "button"
+    next.setAttribute("aria-label", "下一张")
+    next.addEventListener("click", () => lightboxNav(1))
+    tools.appendChild(next)
     const zoomOut = el("button", "wallpaper-lightbox-button", "−")
     zoomOut.type = "button"
     zoomOut.setAttribute("aria-label", "缩小")
@@ -289,6 +325,14 @@
     image.draggable = false
     image.addEventListener("dblclick", () => setLightboxZoom(lightboxZoom > 1 ? 1 : 2))
     stage.appendChild(image)
+    let touchX = 0
+    stage.addEventListener("touchstart", (event) => {
+      touchX = event.changedTouches[0]?.clientX || 0
+    }, { passive: true })
+    stage.addEventListener("touchend", (event) => {
+      const dx = (event.changedTouches[0]?.clientX || 0) - touchX
+      if (Math.abs(dx) > 60) lightboxNav(dx > 0 ? -1 : 1)
+    }, { passive: true })
     stage.addEventListener("click", (event) => {
       if (event.target === stage) closeLightbox()
     })
@@ -300,6 +344,8 @@
       if (event.key === "+" || event.key === "=") setLightboxZoom(lightboxZoom + 0.25)
       if (event.key === "-") setLightboxZoom(lightboxZoom - 0.25)
       if (event.key === "0") setLightboxZoom(1)
+      if (event.key === "ArrowLeft") lightboxNav(-1)
+      if (event.key === "ArrowRight") lightboxNav(1)
       if (event.key === "Tab") {
         const focusable = Array.from(lightbox.querySelectorAll("button, a[href]"))
         if (!focusable.length) return
@@ -318,6 +364,9 @@
     document.body.classList.add("wallpaper-lightbox-open")
     document.body.appendChild(lightbox)
     lightboxZoom = 1
+    if (!lightboxItems.length) lightboxItems = [{ image: source, title }]
+    const existing = lightboxItems.findIndex((item) => item.image === source)
+    lightboxSetCurrent(existing >= 0 ? existing : 0)
     close.focus()
   }
 
@@ -375,6 +424,9 @@
     }
   }
 
+  const COMMENT_LIMIT = 5
+  let commentsExpanded = false
+
   function renderComments() {
     const list = detailRoot?.querySelector(".wallpaper-comments-list")
     if (!list) return
@@ -383,7 +435,8 @@
       list.appendChild(el("p", "wallpaper-comments-empty", "还没有评论，来留下第一条。"))
       return
     }
-    detailPosts.forEach((post, index) => {
+    const visible = commentsExpanded ? detailPosts : detailPosts.slice(0, COMMENT_LIMIT)
+    visible.forEach((post, index) => {
       const item = el("article", "wallpaper-comment")
       const head = el("div", "wallpaper-comment-head")
       head.appendChild(el("strong", "", post.user?.nickname || post.user?.username || "匿名"))
@@ -396,6 +449,17 @@
       item.appendChild(el("p", "wallpaper-comment-body", post.rawBody || ""))
       list.appendChild(item)
     })
+    const more = detailRoot?.querySelector(".wallpaper-comments-more")
+    more?.remove()
+    if (detailPosts.length > COMMENT_LIMIT) {
+      const toggle = el("button", "wallpaper-comments-more", commentsExpanded ? "收起评论" : `展开全部 ${detailPosts.length} 条评论`)
+      toggle.type = "button"
+      toggle.addEventListener("click", () => {
+        commentsExpanded = !commentsExpanded
+        renderComments()
+      })
+      list.after(toggle)
+    }
   }
 
   function openCaptcha(onPass) {
@@ -531,7 +595,7 @@
     const layout = el("div", "wallpaper-detail-layout")
     detailRoot.appendChild(layout)
 
-    const preview = el("figure", "wallpaper-preview")
+    const preview = el("figure", "wallpaper-preview is-loading")
     const img = el("img", "wallpaper-preview-image")
     img.alt = topic.title || "壁纸"
     img.decoding = "async"
@@ -589,6 +653,16 @@
 
     appendInteractions(topic, panel)
 
+    if (Array.isArray(topic.tags) && topic.tags.length) {
+      const tagRow = el("div", "wallpaper-tags")
+      topic.tags.slice(0, 8).forEach((tag) => {
+        const a = el("a", "wallpaper-tag", `#${tag.name}`)
+        a.href = `/tags`
+        tagRow.appendChild(a)
+      })
+      panel.appendChild(tagRow)
+    }
+
     const back = el("a", "wallpaper-back", "返回壁纸首页")
     back.href = "/"
     panel.appendChild(back)
@@ -599,6 +673,7 @@
     main.parentElement.appendChild(detailRoot)
 
     img.addEventListener("load", () => {
+      preview.classList.remove("is-loading")
       resValue.textContent = `${img.naturalWidth} × ${img.naturalHeight}`
       preview.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`
       // 竖图限高，避免整页被拉长；横图按宽度展示。
@@ -607,6 +682,7 @@
       }
     }, { once: true })
     img.addEventListener("error", () => {
+      preview.classList.remove("is-loading")
       resValue.textContent = "图片加载失败"
     }, { once: true })
 
@@ -616,6 +692,15 @@
       if (!res.ok) return
       const data = (await res.json()).data || {}
       const related = (data.items || []).filter((t) => String(t.id) !== String(topic.id)).slice(0, 8)
+      // 灯箱左右切换范围：当前壁纸 + 相关壁纸，先填充再渲染。
+      lightboxItems = [{ image, title: topic.title }].concat(
+        related
+          .map((item) => {
+            const cover = item.cover || firstImage(item.rawBody)
+            return cover ? { image: cover, title: item.title } : null
+          })
+          .filter(Boolean),
+      )
       if (!related.length) return
       const section = el("section", "wallpaper-related")
       section.appendChild(el("h2", "wallpaper-related-title", "相关壁纸"))
@@ -676,6 +761,9 @@
     detailRoot?.remove()
     detailRoot = null
     detailId = ""
+    commentsExpanded = false
+    lightboxItems = []
+    lightboxIndex = 0
     const main = document.querySelector("main > div")
     if (main) main.style.display = ""
   }

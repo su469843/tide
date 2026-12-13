@@ -879,3 +879,66 @@ html[data-theme="wallflow"] .wallpaper-comment-floor {
   font-family: ui-monospace, monospace;
   font-size: 10px;
 }
+
+/* 0.11.0：灯箱导航、标签、评论折叠与图片骨架 */
+html[data-theme="wallflow"] .wallpaper-lightbox-counter {
+  min-width: 46px;
+  color: rgb(255 255 255 / 0.62);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+html[data-theme="wallflow"] .wallpaper-preview.is-loading {
+  background: linear-gradient(110deg, #f2f7f4 8%, #e9f2ed 18%, #f2f7f4 33%);
+  background-size: 200% 100%;
+  animation: wallflow-shimmer 1.4s linear infinite;
+}
+
+html[data-theme="wallflow"] .wallpaper-preview.is-loading .wallpaper-preview-image {
+  opacity: 0;
+}
+
+@keyframes wallflow-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+html[data-theme="wallflow"] .wallpaper-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+html[data-theme="wallflow"] .wallpaper-tag {
+  padding: 3px 9px;
+  border: 1px solid #e3ece7;
+  border-radius: 999px;
+  background: #fbfdfc;
+  color: #5d7069;
+  font-size: 11px;
+}
+
+html[data-theme="wallflow"] .wallpaper-tag:hover {
+  border-color: #b9d8cb;
+  color: #0b8a69;
+}
+
+html[data-theme="wallflow"] .wallpaper-comments-more {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 0;
+  border: 1px dashed #dce8e2;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #7b8f87;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+html[data-theme="wallflow"] .wallpaper-comments-more:hover {
+  border-color: #b9d8cb;
+  color: #0b8a69;
+}
