@@ -31,7 +31,7 @@ make fmt-check
 make fmt
 ```
 
-`dist` 是 `go:embed` 的一部分，`make test` 前需有一次 `make web`（CI 也是先构建前端再跑测试）。
+`dist` 是 `go:embed` 的一部分，`make test` 前需有一次 `make web`，否则 `go:embed` 直接编译失败。
 
 前端单独开发：
 
@@ -51,12 +51,13 @@ npm run dev       # 本地开发服务器
 4. 面向用户的变更写入 `docs/RELEASE_NOTES.md`；涉及版本时同步 `VERSION`（`appVersion` 由 `VERSION` 注入），并跑 `make api-routes` 更新路由清单。
 5. 文档改动保持在 `docs/`，新增文档请登记到 `docs/README.md` 索引。
 
-## 持续集成
+## 校验门槛
 
-- 工作流 `.gitea/workflows/ci.yml`，与 GitHub Actions 语法兼容；在 Gitea 上需管理员启用 Actions 与 runner。
-- **当前 gitea.com 上没有任何 runner 执行过该工作流**（Actions API 返回 0 次运行），所以不要假设 PR 会被自动检查：发布前必须手动跑 `make check` 与 `scripts/preflight.sh`，它们才是门槛。
-- 顺序固定：构建前端 `dist` → `gofmt` 校验 → `go vet ./...` → `go test ./...` → `npx tsc -b`。前端不先构建，Go 侧 `go:embed all:dist` 会直接编译失败。
-- 本地等价命令是 `make check`；`scripts/preflight.sh` 跑同一组后端与前端校验。
+- 项目**不提供持续集成**：仓库没有可运行的 CI，不要把 PR 描述当作已检查。
+- 发布前必须在本机依次通过：构建 `webui/dist` → `gofmt` → `go vet ./...` → `go test ./...` → `npx tsc -b`。
+- 一次跑完用 `make check`；发布前再跑 `scripts/preflight.sh`，包含同样的检查。
+- 前端不先构建，Go 侧 `go:embed all:dist` 会直接编译失败。
+- 若以后有人提供 runner，再加工作流；不要提交从不执行的工作流制造“已检查”的错觉。
 
 ## 数据库迁移
 
