@@ -103,7 +103,7 @@ if [ -n "$BASE_TAG" ]; then
         git diff --cached --name-only 2>/dev/null || true
     } | sed '/^$/d' | sort -u >"$THEME_CHANGES"
     if [ -s "$THEME_CHANGES" ]; then
-        non_theme="$(grep -vE '^examples/themes/' "$THEME_CHANGES" || true)"
+        non_theme="$(grep -vE '^(examples/themes/|VERSION$)' "$THEME_CHANGES" || true)"
         if [ -z "$non_theme" ]; then
             BASE_VERSION="$(git show "$BASE_TAG:VERSION" 2>/dev/null | tr -d '[:space:]')"
             if [ -n "$BASE_VERSION" ] && [ "$VERSION" != "$BASE_VERSION" ]; then
