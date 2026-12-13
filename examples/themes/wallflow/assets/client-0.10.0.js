@@ -16,6 +16,11 @@
   let userScrolled = false
   let scrollHandler = null
   let backTop = null
+  let savedScroll = 0
+  let restoreScroll = false
+  let restoreScrollTimer = null
+  let scrollSaveHandler = null
+  let scrollSaveTimer = null
   let themeConfig = {}
   const seen = new Set()
 
@@ -704,6 +709,20 @@
     backTop._cleanup = () => window.removeEventListener("scroll", onScroll)
   }
 
+  function trackScroll() {
+    if (scrollSaveHandler) return
+    scrollSaveHandler = () => {
+      clearTimeout(scrollSaveTimer)
+      scrollSaveTimer = setTimeout(() => {
+        savedScroll = window.scrollY
+        try {
+          history.replaceState({ ...(history.state || {}), wallflowScroll: savedScroll }, "", location.href)
+        } catch (_) {}
+      }, 120)
+    }
+    window.addEventListener("scroll", scrollSaveHandler, { passive: true })
+  }
+
   function mount(ctx) {
     if (ctx?.pathname?.startsWith("/t/")) {
       unmount()
@@ -730,6 +749,12 @@
       return
     }
     mountedPath = "/"
+    trackScroll()
+    const stateY = Number(history.state?.wallflowScroll || 0)
+    if (stateY > 0) {
+      savedScroll = stateY
+      restoreScroll = true
+    }
     document.body.classList.add("wallflow-home")
     themeConfig = ctx?.config || {}
     page = Math.max(1, Number(new URLSearchParams(window.location.search).get("page") || 1) || 1)
@@ -744,6 +769,19 @@
     buildColumns(feed)
     hidePager()
     ensureHomeTools()
+    if (restoreScroll) {
+      const y = savedScroll
+      restoreScroll = false
+      // 等 React 重新渲染完并给出最小高度后再恢复，必要时重试几次。
+      const restore = (attempt) => {
+        cancelAnimationFrame(restoreScrollTimer)
+        restoreScrollTimer = requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: "instant" })
+          if (document.body.scrollHeight < y + window.innerHeight && attempt < 12) restore(attempt + 1)
+        })
+      }
+      restore(0)
+    }
 
     sentinel = document.createElement("button")
     sentinel.type = "button"
@@ -775,6 +813,13 @@
   }
 
   function unmount() {
+    cancelAnimationFrame(restoreScrollTimer)
+    restoreScrollTimer = null
+    if (scrollSaveHandler) {
+      window.removeEventListener("scroll", scrollSaveHandler)
+      scrollSaveHandler = null
+    }
+    clearTimeout(scrollSaveTimer)
     unmountDetail()
     waitObserver?.disconnect()
     waitObserver = null

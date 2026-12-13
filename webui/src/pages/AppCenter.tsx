@@ -78,7 +78,6 @@ export function AppCenterPage() {
   const [featuredCatalog, setFeaturedCatalog] = useState<AppCenterCatalog | null>(null)
   const [allCatalog, setAllCatalog] = useState<AppCenterCatalog | null>(null)
   const [kind, setKind] = useState("")
-  const [channel, setChannel] = useState<"stable" | "beta">("stable")
   const [query, setQuery] = useState("")
   const [applied, setApplied] = useState("")
   const [loading, setLoading] = useState(true)
@@ -93,7 +92,6 @@ export function AppCenterPage() {
       if (kind) params.set("kind", kind)
       if (applied) params.set("q", applied)
       if (featured) params.set("featured", "1")
-      if (channel === "beta") params.set("channel", "beta")
       params.set("size", "48")
       return api<AppCenterCatalog>(`${BASE}/catalog?${params.toString()}`)
     }
@@ -110,7 +108,7 @@ export function AppCenterPage() {
     return () => {
       active = false
     }
-  }, [kind, applied, channel])
+  }, [kind, applied])
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
@@ -160,21 +158,6 @@ export function AppCenterPage() {
           <Input value={query} onChange={(event) => setQuery(event.target.value)} className="pl-10" placeholder="搜索应用、作者或标识" aria-label="搜索应用" />
         </form>
         <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
-          {[
-            { value: "stable", label: "稳定版" },
-            { value: "beta", label: "测试版" },
-          ].map((option) => (
-            <Button
-              key={option.value}
-              type="button"
-              size="sm"
-              variant={channel === option.value ? "default" : "outline"}
-              onClick={() => setChannel(option.value as "stable" | "beta")}
-              className="shrink-0 whitespace-nowrap"
-            >
-              {option.label}
-            </Button>
-          ))}
           {[
             { value: "", label: "全部" },
             { value: "plugin", label: "插件" },
@@ -258,7 +241,6 @@ function AppCard({ item, featured = false, canManage = false }: { item: AppCente
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-medium group-hover:underline">{item.name}</p>
             {canManage && item.installed && <Badge variant="secondary">已安装</Badge>}
-            {item.channel === "beta" && <Badge variant="outline">测试</Badge>}
             {item.updateAvailable && <Badge variant="coral">可更新</Badge>}
             {featured && <Badge variant="coral">推荐</Badge>}
           </div>
@@ -345,7 +327,7 @@ export function AppDetailPage() {
             </div>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{app.summary}</p>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              {app.ownerName} · v{app.localVersion || app.versions[0]?.version} · {numberShort(app.downloads)} 次下载
+              {app.ownerName} · v{app.localVersion || app.versions[0]?.version} · 需 Tide ≥ {app.minTideVersion || "任意版本"} · {numberShort(app.downloads)} 次下载
               {app.license ? ` · ${app.license}` : ""}
             </p>
           </div>
@@ -367,13 +349,6 @@ export function AppDetailPage() {
               <Download /> {app.latestVersion ? `下载 v${app.latestVersion}` : "下载最新版"}
             </a>
           </Button>
-          {app.latestBetaVersion && (
-            <Button asChild variant="outline">
-              <a href={`/api${BASE}/apps/${app.slug}/download?channel=beta`}>
-                <Download /> 测试版 v{app.latestBetaVersion}
-              </a>
-            </Button>
-          )}
           {app.homepage && (
             <Button asChild variant="outline">
               <a href={app.homepage} target="_blank" rel="noopener noreferrer">
@@ -406,7 +381,6 @@ export function AppDetailPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">v{release.version}</span>
-                    {release.channel === "beta" && <Badge variant="outline">测试版</Badge>}
                     {release.publishedAt && <span className="text-[11px] text-muted-foreground">{timeAgo(release.publishedAt)}</span>}
                   </div>
                   <Button asChild size="sm" variant="outline">
@@ -668,7 +642,6 @@ const EMPTY_APP = {
   repoUrl: "",
   license: "MIT",
   version: "",
-  channel: "stable",
   minTideVersion: "",
   maxTideVersion: "",
   downloadUrl: "",
@@ -738,12 +711,6 @@ function AppForm({ onDone }: { onDone: () => void }) {
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <Field label="版本号">
             <Input value={form.version} onChange={set("version")} placeholder="1.0.0" required />
-          </Field>
-          <Field label="通道">
-            <select value={form.channel} onChange={set("channel")} className="h-10 w-full rounded-xl border border-input bg-card px-3.5 text-sm">
-              <option value="stable">稳定版</option>
-              <option value="beta">测试版</option>
-            </select>
           </Field>
           <Field label="最低 Tide">
             <Input value={form.minTideVersion} onChange={set("minTideVersion")} placeholder="0.9.0" />

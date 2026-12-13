@@ -483,6 +483,8 @@ export interface AppCenterAppDetail {
   ownerName: string
   latestVersion?: string
   latestBetaVersion?: string
+  minTideVersion?: string
+  maxTideVersion?: string
   latestDownloadUrl?: string
   latestBetaDownloadUrl?: string
   downloads: number

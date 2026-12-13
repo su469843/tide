@@ -246,15 +246,15 @@ export function ComposePage() {
       </div>
 
       <div>
-        <h1 className="text-[26px] font-semibold tracking-tight">发布新主题</h1>
-        <p className="mt-1 text-sm text-muted-foreground">分享一个想法、一个问题，或者一段见闻。</p>
+        <h1 className="text-[20px] font-semibold tracking-tight sm:text-[26px]">发布新主题</h1>
+        <p className="mt-1 hidden text-sm text-muted-foreground sm:block">分享一个想法、一个问题，或者一段见闻。</p>
       </div>
 
       {restored && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5">
-          <p className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/40 px-3 py-2 sm:rounded-xl sm:px-3.5 sm:py-2.5">
+          <p className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground sm:text-[13px]">
             <History className="size-4 shrink-0" />
-            <span className="truncate">已恢复上次未发布的草稿</span>
+            <span className="truncate">已恢复草稿</span>
           </p>
           <button
             type="button"
@@ -266,34 +266,35 @@ export function ComposePage() {
         </div>
       )}
 
-      <Card className="mt-6 gap-0 rounded-xl p-5 shadow-none sm:p-6">
+      <Card className="mt-4 gap-0 rounded-xl p-4 shadow-none sm:mt-6 sm:p-6">
         <form onSubmit={submit} className="space-y-5">
-          <div className="space-y-2">
-            <Label htmlFor="category">版块</Label>
-            <select
-              id="category"
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {cats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="title">标题</Label>
-            <Input
-              id="title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="一句话说清楚你想讨论什么"
-              maxLength={120}
-            />
-            <p className="text-right text-xs text-muted-foreground">{title.length}/120</p>
+          <div className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
+            <div className="space-y-2">
+              <Label htmlFor="category">版块</Label>
+              <select
+                id="category"
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {cats.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="title">标题</Label>
+              <Input
+                id="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="一句话说清楚你想讨论什么"
+                maxLength={120}
+              />
+              <p className="text-right text-xs text-muted-foreground">{title.length}/120</p>
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -505,7 +506,7 @@ export function ComposePage() {
 
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+          <div className="sticky bottom-14 -mx-4 flex items-center justify-between gap-2 border-t border-border bg-card px-4 pt-3 pb-3 sm:static sm:mx-0 sm:border-t sm:px-0 sm:pb-0 sm:pt-4">
             <p className="hidden text-[11px] text-muted-foreground sm:block" aria-live="polite">
               {savedAt ? "草稿已自动保存" : "编辑中会自动保存草稿"}
             </p>
