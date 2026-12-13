@@ -103,6 +103,7 @@ func (s *TextPointStore) VerifyClicksBound(id string, clicks []Click, bind strin
 		delete(s.m, id)
 		return false, "expired", 0
 	}
+	clicks = collapseAccidentalTaps(clicks)
 	bindOK := e.bind == "" || bind == "" || e.bind == bind
 	if len(clicks) != len(e.target) {
 		e.tries++

@@ -22,7 +22,7 @@ import (
 
 const (
 	sliderTol       = 10                     // 落点容差（像素）
-	sliderRotTol    = 8.0                    // 旋转角容差（度）
+	sliderRotTol    = 10.0                   // 旋转角容差（度），触摸旋转更容易过冲
 	sliderMinElapse = 250 * time.Millisecond // 最小耗时：人看图到拖动至少几百毫秒，脚本往往几十毫秒就提交
 )
 

@@ -371,7 +371,11 @@ function ClickBox({ ch, disabled, onVerify }: { ch: Challenge; disabled: boolean
     if (!box || box.width === 0) return
     const x = Math.round(((e.clientX - box.left) / box.width) * STAGE_W * 10) / 10
     const y = Math.round(((e.clientY - box.top) / box.height) * STAGE_H * 10) / 10
-    const next = [...clicks, { x, y, t: Math.round(performance.now()) }]
+    const now = Math.round(performance.now())
+    const last = clicks[clicks.length - 1]
+    // 同点快速重复点击视为误触，不计数也不提交，和服务端合并规则保持一致。
+    if (last && now - last.t <= 280 && Math.hypot(x - last.x, y - last.y) <= 14) return
+    const next = [...clicks, { x, y, t: now }]
     setClicks(next)
     if (next.length >= count) onVerify({ clicks: next })
   }

@@ -25,6 +25,9 @@ const (
 	pointMinGapMS   = 40                     // 相邻两次点击的最小自然间隔
 	pointJitterMS   = 2                      // 判定「固定间隔」的容差（毫秒）
 	pointTolDefault = 20.0
+	// 同一位置在 280ms 内的重复点击视为误触（双击、手抖），合并成一次。
+	tapDedupeWindowMS = 280.0
+	tapDedupeRadius   = 14.0
 )
 
 // PointStore 是并发安全的点选验证码存储。
@@ -131,6 +134,7 @@ func (s *PointStore) VerifyClicksBound(id string, clicks []Click, bind string) (
 		return false, "expired", 0
 	}
 
+	clicks = collapseAccidentalTaps(clicks)
 	bindOK := e.bind == "" || bind == "" || e.bind == bind
 	if len(clicks) != len(e.target) {
 		e.tries++
@@ -154,7 +158,9 @@ func (s *PointStore) VerifyClicksBound(id string, clicks []Click, bind string) (
 	}
 
 	for i, c := range clicks {
-		if math.Hypot(c.X-e.target[i].x, c.Y-e.target[i].y) > pointTol {
+		// 容差与图形半径挂钩：点在图形边缘也算命中，小图不会比大图更苛刻。
+		tol := math.Max(pointTolDefault, e.target[i].r*0.95)
+		if math.Hypot(c.X-e.target[i].x, c.Y-e.target[i].y) > tol {
 			e.tries++
 			if e.tries >= s.maxTry {
 				delete(s.m, id)
@@ -163,6 +169,26 @@ func (s *PointStore) VerifyClicksBound(id string, clicks []Click, bind string) (
 		}
 	}
 	return true, "ok", 0
+}
+
+// collapseAccidentalTaps 合并同一位置的快速重复点击，避免双击把手势计数顶掉。
+// 目标图形之间至少相隔 52px，因此同点连击不可能是有效作答。
+func collapseAccidentalTaps(clicks []Click) []Click {
+	if len(clicks) < 2 {
+		return clicks
+	}
+	out := make([]Click, 0, len(clicks))
+	for _, c := range clicks {
+		if len(out) > 0 {
+			last := out[len(out)-1]
+			gap := c.T - last.T
+			if gap >= 0 && gap <= tapDedupeWindowMS && math.Hypot(c.X-last.X, c.Y-last.Y) <= tapDedupeRadius {
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // cadenceVerdict 判断点击节奏是否像脚本。
