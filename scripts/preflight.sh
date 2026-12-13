@@ -92,6 +92,34 @@ if [ -f docs/INSTALL.md ]; then
     fi
 fi
 
+# ---------- 1.2 主题边界 ----------
+step "主题边界"
+BASE_TAG="$(git describe --tags --abbrev=0 HEAD 2>/dev/null || true)"
+if [ -n "$BASE_TAG" ]; then
+    THEME_CHANGES="$(mktemp)"
+    {
+        git diff --name-only "$BASE_TAG"...HEAD 2>/dev/null || true
+        git diff --name-only 2>/dev/null || true
+        git diff --cached --name-only 2>/dev/null || true
+    } | sed '/^$/d' | sort -u >"$THEME_CHANGES"
+    if [ -s "$THEME_CHANGES" ]; then
+        non_theme="$(grep -vE '^examples/themes/' "$THEME_CHANGES" || true)"
+        if [ -z "$non_theme" ]; then
+            BASE_VERSION="$(git show "$BASE_TAG:VERSION" 2>/dev/null | tr -d '[:space:]')"
+            if [ -n "$BASE_VERSION" ] && [ "$VERSION" != "$BASE_VERSION" ]; then
+                fail "只改主题却修改了系统 VERSION（$BASE_VERSION → $VERSION）；主题只升 theme.json 版本"
+            else
+                pass "主题改动未修改系统 VERSION"
+            fi
+        else
+            pass "包含非主题改动，按系统变更处理"
+        fi
+    else
+        pass "无改动"
+    fi
+    rm -f "$THEME_CHANGES"
+fi
+
 # ---------- 2. 工作区状态 ----------
 step "工作区"
 if [ -n "$(git status --porcelain)" ]; then
