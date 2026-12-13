@@ -32,6 +32,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const revealing = useRef(false)
   const appliedThemeTokens = useRef<string[]>([])
+  const appliedThemeConfig = useRef<string[]>([])
   const [dark, setDark] = useState<boolean>(() => {
     const saved = localStorage.getItem("tide-theme")
     if (saved) return saved === "dark"
@@ -52,8 +53,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     appliedThemeTokens.current = names
     root.dataset.theme = site?.activeTheme?.id || "tide"
     const radius = site?.activeTheme?.config?.radius
-    if (radius) root.style.setProperty("--radius", radius)
+    if (radius) root.style.setProperty("--radius", String(radius))
     else root.style.removeProperty("--radius")
+    appliedThemeConfig.current.forEach((name) => root.style.removeProperty(`--${name}`))
+    const configVars: string[] = []
+    Object.entries(site?.activeTheme?.config || {}).forEach(([key, value]) => {
+      if (key === "radius" || value === undefined || value === null || value === "") return
+      if (key.length > 32 || !/^[a-z][a-z0-9-]*$/.test(key)) return
+      const name = `--theme-${key}`
+      root.style.setProperty(name, String(value))
+      configVars.push(name)
+    })
+    appliedThemeConfig.current = configVars
   }, [site?.activeTheme, dark])
 
   useEffect(() => {

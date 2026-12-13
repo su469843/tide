@@ -29,6 +29,8 @@ type Definition struct {
 	Light       Tokens         `json:"light"`
 	Dark        Tokens         `json:"dark"`
 	Defaults    map[string]any `json:"defaults"`
+	// Settings is the public form schema a theme exposes in the admin UI.
+	Settings []Setting `json:"settings,omitempty"`
 	// CSS holds an optional stylesheet bundled with an external theme. It is
 	// applied only for the active theme and is never part of the public catalog.
 	CSS string `json:"-"`
@@ -88,6 +90,13 @@ func Config(id string, stored map[string]any) map[string]any {
 	}
 
 	config := cloneJSONMap(definition.Defaults)
+	for _, setting := range definition.Settings {
+		value, exists := stored[setting.Key]
+		if !exists {
+			value = setting.Default
+		}
+		config[setting.Key] = normalizeSettingValue(setting, value)
+	}
 	fallback, hasRadius := definition.Defaults["radius"].(string)
 	if hasRadius {
 		if value, exists := stored["radius"]; exists {
@@ -105,6 +114,14 @@ func cloneDefinition(definition Definition) Definition {
 	definition.Light = cloneTokens(definition.Light)
 	definition.Dark = cloneTokens(definition.Dark)
 	definition.Defaults = cloneJSONMap(definition.Defaults)
+	if definition.Settings != nil {
+		definition.Settings = append([]Setting(nil), definition.Settings...)
+		for i := range definition.Settings {
+			if definition.Settings[i].Options != nil {
+				definition.Settings[i].Options = append([]SettingOption(nil), definition.Settings[i].Options...)
+			}
+		}
+	}
 	return definition
 }
 

@@ -57,5 +57,61 @@
     }
   },
   "css": "theme.css",
-  "preview": "preview.jpg"
+  "preview": "preview.jpg",
+  "settings": [
+    {
+      "key": "columns",
+      "label": "桌面列数",
+      "type": "number",
+      "default": 2,
+      "min": 1,
+      "max": 3,
+      "help": "手机始终单列"
+    },
+    {
+      "key": "gap",
+      "label": "卡片间距",
+      "type": "number",
+      "default": 12,
+      "min": 8,
+      "max": 28,
+      "help": "单位 px"
+    },
+    {
+      "key": "overlay",
+      "label": "壁纸遮罩",
+      "type": "number",
+      "default": 18,
+      "min": 0,
+      "max": 60,
+      "help": "0 表示不压暗"
+    },
+    {
+      "key": "blur",
+      "label": "卡片模糊",
+      "type": "number",
+      "default": 14,
+      "min": 0,
+      "max": 24,
+      "help": "单位 px"
+    },
+    {
+      "key": "card-opacity",
+      "label": "卡片不透明度",
+      "type": "number",
+      "default": 72,
+      "min": 45,
+      "max": 95,
+      "help": "百分比"
+    },
+    {
+      "key": "title-size",
+      "label": "标题字号",
+      "type": "number",
+      "default": 16,
+      "min": 14,
+      "max": 20,
+      "help": "单位 px"
+    }
+  ]
 }

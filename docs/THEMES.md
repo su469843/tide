@@ -43,6 +43,26 @@
 }
 ```
 
+主题可以在 `theme.json` 里声明 `settings`，后台会按 schema 渲染表单并把值写成 `--theme-<key>` CSS 变量：
+
+```json
+{
+  "settings": [
+    { "key": "columns", "label": "桌面列数", "type": "number", "default": 2, "min": 1, "max": 3 },
+    { "key": "gap", "label": "卡片间距", "type": "number", "default": 12, "min": 8, "max": 28 },
+    { "key": "show-cover", "label": "显示封面", "type": "switch", "default": true },
+    { "key": "tone", "label": "色调", "type": "color", "default": "#aabbcc" },
+    { "key": "layout", "label": "布局", "type": "select", "default": "flow",
+      "options": [{ "value": "flow", "label": "瀑布流" }, { "value": "list", "label": "单列" }] }
+  ]
+}
+```
+
+- 取值由宿主校验并 clamp；未知 key 与非法值不会进入前端；
+- 前端把已校验的配置写成 `--theme-<key>`，主题 CSS 直接 `var(--theme-gap, 12)`；
+- 后台主题卡片自动生成字段，不需要为新主题改前端；
+- 最多 16 项，数字范围、文本长度与颜色格式都有上限。
+
 `@theme inline` 把变量映射为 Tailwind 工具类，例如 `bg-background`、`text-muted-foreground`、`border-border`、`bg-primary`。组件中只使用语义类、不写死色值，主题切换才能整体生效。
 
 主题包可以附带 `assets/` 目录（壁纸、纹理、字体），通过公开接口 `GET /api/themes/{id}/asset/{path}` 访问，例如 `url("/api/themes/wallflow/asset/wall-light.svg")`。只允许 png/jpg/webp/svg/woff/woff2/ttf，单文件不超过 8MB，路由会拒绝目录穿越。

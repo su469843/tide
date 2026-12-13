@@ -75,7 +75,8 @@ type packageManifest struct {
 	Defaults map[string]any `json:"defaults"`
 	CSS      string         `json:"css"`
 	// Preview 指向包内的预览图（png/jpeg/webp），主题市场用它展示效果截图。
-	Preview string `json:"preview"`
+	Preview  string    `json:"preview"`
+	Settings []Setting `json:"settings"`
 }
 
 var (
@@ -369,7 +370,12 @@ func buildDefinition(raw []byte, readFile func(string) ([]byte, error)) (Definit
 		}
 	}
 	defaults["radius"] = normalizeRadius(radius, "0.75rem")
+	settings, err := parseSettings(manifest.Settings)
+	if err != nil {
+		return Definition{}, err
+	}
 	definition.Defaults = defaults
+	definition.Settings = settings
 
 	if cssName := strings.TrimSpace(manifest.CSS); cssName != "" {
 		cssName = filepath.ToSlash(cssName)

@@ -147,11 +147,23 @@ export interface ActiveTheme {
   light: Record<string, string>
   dark: Record<string, string>
   css?: string
-  config: { radius?: string }
+  config: Record<string, string | number | boolean | undefined>
+}
+
+export interface ThemeSetting {
+  key: string
+  label: string
+  type: "number" | "select" | "switch" | "color" | "text"
+  default: string | number | boolean
+  min?: number
+  max?: number
+  options?: { value: string; label: string }[]
+  help?: string
 }
 
 export interface ThemeDefinition extends Omit<ActiveTheme, "config" | "css"> {
-  defaults: { radius?: string }
+  defaults: { radius?: string } & Record<string, string | number | boolean | undefined>
+  settings?: ThemeSetting[]
   /** 主题包自带的预览图地址，没有则前端回退到色块缩略图。 */
   previewUrl?: string
 }
@@ -159,7 +171,7 @@ export interface ThemeDefinition extends Omit<ActiveTheme, "config" | "css"> {
 export interface ThemeCatalogResponse {
   items: ThemeDefinition[]
   activeId: string
-  configs: Record<string, { radius?: string }>
+  configs: Record<string, Record<string, string | number | boolean | undefined>>
   errors?: string[]
 }
 

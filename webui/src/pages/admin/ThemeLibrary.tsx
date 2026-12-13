@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, Check, Loader2, Palette, RefreshCw, Settings2, Trash2, Upload } from "lucide-react"
 import { api } from "@/lib/api"
-import type { ThemeCatalogResponse, ThemeDefinition } from "@/lib/types"
+import type { ThemeCatalogResponse, ThemeDefinition, ThemeSetting } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Button } from "@/components/ui/button"
@@ -151,7 +151,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
         {data.items.map((theme) => {
           const active = data.activeId === theme.id
           const config = data.configs[theme.id] || theme.defaults
-          const radius = config.radius || theme.defaults.radius || "0.75rem"
+          const radius = String(config.radius || theme.defaults.radius || "0.75rem")
           return (
             <section key={theme.id} className="overflow-hidden rounded-xl border border-border bg-card">
               <div
@@ -220,7 +220,7 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                     <select
                       value={RADII.some((item) => item.value === radius) ? radius : "0.75rem"}
                       disabled={saving !== ""}
-                      onChange={(e) => save({ themeId: theme.id, config: { radius: e.target.value } }, `${theme.id}-config`)}
+                      onChange={(e) => save({ themeId: theme.id, config: { ...config, radius: e.target.value } }, `${theme.id}-config`)}
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                     >
                       {RADII.map((item) => (
@@ -237,6 +237,19 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
                     {saving === `${theme.id}-active` ? "启用中…" : active ? "已启用" : "启用"}
                   </Button>
                 </div>
+                {theme.settings && theme.settings.length > 0 && (
+                  <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+                    {theme.settings.map((setting) => (
+                      <ThemeSettingField
+                        key={setting.key}
+                        setting={setting}
+                        value={config[setting.key] ?? setting.default}
+                        disabled={saving !== ""}
+                        onCommit={(value) => save({ themeId: theme.id, config: { ...config, [setting.key]: value } }, `${theme.id}-${setting.key}`)}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </section>
           )
@@ -256,5 +269,70 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
         </Button>
       </section>
     </div>
+  )
+}
+
+
+function ThemeSettingField({
+  setting,
+  value,
+  disabled,
+  onCommit,
+}: {
+  setting: ThemeSetting
+  value: string | number | boolean | undefined
+  disabled: boolean
+  onCommit: (value: string | number | boolean) => void
+}) {
+  const common = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
+  return (
+    <label className="block space-y-1">
+      <span className="text-xs text-muted-foreground">{setting.label}</span>
+      {setting.type === "number" ? (
+        <input
+          type="number"
+          defaultValue={Number(value ?? setting.default)}
+          min={setting.min}
+          max={setting.max}
+          disabled={disabled}
+          className={common}
+          onBlur={(event) => {
+            const next = Number(event.target.value)
+            if (Number.isFinite(next) && next !== Number(value)) onCommit(next)
+          }}
+        />
+      ) : setting.type === "switch" ? (
+        <input
+          type="checkbox"
+          defaultChecked={Boolean(value ?? setting.default)}
+          disabled={disabled}
+          className="size-4 accent-[var(--primary)]"
+          onChange={(event) => onCommit(event.target.checked)}
+        />
+      ) : setting.type === "select" ? (
+        <select
+          value={String(value ?? setting.default)}
+          disabled={disabled}
+          className={common}
+          onChange={(event) => onCommit(event.target.value)}
+        >
+          {(setting.options || []).map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+      ) : (
+        <input
+          type={setting.type === "color" ? "color" : "text"}
+          defaultValue={String(value ?? setting.default)}
+          disabled={disabled}
+          className={common}
+          onBlur={(event) => {
+            const next = event.target.value.trim()
+            if (next !== String(value ?? setting.default)) onCommit(next)
+          }}
+        />
+      )}
+      {setting.help && <span className="block text-[11px] text-muted-foreground">{setting.help}</span>}
+    </label>
   )
 }
