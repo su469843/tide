@@ -54,6 +54,7 @@
 - [x] 版本化迁移：`schema_migrations` + 有序迁移列表，启动只跑未应用版本，失败可重试；`AutoMigrate` 仅负责建表加列。
 - [x] 发布前校验：不设 CI，`make check` 与 `scripts/preflight.sh` 作为本地门槛；上线前补 tag 与 Release。
 - [x] 路由清单自动生成与文档对账：`make api-routes` 产出 `docs/API_ROUTES.md`，测试校验其与真实路由一致、`docs/API.md` 引用的路径都存在；比手写 OpenAPI 更轻，仍是接口真值。
+- [x] 应用版本通道：`stable` / `beta`，目录与下载按通道解析；付费入口从界面移除（API 字段保留）。
 - [x] 插件契约简化：取消 `apiVersion` 分代与弃用机制，改为单一稳定接口（只增不改），与 Typecho 模型一致。
 - [x] 事件钩子与受控发币：`user.registered` / `post.after_create` / `checkin.after` + `tide.grantCoins`（额度、审计），配套「新人礼包」示例。
 - [x] 行为验证体验与抗滥用：挑战/校验限流、倒计时、过期刷新、失败换图与移动端适配。

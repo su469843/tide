@@ -285,6 +285,8 @@ func (s *service) adminReviewApp(w http.ResponseWriter, req *http.Request, runti
 		plugin.Fail(w, http.StatusBadRequest, "审核动作无效")
 		return
 	}
+	// 应用首次上架的应用级审核会一次性发布当前所有待审版本（含 beta），
+	// 之后新增的版本只走版本级审核；两种审核都不改 channel 字段。
 	err := db.Transaction(func(tx *gorm.DB) error {
 		updates := map[string]any{
 			"status": nextStatus, "review_note": input.Note,
@@ -380,13 +382,18 @@ func (s *service) adminReviewVersion(w http.ResponseWriter, req *http.Request, r
 		plugin.Fail(w, http.StatusInternalServerError, "版本审核失败")
 		return
 	}
-	trackAudit(db, currentUser(runtime).ID, "appcenter.version.review", "appcenter_app", app.ID, input.Action+" "+release.Version+" "+input.Note)
+	// 版本级审核只改这一行：通过后仅该版本可被下载，另一通道的最新版本
+	// 完全不受影响。
+	trackAudit(db, currentUser(runtime).ID, "appcenter.version.review", "appcenter_app", app.ID,
+		input.Action+" "+release.Version+channelLabel(release.Channel)+" "+input.Note)
 	if nextStatus == VersionPublished {
 		notifyPublisher(db, app.OwnerID, currentUser(runtime).ID, "appcenter_version",
-			"应用《"+app.Name+"》v"+release.Version+" 已发布", "新版本审核通过，现已可被下载。", "/apps/developer")
+			"应用《"+app.Name+"》v"+release.Version+channelLabel(release.Channel)+" 已发布",
+			"新版本审核通过，现已可被下载。", "/apps/developer")
 	} else {
 		notifyPublisher(db, app.OwnerID, currentUser(runtime).ID, "appcenter_version",
-			"应用《"+app.Name+"》v"+release.Version+" 未通过审核", "审核说明："+firstNonEmpty(input.Note, "请修改后重新提交。"), "/apps/developer")
+			"应用《"+app.Name+"》v"+release.Version+channelLabel(release.Channel)+" 未通过审核",
+			"审核说明："+firstNonEmpty(input.Note, "请修改后重新提交。"), "/apps/developer")
 	}
 	plugin.OK(w, map[string]any{"status": nextStatus})
 }
@@ -423,7 +430,8 @@ func (s *service) adminArchiveVersion(w http.ResponseWriter, req *http.Request, 
 		plugin.Fail(w, http.StatusInternalServerError, "版本下架失败")
 		return
 	}
-	trackAudit(db, currentUser(runtime).ID, "appcenter.version.archive", "appcenter_app", app.ID, "下架版本 "+release.Version)
+	trackAudit(db, currentUser(runtime).ID, "appcenter.version.archive", "appcenter_app", app.ID,
+		"下架版本 "+release.Version+channelLabel(release.Channel))
 	plugin.OK(w, map[string]any{"status": VersionArchived})
 }
 

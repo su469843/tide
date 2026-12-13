@@ -20,7 +20,7 @@ import (
 
 const (
 	ID             = "app-center"
-	Version        = "0.13.6"
+	Version        = "0.14.0"
 	NavigationPath = "/apps"
 
 	ConfigMode              = "mode"
@@ -43,6 +43,8 @@ type service struct {
 	migratedDB *gorm.DB
 	cacheMu    sync.Mutex
 	cache      map[string]remoteCacheEntry
+	// client 仅供测试注入（httptest 的 TLS 证书）；为 nil 时按默认超时新建。
+	client *http.Client
 
 	discoveryMu   sync.Mutex
 	discoveredHub string
@@ -129,6 +131,11 @@ func (s *service) ensureSchema(db *gorm.DB) error {
 		return nil
 	}
 	if err := db.AutoMigrate(&Developer{}, &App{}, &AppVersion{}, &AppPurchase{}); err != nil {
+		return err
+	}
+	// AutoMigrate 只负责加列与建索引，通道相关的收尾（旧唯一索引、历史
+	// 空值回填）在 upgradeChannelSchema 里完成。
+	if err := upgradeChannelSchema(db); err != nil {
 		return err
 	}
 	s.migratedDB = db

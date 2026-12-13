@@ -29,7 +29,7 @@ func (s *service) mountHubRoutes(chi.Router, *plugin.Context) {}
 
 // 以下入口只会被 Hub 专用分支调用。客户端构建保留最小 stub 以便公共代码
 // 编译，运行时不会走到这里；真正的实现随 tidehub 标签一起被排除在二进制外。
-func (s *service) localCatalog(*plugin.Context, string, string, string, int, int, plugin.Config) (*CatalogResponse, error) {
+func (s *service) localCatalog(*plugin.Context, string, string, string, string, int, int, plugin.Config) (*CatalogResponse, error) {
 	return nil, errHubOnly
 }
 

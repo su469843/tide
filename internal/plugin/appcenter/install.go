@@ -100,8 +100,9 @@ func (s *service) enrichDetail(runtime *plugin.Context, detail *AppDetail) {
 	detail.Configurable = st.configurable
 	detail.Runtime = st.runtime
 	detail.LocalVersion = st.version
-	latest := ""
-	if len(detail.Versions) > 0 {
+	// 优先用通道摘要里的稳定版；旧版 Hub 不返回该字段时回退到版本列表首项。
+	latest := detail.LatestVersion
+	if latest == "" && len(detail.Versions) > 0 {
 		latest = detail.Versions[0].Version
 	}
 	detail.UpdateAvailable = st.installed && st.version != "" && latest != "" && st.version != latest

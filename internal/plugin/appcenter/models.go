@@ -76,10 +76,15 @@ type App struct {
 
 func (App) TableName() string { return "appcenter_apps" }
 
+// AppVersion 是应用的一个发布版本。Channel 区分稳定版与测试版：同一应用
+// 的同一个版本号允许在 stable 与 beta 各存一份，唯一索引因此从
+// (app_id, version) 扩为 (app_id, channel, version)。channel 列由
+// AutoMigrate 以 default:stable 追加，历史数据自动落为 stable。
 type AppVersion struct {
 	ID             uint       `gorm:"primaryKey" json:"id"`
-	AppID          uint       `gorm:"uniqueIndex:idx_appcenter_version;index;not null" json:"appId"`
-	Version        string     `gorm:"uniqueIndex:idx_appcenter_version;size:32;not null" json:"version"`
+	AppID          uint       `gorm:"uniqueIndex:idx_appcenter_version_channel;index;not null" json:"appId"`
+	Channel        string     `gorm:"uniqueIndex:idx_appcenter_version_channel;size:16;index;default:stable" json:"channel"`
+	Version        string     `gorm:"uniqueIndex:idx_appcenter_version_channel;size:32;not null" json:"version"`
 	MinTideVersion string     `gorm:"size:32" json:"minTideVersion"`
 	MaxTideVersion string     `gorm:"size:32" json:"maxTideVersion"`
 	DownloadURL    string     `gorm:"size:500;not null" json:"downloadUrl"`

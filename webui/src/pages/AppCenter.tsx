@@ -78,6 +78,7 @@ export function AppCenterPage() {
   const [featuredCatalog, setFeaturedCatalog] = useState<AppCenterCatalog | null>(null)
   const [allCatalog, setAllCatalog] = useState<AppCenterCatalog | null>(null)
   const [kind, setKind] = useState("")
+  const [channel, setChannel] = useState<"stable" | "beta">("stable")
   const [query, setQuery] = useState("")
   const [applied, setApplied] = useState("")
   const [loading, setLoading] = useState(true)
@@ -92,6 +93,7 @@ export function AppCenterPage() {
       if (kind) params.set("kind", kind)
       if (applied) params.set("q", applied)
       if (featured) params.set("featured", "1")
+      if (channel === "beta") params.set("channel", "beta")
       params.set("size", "48")
       return api<AppCenterCatalog>(`${BASE}/catalog?${params.toString()}`)
     }
@@ -108,7 +110,7 @@ export function AppCenterPage() {
     return () => {
       active = false
     }
-  }, [kind, applied])
+  }, [kind, applied, channel])
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
@@ -158,6 +160,21 @@ export function AppCenterPage() {
           <Input value={query} onChange={(event) => setQuery(event.target.value)} className="pl-10" placeholder="搜索应用、作者或标识" aria-label="搜索应用" />
         </form>
         <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
+          {[
+            { value: "stable", label: "稳定版" },
+            { value: "beta", label: "测试版" },
+          ].map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              size="sm"
+              variant={channel === option.value ? "default" : "outline"}
+              onClick={() => setChannel(option.value as "stable" | "beta")}
+              className="shrink-0 whitespace-nowrap"
+            >
+              {option.label}
+            </Button>
+          ))}
           {[
             { value: "", label: "全部" },
             { value: "plugin", label: "插件" },
@@ -241,6 +258,7 @@ function AppCard({ item, featured = false, canManage = false }: { item: AppCente
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-medium group-hover:underline">{item.name}</p>
             {canManage && item.installed && <Badge variant="secondary">已安装</Badge>}
+            {item.channel === "beta" && <Badge variant="outline">测试</Badge>}
             {item.updateAvailable && <Badge variant="coral">可更新</Badge>}
             {featured && <Badge variant="coral">推荐</Badge>}
           </div>
@@ -268,7 +286,6 @@ export function AppDetailPage() {
   const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string; purchased?: boolean } | null>(null)
   const [error, setError] = useState("")
   const [installing, setInstalling] = useState(false)
-  const [purchasing, setPurchasing] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   usePageSEO(data ? { title: data.app.name, description: data.app.summary } : { title: "应用详情" })
 
@@ -309,21 +326,6 @@ export function AppDetailPage() {
   if (!data) return <Spinner />
 
   const app = data.app
-  const locked = (app.priceCoins ?? 0) > 0 && !data.purchased
-
-  async function buy() {
-    setPurchasing(true)
-    try {
-      await api(`${BASE}/apps/${encodeURIComponent(app.slug)}/purchase`, { method: "POST" })
-      toast.success("购买成功，开始下载")
-      await load()
-      window.location.href = `/api${BASE}/apps/${app.slug}/download`
-    } catch (reason: any) {
-      toast.error(reason?.message || "购买失败")
-    } finally {
-      setPurchasing(false)
-    }
-  }
 
   return (
     <div className="mx-auto w-full max-w-[720px]">
@@ -345,7 +347,6 @@ export function AppDetailPage() {
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{app.summary}</p>
             <p className="mt-2 text-[11px] text-muted-foreground">
               {app.ownerName} · v{app.localVersion || app.versions[0]?.version} · {numberShort(app.downloads)} 次下载
-              {app.priceCoins ? ` · ${app.priceCoins} ${coinName}` : " · 免费"}
               {app.license ? ` · ${app.license}` : ""}
             </p>
           </div>
@@ -362,27 +363,15 @@ export function AppDetailPage() {
               <Settings /> 设置
             </Button>
           )}
-          {locked ? (
-            !user ? (
-              <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
-                <Link to={`/login?next=${encodeURIComponent(`/apps/${app.slug}`)}`}>
-                  <Download /> 登录后购买
-                </Link>
-              </Button>
-            ) : (
-              <Button
-                onClick={buy}
-                disabled={purchasing}
-                variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}
-              >
-                {purchasing ? <Loader2 className="animate-spin" /> : <Download />}
-                支付 {app.priceCoins} {coinName} 下载
-              </Button>
-            )
-          ) : (
-            <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
-              <a href={`/api${BASE}/apps/${app.slug}/download`}>
-                <Download /> 下载最新版
+          <Button asChild variant={app.installable && meta?.viewer?.canManage ? "outline" : "default"}>
+            <a href={app.latestDownloadUrl ? app.latestDownloadUrl.startsWith("/api") ? app.latestDownloadUrl : `/api${BASE}${app.latestDownloadUrl}` : `/api${BASE}/apps/${app.slug}/download`}>
+              <Download /> {app.latestVersion ? `下载 v${app.latestVersion}` : "下载最新版"}
+            </a>
+          </Button>
+          {app.latestBetaVersion && (
+            <Button asChild variant="outline">
+              <a href={`/api${BASE}/apps/${app.slug}/download?channel=beta`}>
+                <Download /> 测试版 v{app.latestBetaVersion}
               </a>
             </Button>
           )}
@@ -418,19 +407,14 @@ export function AppDetailPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">v{release.version}</span>
+                    {release.channel === "beta" && <Badge variant="outline">测试版</Badge>}
                     {release.publishedAt && <span className="text-[11px] text-muted-foreground">{timeAgo(release.publishedAt)}</span>}
                   </div>
-                  {locked ? (
-                    <Button size="sm" variant="outline" onClick={buy} disabled={purchasing}>
-                      {purchasing ? <Loader2 className="animate-spin" /> : <Download />} 购买后下载
-                    </Button>
-                  ) : (
-                    <Button asChild size="sm" variant="outline">
-                      <a href={`/api${BASE}/apps/${app.slug}/download?version=${encodeURIComponent(release.version)}`}>
-                        <Download /> 下载
-                      </a>
-                    </Button>
-                  )}
+                  <Button asChild size="sm" variant="outline">
+                    <a href={`/api${BASE}/apps/${app.slug}/download?version=${encodeURIComponent(release.version)}`}>
+                      <Download /> 下载
+                    </a>
+                  </Button>
                 </div>
                 {release.changelog && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{release.changelog}</p>}
                 <dl className="mt-2 grid gap-1 text-[11px] text-muted-foreground sm:grid-cols-[72px_minmax(0,1fr)]">
@@ -686,12 +670,12 @@ const EMPTY_APP = {
   repoUrl: "",
   license: "MIT",
   version: "",
+  channel: "stable",
   minTideVersion: "",
   maxTideVersion: "",
   downloadUrl: "",
   sha256: "",
   changelog: "",
-  priceCoins: "",
   draft: false,
 }
 
@@ -707,7 +691,7 @@ function AppForm({ onDone }: { onDone: () => void }) {
     event.preventDefault()
     setSaving(true)
     try {
-      await api(`${BASE}/apps`, { json: { ...form, priceCoins: form.priceCoins ? Number(form.priceCoins) : 0, draft } })
+      await api(`${BASE}/apps`, { json: { ...form, priceCoins: 0, draft } })
       setForm(EMPTY_APP)
       onDone()
     } catch (reason: any) {
@@ -752,22 +736,17 @@ function AppForm({ onDone }: { onDone: () => void }) {
           <Input value={form.repoUrl} onChange={set("repoUrl")} placeholder="https://..." />
         </Field>
       </div>
-      <Field label={`下载价格（${coinName}）`} hint="0 表示免费。付费应用下载时按后台设置的抽成比例分成，其余归作者。">
-        <Input
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={1000000}
-          value={form.priceCoins}
-          onChange={set("priceCoins")}
-          placeholder="0"
-        />
-      </Field>
       <div className="rounded-xl border border-border bg-secondary/30 p-4">
         <p className="text-xs font-medium">首个版本</p>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <Field label="版本号">
             <Input value={form.version} onChange={set("version")} placeholder="1.0.0" required />
+          </Field>
+          <Field label="通道">
+            <select value={form.channel} onChange={set("channel")} className="h-10 w-full rounded-xl border border-input bg-card px-3.5 text-sm">
+              <option value="stable">稳定版</option>
+              <option value="beta">测试版</option>
+            </select>
           </Field>
           <Field label="最低 Tide">
             <Input value={form.minTideVersion} onChange={set("minTideVersion")} placeholder="0.9.0" />

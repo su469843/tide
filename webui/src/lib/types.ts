@@ -418,7 +418,9 @@ export interface AppCenterCatalogItem {
   repoUrl?: string
   license?: string
   ownerName: string
+  channel?: "stable" | "beta"
   latestVersion: string
+  latestBetaVersion?: string
   minTideVersion?: string
   maxTideVersion?: string
   downloadUrl: string
@@ -438,6 +440,7 @@ export interface AppCenterCatalogItem {
 
 export interface AppCenterVersion {
   version: string
+  channel?: "stable" | "beta"
   minTideVersion?: string
   maxTideVersion?: string
   downloadUrl: string
@@ -466,6 +469,10 @@ export interface AppCenterAppDetail {
   repoUrl?: string
   license?: string
   ownerName: string
+  latestVersion?: string
+  latestBetaVersion?: string
+  latestDownloadUrl?: string
+  latestBetaDownloadUrl?: string
   downloads: number
   featured: boolean
   priceCoins?: number

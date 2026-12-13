@@ -72,6 +72,8 @@ func validateVersion(input versionRequest) (AppVersion, error) {
 		DownloadURL:    text(input.DownloadURL, 500),
 		SHA256:         strings.ToLower(text(input.SHA256, 64)),
 		Changelog:      text(input.Changelog, 5000),
+		// 通道非法或留空一律按 stable 处理，不因拼写错误拒绝提交。
+		Channel: normalizeChannel(input.Channel),
 	}
 	if !validVersion(release.Version) {
 		return AppVersion{}, fmt.Errorf("版本号格式无效")
@@ -106,7 +108,7 @@ func validateNewApp(input appRequest) (App, AppVersion, error) {
 	release, err := validateVersion(versionRequest{
 		Version: input.Version, MinTideVersion: input.MinTideVersion,
 		MaxTideVersion: input.MaxTideVersion, DownloadURL: input.DownloadURL,
-		SHA256: input.SHA256, Changelog: input.Changelog,
+		SHA256: input.SHA256, Changelog: input.Changelog, Channel: input.Channel,
 	})
 	if err != nil {
 		return App{}, AppVersion{}, err

@@ -18,35 +18,38 @@ type remoteCacheEntry struct {
 }
 
 type CatalogItem struct {
-	Slug            string     `json:"slug"`
-	Kind            string     `json:"kind"`
-	Name            string     `json:"name"`
-	Summary         string     `json:"summary"`
-	Description     string     `json:"description"`
-	Homepage        string     `json:"homepage"`
-	RepoURL         string     `json:"repoUrl"`
-	License         string     `json:"license"`
-	OwnerName       string     `json:"ownerName"`
-	LatestVersion   string     `json:"latestVersion"`
-	MinTideVersion  string     `json:"minTideVersion"`
-	MaxTideVersion  string     `json:"maxTideVersion"`
-	DownloadURL     string     `json:"downloadUrl"`
-	SHA256          string     `json:"sha256"`
-	Downloads       int64      `json:"downloads"`
-	Featured        bool       `json:"featured"`
-	PriceCoins      int        `json:"priceCoins"`
-	PublishedAt     *time.Time `json:"publishedAt,omitempty"`
-	Compiled        bool       `json:"compiled"`
-	Installed       bool       `json:"installed"`
-	Installable     bool       `json:"installable"`
-	Configurable    bool       `json:"configurable"`
-	Runtime         string     `json:"runtime"`
-	LocalVersion    string     `json:"localVersion"`
-	UpdateAvailable bool       `json:"updateAvailable"`
+	Slug              string     `json:"slug"`
+	Kind              string     `json:"kind"`
+	Name              string     `json:"name"`
+	Summary           string     `json:"summary"`
+	Description       string     `json:"description"`
+	Homepage          string     `json:"homepage"`
+	RepoURL           string     `json:"repoUrl"`
+	License           string     `json:"license"`
+	OwnerName         string     `json:"ownerName"`
+	Channel           string     `json:"channel"`
+	LatestVersion     string     `json:"latestVersion"`
+	LatestBetaVersion string     `json:"latestBetaVersion,omitempty"`
+	MinTideVersion    string     `json:"minTideVersion"`
+	MaxTideVersion    string     `json:"maxTideVersion"`
+	DownloadURL       string     `json:"downloadUrl"`
+	SHA256            string     `json:"sha256"`
+	Downloads         int64      `json:"downloads"`
+	Featured          bool       `json:"featured"`
+	PriceCoins        int        `json:"priceCoins"`
+	PublishedAt       *time.Time `json:"publishedAt,omitempty"`
+	Compiled          bool       `json:"compiled"`
+	Installed         bool       `json:"installed"`
+	Installable       bool       `json:"installable"`
+	Configurable      bool       `json:"configurable"`
+	Runtime           string     `json:"runtime"`
+	LocalVersion      string     `json:"localVersion"`
+	UpdateAvailable   bool       `json:"updateAvailable"`
 }
 
 type CatalogVersion struct {
 	Version        string     `json:"version"`
+	Channel        string     `json:"channel"`
 	MinTideVersion string     `json:"minTideVersion"`
 	MaxTideVersion string     `json:"maxTideVersion"`
 	DownloadURL    string     `json:"downloadUrl"`
@@ -56,28 +59,34 @@ type CatalogVersion struct {
 }
 
 type AppDetail struct {
-	Slug            string           `json:"slug"`
-	Kind            string           `json:"kind"`
-	Name            string           `json:"name"`
-	Summary         string           `json:"summary"`
-	Description     string           `json:"description"`
-	DescriptionHTML string           `json:"descriptionHtml"`
-	Homepage        string           `json:"homepage"`
-	RepoURL         string           `json:"repoUrl"`
-	License         string           `json:"license"`
-	OwnerName       string           `json:"ownerName"`
-	Downloads       int64            `json:"downloads"`
-	Featured        bool             `json:"featured"`
-	PriceCoins      int              `json:"priceCoins"`
-	PublishedAt     *time.Time       `json:"publishedAt,omitempty"`
-	Versions        []CatalogVersion `json:"versions"`
-	Compiled        bool             `json:"compiled"`
-	Installed       bool             `json:"installed"`
-	Installable     bool             `json:"installable"`
-	Configurable    bool             `json:"configurable"`
-	Runtime         string           `json:"runtime"`
-	LocalVersion    string           `json:"localVersion"`
-	UpdateAvailable bool             `json:"updateAvailable"`
+	Slug            string     `json:"slug"`
+	Kind            string     `json:"kind"`
+	Name            string     `json:"name"`
+	Summary         string     `json:"summary"`
+	Description     string     `json:"description"`
+	DescriptionHTML string     `json:"descriptionHtml"`
+	Homepage        string     `json:"homepage"`
+	RepoURL         string     `json:"repoUrl"`
+	License         string     `json:"license"`
+	OwnerName       string     `json:"ownerName"`
+	Downloads       int64      `json:"downloads"`
+	Featured        bool       `json:"featured"`
+	PriceCoins      int        `json:"priceCoins"`
+	PublishedAt     *time.Time `json:"publishedAt,omitempty"`
+	// 通道摘要：latestVersion 恒为稳定版最新，latestBetaVersion 仅在有
+	// 已发布测试版时出现；两者各自带精确下载地址（含 channel 参数）。
+	LatestVersion         string           `json:"latestVersion"`
+	LatestBetaVersion     string           `json:"latestBetaVersion,omitempty"`
+	LatestDownloadURL     string           `json:"latestDownloadUrl"`
+	LatestBetaDownloadURL string           `json:"latestBetaDownloadUrl,omitempty"`
+	Versions              []CatalogVersion `json:"versions"`
+	Compiled              bool             `json:"compiled"`
+	Installed             bool             `json:"installed"`
+	Installable           bool             `json:"installable"`
+	Configurable          bool             `json:"configurable"`
+	Runtime               string           `json:"runtime"`
+	LocalVersion          string           `json:"localVersion"`
+	UpdateAvailable       bool             `json:"updateAvailable"`
 }
 
 type CatalogResponse struct {
@@ -89,7 +98,7 @@ type CatalogResponse struct {
 	Hub   string        `json:"hubUrl"`
 }
 
-func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config, kind, query, featured string, page, size int) (*CatalogResponse, error) {
+func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config, kind, channel, query, featured string, page, size int) (*CatalogResponse, error) {
 	hub := s.resolveHub(runtime, settings)
 	values := url.Values{}
 	if kind != "" {
@@ -100,6 +109,10 @@ func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config,
 	}
 	if featured != "" {
 		values.Set("featured", featured)
+	}
+	// stable 是缺省值，不必多带参数；请求 beta 目录时明确转发。
+	if channel = normalizeChannel(channel); channel != ChannelStable {
+		values.Set("channel", channel)
 	}
 	values.Set("page", fmt.Sprint(page))
 	values.Set("size", fmt.Sprint(size))
@@ -118,6 +131,8 @@ func (s *service) remoteCatalog(runtime *plugin.Context, settings plugin.Config,
 	response.Hub = hub
 	for i := range response.Items {
 		response.Items[i].DownloadURL = absoluteHubURL(hub, response.Items[i].DownloadURL)
+		// 旧版 Hub 不返回 channel：空值按 stable 归一，前端不会拿到空通道。
+		response.Items[i].Channel = normalizeChannel(response.Items[i].Channel)
 	}
 	s.cacheSet(cacheKey, response, cacheMinutes(settings))
 	return &response, nil
@@ -138,13 +153,27 @@ func (s *service) remoteApp(runtime *plugin.Context, settings plugin.Config, slu
 	}
 	for i := range response.Versions {
 		response.Versions[i].DownloadURL = absoluteHubURL(hub, response.Versions[i].DownloadURL)
+		response.Versions[i].Channel = normalizeChannel(response.Versions[i].Channel)
+	}
+	// 旧版 Hub 没有通道摘要：用版本列表首项回退，保持升级前的展示行为。
+	if response.LatestVersion == "" && len(response.Versions) > 0 {
+		response.LatestVersion = response.Versions[0].Version
+		response.LatestDownloadURL = response.Versions[0].DownloadURL
 	}
 	s.cacheSet(cacheKey, response, cacheMinutes(settings))
 	return &response, nil
 }
 
+// httpClient 返回访问远端 Hub 用的客户端；测试可注入信任自签证书的实例。
+func (s *service) httpClient() *http.Client {
+	if s != nil && s.client != nil {
+		return s.client
+	}
+	return &http.Client{Timeout: 8 * time.Second}
+}
+
 func (s *service) fetchRemote(runtime *plugin.Context, endpoint string, target any) error {
-	client := &http.Client{Timeout: 8 * time.Second}
+	client := s.httpClient()
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
 		return err

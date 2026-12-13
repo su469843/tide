@@ -2,6 +2,7 @@ package appcenter
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -58,6 +59,12 @@ func (s *service) catalog(w http.ResponseWriter, req *http.Request, runtime *plu
 		plugin.Fail(w, http.StatusBadRequest, "应用类型无效")
 		return
 	}
+	// 通道默认 stable；beta=1 是 channel=beta 的等价别名。
+	channel, ok := queryChannel(req)
+	if !ok {
+		plugin.Fail(w, http.StatusBadRequest, "版本通道无效")
+		return
+	}
 	page, size := normalizePage(
 		queryInt(req.URL.Query().Get("page"), 1, 1, 100000),
 		queryInt(req.URL.Query().Get("size"), 24, 1, 48),
@@ -76,9 +83,9 @@ func (s *service) catalog(w http.ResponseWriter, req *http.Request, runtime *plu
 		err    error
 	)
 	if isHub(settings) {
-		result, err = s.localCatalog(runtime, kind, query, featured, page, size, settings)
+		result, err = s.localCatalog(runtime, kind, channel, query, featured, page, size, settings)
 	} else {
-		result, err = s.remoteCatalog(runtime, settings, kind, query, featured, page, size)
+		result, err = s.remoteCatalog(runtime, settings, kind, channel, query, featured, page, size)
 	}
 	if err != nil {
 		plugin.Fail(w, http.StatusServiceUnavailable, err.Error())
@@ -132,14 +139,27 @@ func (s *service) download(w http.ResponseWriter, req *http.Request, runtime *pl
 	}
 	if !isHub(settings) {
 		hub := s.resolveHub(runtime, settings)
-		target := hub + "/api/plugins/app-center/apps/" + slug + "/download"
-		if version := strings.TrimSpace(req.URL.Query().Get("version")); version != "" {
-			target += "?version=" + version
-		}
+		// 只读实例把版本/通道参数原样转发给 Hub，由 Hub 统一解析 latest。
+		target := hub + "/api/plugins/app-center/apps/" + slug + "/download" + downloadQuery(req)
 		http.Redirect(w, req, target, http.StatusFound)
 		return
 	}
 	s.hubDownload(w, req, runtime, slug, settings)
+}
+
+// downloadQuery 复制下载接口的版本定位参数（version / channel / beta），
+// 只读实例转发时不能丢 channel，否则 beta 版本会被解析成 stable。
+func downloadQuery(req *http.Request) string {
+	values := url.Values{}
+	for _, key := range []string{"version", "channel", "beta"} {
+		if value := strings.TrimSpace(req.URL.Query().Get(key)); value != "" {
+			values.Set(key, value)
+		}
+	}
+	if len(values) == 0 {
+		return ""
+	}
+	return "?" + values.Encode()
 }
 
 func (s *service) DB(runtime *plugin.Context) *gorm.DB {

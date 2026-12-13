@@ -37,8 +37,10 @@ type appRequest struct {
 	DownloadURL    string `json:"downloadUrl"`
 	SHA256         string `json:"sha256"`
 	Changelog      string `json:"changelog"`
-	PriceCoins     int    `json:"priceCoins"`
-	Draft          bool   `json:"draft"`
+	// Channel 是首个版本的发布通道：stable（默认）或 beta，非法值回落 stable。
+	Channel    string `json:"channel"`
+	PriceCoins int    `json:"priceCoins"`
+	Draft      bool   `json:"draft"`
 }
 
 type versionRequest struct {
@@ -48,6 +50,8 @@ type versionRequest struct {
 	DownloadURL    string `json:"downloadUrl"`
 	SHA256         string `json:"sha256"`
 	Changelog      string `json:"changelog"`
+	// Channel 是发布通道：stable（默认）或 beta，非法值回落 stable。
+	Channel string `json:"channel"`
 }
 
 func (s *service) applyDeveloper(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {
@@ -261,10 +265,13 @@ func (s *service) createVersion(w http.ResponseWriter, req *http.Request, runtim
 		return
 	}
 	db := s.DB(runtime)
+	// 唯一性按 (应用, 通道, 版本号) 判断：stable 与 beta 可以各自发布
+	// 同一个版本号（例如 stable 1.2.0 与 beta 1.2.0 并行）。
 	var count int64
-	db.Model(&AppVersion{}).Where("app_id = ? AND version = ?", app.ID, release.Version).Count(&count)
+	channelScope(db.Model(&AppVersion{}).Where("app_id = ? AND version = ?", app.ID, release.Version), release.Channel).
+		Count(&count)
 	if count > 0 {
-		plugin.Fail(w, http.StatusConflict, "该版本号已存在")
+		plugin.Fail(w, http.StatusConflict, "该通道下版本号已存在")
 		return
 	}
 	release.AppID = app.ID
@@ -273,7 +280,8 @@ func (s *service) createVersion(w http.ResponseWriter, req *http.Request, runtim
 		plugin.Fail(w, http.StatusInternalServerError, "版本创建失败")
 		return
 	}
-	trackAudit(db, user.ID, "appcenter.version.create", "appcenter_app", app.ID, "提交版本 "+release.Version)
+	trackAudit(db, user.ID, "appcenter.version.create", "appcenter_app", app.ID,
+		"提交版本 "+release.Version+channelLabel(release.Channel))
 	plugin.OK(w, s.appWithVersions(db, app.ID))
 }
 
