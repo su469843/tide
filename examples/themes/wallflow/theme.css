@@ -1,9 +1,9 @@
 html[data-theme="wallflow"] body {
-  background: #f4efe6 url("/api/themes/wallflow/asset/wall-light.svg") center / cover fixed no-repeat;
+  background: #eef8ff url("/api/themes/wallflow/asset/wall-light-v2.svg") center / cover fixed no-repeat;
 }
 
 html[data-theme="wallflow"].dark body {
-  background: #0b1220 url("/api/themes/wallflow/asset/wall-dark.svg") center / cover fixed no-repeat;
+  background: #07131f url("/api/themes/wallflow/asset/wall-dark-v2.svg") center / cover fixed no-repeat;
 }
 
 html[data-theme="wallflow"] .bg-background {
@@ -43,7 +43,7 @@ html[data-theme="wallflow"] .feed-card::before {
   z-index: 0;
   border-radius: inherit;
   background: var(--card);
-  opacity: calc(var(--theme-card-opacity, 72) / 100);
+  opacity: calc(var(--theme-card-opacity, 82) / 100);
 }
 
 html[data-theme="wallflow"] .feed-card > * {

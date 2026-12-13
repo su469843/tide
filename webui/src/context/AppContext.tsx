@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useLocation } from "react-router-dom"
 import { api } from "@/lib/api"
 import type { AutoCheckinResult, SiteInfo, User } from "@/lib/types"
 import { notifyAutoCheckin } from "@/components/AutoCheckinNotice"
@@ -27,6 +28,8 @@ function applyDark(dark: boolean) {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const isAdmin = pathname.startsWith("/admin")
   const [site, setSite] = useState<SiteInfo | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
@@ -46,18 +49,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement
+    const theme = isAdmin ? null : site?.activeTheme
     appliedThemeTokens.current.forEach((name) => root.style.removeProperty(`--${name}`))
-    const tokens = dark ? site?.activeTheme?.dark : site?.activeTheme?.light
+    const tokens = dark ? theme?.dark : theme?.light
     const names = Object.keys(tokens || {})
     names.forEach((name) => root.style.setProperty(`--${name}`, tokens![name]))
     appliedThemeTokens.current = names
-    root.dataset.theme = site?.activeTheme?.id || "tide"
-    const radius = site?.activeTheme?.config?.radius
+    root.dataset.theme = theme?.id || "tide"
+    const radius = theme?.config?.radius
     if (radius) root.style.setProperty("--radius", String(radius))
     else root.style.removeProperty("--radius")
     appliedThemeConfig.current.forEach((name) => root.style.removeProperty(`--${name}`))
     const configVars: string[] = []
-    Object.entries(site?.activeTheme?.config || {}).forEach(([key, value]) => {
+    Object.entries(theme?.config || {}).forEach(([key, value]) => {
       if (key === "radius" || value === undefined || value === null || value === "") return
       if (key.length > 32 || !/^[a-z][a-z0-9-]*$/.test(key)) return
       const name = `--theme-${key}`
@@ -65,11 +69,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       configVars.push(name)
     })
     appliedThemeConfig.current = configVars
-  }, [site?.activeTheme, dark])
+  }, [site?.activeTheme, dark, isAdmin])
 
   useEffect(() => {
     const id = "tide-theme-css"
-    const css = site?.activeTheme?.css || ""
+    const css = (isAdmin ? "" : site?.activeTheme?.css) || ""
     let style = document.getElementById(id) as HTMLStyleElement | null
     if (!css) {
       style?.remove()
@@ -81,7 +85,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       document.head.appendChild(style)
     }
     style.textContent = css
-  }, [site?.activeTheme?.css])
+  }, [site?.activeTheme?.css, isAdmin])
 
   useEffect(() => {
     const href = site?.theme?.icon

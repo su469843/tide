@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06101c"/><stop offset="0.6" stop-color="#0b1d2e"/><stop offset="1" stop-color="#133049"/></linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4460"/><stop offset="1" stop-color="#255771"/></linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123249"/><stop offset="1" stop-color="#1a4360"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#081624"/><stop offset="1" stop-color="#0f2536"/></linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <circle cx="1240" cy="220" r="90" fill="#bfe8ff" opacity="0.16"/>
+  <path d="M0 640 L200 450 L420 640 L640 410 L860 660 L1080 470 L1300 670 L1500 490 L1600 640 L1600 1000 L0 1000 Z" fill="url(#far)" opacity="0.7"/>
+  <path d="M0 790 L220 615 L460 800 L700 595 L940 810 L1180 625 L1420 820 L1600 695 L1600 1000 L0 1000 Z" fill="url(#mid)"/>
+  <path d="M0 920 L280 735 L560 930 L840 745 L1120 930 L1380 765 L1600 910 L1600 1000 L0 1000 Z" fill="url(#near)"/>
+</svg>
