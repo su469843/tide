@@ -2,62 +2,62 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
-  "description": "壁纸背景 + 双列瀑布流的信息流，卡片半透明玻璃质感，随明暗模式切换壁纸。",
+  "description": "纯白背景的简约壁纸流：图片瀑布流，浅绿点缀，手机两列、桌面多列。",
   "radius": "1rem",
   "tokens": {
     "light": {
-      "background": "#eef8ff",
-      "foreground": "#122437",
+      "background": "#ffffff",
+      "foreground": "#121a18",
       "card": "#ffffff",
-      "card-foreground": "#122437",
+      "card-foreground": "#121a18",
       "popover": "#ffffff",
-      "popover-foreground": "#122437",
-      "primary": "#1f7ae0",
+      "popover-foreground": "#121a18",
+      "primary": "#0f9f7a",
       "primary-foreground": "#ffffff",
-      "secondary": "#e3f1ff",
-      "secondary-foreground": "#122437",
-      "muted": "#e8f3fb",
-      "muted-foreground": "#5d7389",
-      "accent": "#ffedd8",
-      "accent-foreground": "#7a3f13",
-      "destructive": "#e35d52",
+      "secondary": "#f2f8f5",
+      "secondary-foreground": "#121a18",
+      "muted": "#f4f7f5",
+      "muted-foreground": "#66756f",
+      "accent": "#e8f5ef",
+      "accent-foreground": "#0b5d47",
+      "destructive": "#dc5a50",
       "destructive-foreground": "#ffffff",
-      "border": "#d3e6f5",
-      "input": "#c9e0f2",
-      "ring": "#1f7ae0",
-      "coral": "#ff6b5e",
-      "surface": "#f4faff"
+      "border": "#e8efec",
+      "input": "#e2eae6",
+      "ring": "#0f9f7a",
+      "coral": "#ff7a6b",
+      "surface": "#fafcfb"
     },
     "dark": {
-      "background": "#07131f",
-      "foreground": "#e8f5ff",
-      "card": "#0f2133",
-      "card-foreground": "#e8f5ff",
-      "popover": "#0f2133",
-      "popover-foreground": "#e8f5ff",
-      "primary": "#67b7ff",
-      "primary-foreground": "#07131f",
-      "secondary": "#132a40",
-      "secondary-foreground": "#e8f5ff",
-      "muted": "#132a40",
-      "muted-foreground": "#9db8cf",
-      "accent": "#1b3852",
-      "accent-foreground": "#e8f5ff",
+      "background": "#0c1412",
+      "foreground": "#e9f2ee",
+      "card": "#121d19",
+      "card-foreground": "#e9f2ee",
+      "popover": "#121d19",
+      "popover-foreground": "#e9f2ee",
+      "primary": "#6fd9b4",
+      "primary-foreground": "#0c1412",
+      "secondary": "#182722",
+      "secondary-foreground": "#e9f2ee",
+      "muted": "#182722",
+      "muted-foreground": "#9db3aa",
+      "accent": "#20362e",
+      "accent-foreground": "#e9f2ee",
       "destructive": "#ff8b80",
-      "destructive-foreground": "#07131f",
-      "border": "#24445f",
-      "input": "#24445f",
-      "ring": "#67b7ff",
+      "destructive-foreground": "#0c1412",
+      "border": "#24362f",
+      "input": "#24362f",
+      "ring": "#6fd9b4",
       "coral": "#ff8b80",
-      "surface": "#0b1b2b"
+      "surface": "#101a16"
     }
   },
   "css": "theme.css",
-  "preview": "preview-bright.jpg",
+  "preview": "preview-white.jpg",
   "settings": [
     {
       "key": "feed-layout",
@@ -73,8 +73,7 @@
           "value": "list",
           "label": "文字列表"
         }
-      ],
-      "help": "图片流以封面为主，手机两列"
+      ]
     },
     {
       "key": "category-mode",
@@ -94,22 +93,21 @@
           "value": "all",
           "label": "全部，不显示 Tab"
         }
-      ],
-      "help": "选择 Tab 时显示全部版块；选择全部时整页只显示瀑布流"
+      ]
     },
     {
       "key": "categories",
       "label": "限定版块",
       "type": "categories",
-      "default": "",
-      "help": "不选则显示全部版块"
+      "default": "wallpaper",
+      "help": "只显示所选版块；留空显示全部"
     },
     {
       "key": "columns",
       "label": "PC 列数",
       "type": "number",
       "default": 3,
-      "min": 1,
+      "min": 2,
       "max": 4
     },
     {
@@ -120,30 +118,6 @@
       "min": 6,
       "max": 24,
       "help": "单位 px"
-    },
-    {
-      "key": "overlay",
-      "label": "壁纸遮罩",
-      "type": "number",
-      "default": 18,
-      "min": 0,
-      "max": 60
-    },
-    {
-      "key": "blur",
-      "label": "卡片模糊",
-      "type": "number",
-      "default": 14,
-      "min": 0,
-      "max": 24
-    },
-    {
-      "key": "card-opacity",
-      "label": "卡片不透明度",
-      "type": "number",
-      "default": 82,
-      "min": 45,
-      "max": 95
     },
     {
       "key": "title-size",
