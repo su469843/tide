@@ -1085,3 +1085,52 @@ html[data-theme="wallflow"] .image-card.hover-info .image-card-title {
 html[data-theme="wallflow"] .image-card.hover-info:hover .image-card-title {
   opacity: 1;
 }
+
+/* 0.18.0：卡片快捷下载 */
+html[data-theme="wallflow"] .image-card {
+  position: relative;
+}
+
+html[data-theme="wallflow"] .image-card-dl {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 999px;
+  background: rgb(16 26 22 / 0.62);
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity 160ms ease, transform 160ms ease, background 160ms ease;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+html[data-theme="wallflow"] .image-card:hover .image-card-dl,
+html[data-theme="wallflow"] .image-card-dl:focus-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+html[data-theme="wallflow"] .image-card-dl:hover {
+  background: rgb(15 159 122 / 0.92);
+}
+
+@media (max-width: 640px) {
+  html[data-theme="wallflow"] .image-card-dl {
+    opacity: 0.92;
+    transform: none;
+    width: 26px;
+    height: 26px;
+    top: 6px;
+    right: 6px;
+  }
+}

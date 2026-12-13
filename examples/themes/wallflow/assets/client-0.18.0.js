@@ -118,10 +118,28 @@
     })
   }
 
+  function ensureQuickDownload(card) {
+    if (!card || card.querySelector(".image-card-dl")) return
+    const img = card.querySelector("img.image-card-cover")
+    if (!img) return
+    const title = card.getAttribute("title") || card.querySelector(".image-card-title")?.textContent || "壁纸"
+    const quick = el("button", "image-card-dl", "↓")
+    quick.type = "button"
+    quick.setAttribute("aria-label", "直接下载壁纸")
+    quick.title = "直接下载原图"
+    quick.addEventListener("click", (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      void downloadImage(img.currentSrc || img.src, title)
+    })
+    card.appendChild(quick)
+  }
+
   function applyAllCardDisplay(config) {
     document.querySelectorAll(".image-card").forEach((card) => {
       applyCardDisplay(card, config)
       bindHoverInfo(card)
+      ensureQuickDownload(card)
     })
   }
 
@@ -367,7 +385,9 @@
     prev.setAttribute("aria-label", "上一张")
     prev.addEventListener("click", () => lightboxNav(-1))
     tools.appendChild(prev)
-    tools.appendChild(el("span", "wallpaper-lightbox-counter", ""))
+    const counter = el("span", "wallpaper-lightbox-counter", "")
+    counter.setAttribute("aria-live", "polite")
+    tools.appendChild(counter)
     const next = el("button", "wallpaper-lightbox-button", "›")
     next.type = "button"
     next.setAttribute("aria-label", "下一张")
@@ -805,10 +825,19 @@
     // 相关壁纸：同版块最新主题，排除本帖后取 8 条，避免热门排序长期不变。
     try {
       const cats = wallpaperCategories()
-      const relatedURL = cats.length
-        ? `/api/topics?sort=latest&page=1&size=24&categories=${encodeURIComponent(cats.join(","))}`
-        : "/api/topics?sort=latest&page=1&size=24&categories=wallpaper-phone,wallpaper-desktop"
-      const res = await fetch(relatedURL, { credentials: "same-origin", signal: detailAbort.signal })
+      const categoryParam = cats.length ? `categories=${encodeURIComponent(cats.join(","))}` : "categories=wallpaper-phone,wallpaper-desktop"
+      const primaryTag = (topic.tags || [])[0]?.slug || ""
+      const relatedURL = primaryTag
+        ? `/api/topics?sort=latest&page=1&size=24&tag=${encodeURIComponent(primaryTag)}&${categoryParam}`
+        : `/api/topics?sort=latest&page=1&size=24&${categoryParam}`
+      let res = await fetch(relatedURL, { credentials: "same-origin", signal: detailAbort.signal })
+      if (res.ok) {
+        const first = await res.clone().json().catch(() => null)
+        // 同标签结果太少时退回同版块最新，避免相关推荐空着。
+        if ((first?.data?.items || []).length < 4) {
+          res = await fetch(`/api/topics?sort=latest&page=1&size=24&${categoryParam}`, { credentials: "same-origin", signal: detailAbort.signal })
+        }
+      }
       if (!res.ok) return
       const data = (await res.json()).data || {}
       const related = (data.items || []).filter((t) => String(t.id) !== String(topic.id)).slice(0, 8)
