@@ -38,6 +38,7 @@ import {
   Ban,
   Check,
   SlidersHorizontal,
+  Search,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { AppCenterMeta, AuditLog, Category, EmojiItem, EmojiPack, Paged, Post, Report, Tag, Topic, UploadSettings, User, UserGroup } from "@/lib/types"
@@ -2254,15 +2255,18 @@ function MembersSection({
           </Button>
         </div>
         <div className="flex items-center gap-2">
-          <CollapsibleSearch
-            value={q}
-            onChange={(v) => {
-              setQ(v)
-              setPage(1)
-            }}
-            placeholder="搜索用户名、昵称或邮箱"
-            className="min-w-0 flex-1 md:max-w-[280px]"
-          />
+          <div className="relative min-w-0 flex-1 md:max-w-[280px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value)
+                setPage(1)
+              }}
+              placeholder="搜索用户名、昵称或邮箱"
+              className="h-9 rounded-lg pl-9 text-[13px]"
+            />
+          </div>
           <div className="hidden items-center gap-2 md:flex">{filterControls}</div>
         </div>
         {filtersOpen && (
@@ -2301,7 +2305,7 @@ function MembersSection({
         {users.map((u) => (
           <div
             key={u.id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3.5 md:grid-cols-[minmax(0,1fr)_128px_64px_96px_152px] md:gap-3 md:py-3.5"
+            className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 py-3.5 md:grid-cols-[minmax(0,1fr)_128px_64px_96px_152px] md:gap-3 md:py-3.5"
           >
             <div className="col-span-2 flex min-w-0 items-center gap-2.5 md:col-span-1">
               <UserAvatar user={u} className="size-9 md:size-8" />
@@ -2332,7 +2336,7 @@ function MembersSection({
                 value={u.groupId || u.group?.id || 0}
                 onChange={(e) => updateMember(u, { groupId: Number(e.target.value) })}
                 disabled={u.id === me.id}
-                className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-[13px] disabled:opacity-60 md:w-full md:px-1.5"
+                className="h-8 w-[140px] flex-none rounded-lg border border-input bg-background px-2 text-[13px] disabled:opacity-60 md:w-full md:px-1.5"
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
