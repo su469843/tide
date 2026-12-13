@@ -282,7 +282,6 @@ export function AppDetailPage() {
   const { slug = "" } = useParams()
   const meta = useMeta()
   const toast = useToast()
-  const { user, coinName } = useApp()
   const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string; purchased?: boolean } | null>(null)
   const [error, setError] = useState("")
   const [installing, setInstalling] = useState(false)
@@ -447,7 +446,6 @@ export function AppDetailPage() {
 export function DeveloperCenterPage() {
   usePageSEO({ title: "开发者中心", robots: "noindex,nofollow" })
   const { user, loading: appLoading } = useApp()
-  const meta = useMeta()
   const toast = useToast()
   const [data, setData] = useState<{ developer: AppCenterDeveloper | null; apps: AppCenterAppRecord[]; mode: string } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -608,7 +606,7 @@ function DeveloperForm({ initial, onDone }: { initial?: AppCenterDeveloper; onDo
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [key]: event.target.value }))
 
-  async function submit(event: { preventDefault: () => void }, draft = false) {
+  async function submit(event: { preventDefault: () => void }, _draft = false) {
     event.preventDefault()
     setSaving(true)
     try {
@@ -681,7 +679,6 @@ const EMPTY_APP = {
 
 function AppForm({ onDone }: { onDone: () => void }) {
   const toast = useToast()
-  const { coinName } = useApp()
   const [form, setForm] = useState(EMPTY_APP)
   const [saving, setSaving] = useState(false)
   const set = (key: keyof typeof EMPTY_APP) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -691,7 +688,7 @@ function AppForm({ onDone }: { onDone: () => void }) {
     event.preventDefault()
     setSaving(true)
     try {
-      await api(`${BASE}/apps`, { json: { ...form, priceCoins: 0, draft } })
+      await api(`${BASE}/apps`, { json: { ...form, draft } })
       setForm(EMPTY_APP)
       onDone()
     } catch (reason: any) {
@@ -877,7 +874,7 @@ function VersionForm({ appId, onDone }: { appId: number; onDone: () => void }) {
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [key]: event.target.value }))
 
-  async function submit(event: { preventDefault: () => void }, draft = false) {
+  async function submit(event: { preventDefault: () => void }, _draft = false) {
     event.preventDefault()
     setSaving(true)
     try {

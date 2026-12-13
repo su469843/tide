@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Bell, MessageCircle, Send, Users } from "lucide-react"
+import { ArrowLeft, Bell, Send, Users } from "lucide-react"
 import { api } from "@/lib/api"
 import type { ChatMessage, DirectMessage, DirectThread, Notification } from "@/lib/types"
 import { useApp } from "@/context/AppContext"

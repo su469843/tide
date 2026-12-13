@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, Boxes, Check, Loader2, PackageCheck, RefreshCw, RotateCcw, ScrollText, ShieldAlert, Trash2, Upload } from "lucide-react"
+import { Boxes, Check, Loader2, PackageCheck, RefreshCw, RotateCcw, ScrollText, ShieldAlert, Trash2, Upload } from "lucide-react"
 import { api } from "@/lib/api"
 import type { OfficialApp, PluginBackup, PluginInspect, PluginLogEntry } from "@/lib/types"
 import { timeAgo } from "@/lib/format"

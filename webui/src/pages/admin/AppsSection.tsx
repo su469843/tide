@@ -58,7 +58,7 @@ const DEV_STATUS: Record<string, { label: string; tone: string }> = {
 }
 
 export function AppsSection({ mode, edition }: { mode: AppCenterMeta["mode"] | null; edition: AppCenterMeta["edition"] | null }) {
-  const { user, refreshSite } = useApp()
+  const { user } = useApp()
   const isHub = mode === "hub"
   // 官方 hub 二进制里始终显示设置入口，即使实例被误切成只读，也能在后台切回。
   const canConfigure = isHub || edition === "hub"

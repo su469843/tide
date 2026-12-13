@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { Bookmark, ArrowLeft } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Paged, Topic } from "@/lib/types"
 import { useApp } from "@/context/AppContext"
