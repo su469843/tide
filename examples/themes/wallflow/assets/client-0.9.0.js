@@ -185,6 +185,10 @@
   let detailPosts = []
   let detailPostBusy = false
   let detailCaptcha = null
+  let lightbox = null
+  let lightboxZoom = 1
+  let lightboxPreviousFocus = null
+  let lightboxKeyHandler = null
 
   function firstImage(body) {
     const m = /!\[[^\]]*\]\(([^)\s]+)/.exec(body || "")
@@ -209,6 +213,123 @@
     const n = el("div", "wallpaper-notice", text)
     document.body.appendChild(n)
     window.setTimeout(() => n.remove(), 2400)
+  }
+
+  function setLightboxZoom(next) {
+    lightboxZoom = Math.min(3, Math.max(0.5, next))
+    const image = lightbox?.querySelector(".wallpaper-lightbox-image")
+    if (image) image.style.transform = `scale(${lightboxZoom})`
+    const value = lightbox?.querySelector(".wallpaper-lightbox-zoom")
+    if (value) value.textContent = `${Math.round(lightboxZoom * 100)}%`
+    const stage = lightbox?.querySelector(".wallpaper-lightbox-stage")
+    stage?.classList.toggle("is-zoomed", lightboxZoom > 1)
+  }
+
+  function closeLightbox() {
+    if (!lightbox) return
+    lightbox.remove()
+    lightbox = null
+    document.body.classList.remove("wallpaper-lightbox-open")
+    if (lightboxKeyHandler) document.removeEventListener("keydown", lightboxKeyHandler)
+    lightboxKeyHandler = null
+    lightboxPreviousFocus?.focus?.()
+    lightboxPreviousFocus = null
+  }
+
+  function openLightbox(source, title) {
+    closeLightbox()
+    lightboxPreviousFocus = document.activeElement
+    lightbox = el("div", "wallpaper-lightbox")
+    lightbox.setAttribute("role", "dialog")
+    lightbox.setAttribute("aria-modal", "true")
+    lightbox.setAttribute("aria-label", `${title || "壁纸"}全屏预览`)
+
+    const toolbar = el("div", "wallpaper-lightbox-toolbar")
+    toolbar.appendChild(el("span", "wallpaper-lightbox-title", title || "壁纸"))
+    const tools = el("div", "wallpaper-lightbox-tools")
+    const zoomOut = el("button", "wallpaper-lightbox-button", "−")
+    zoomOut.type = "button"
+    zoomOut.setAttribute("aria-label", "缩小")
+    zoomOut.addEventListener("click", () => setLightboxZoom(lightboxZoom - 0.25))
+    tools.appendChild(zoomOut)
+    tools.appendChild(el("span", "wallpaper-lightbox-zoom", "100%"))
+    const zoomIn = el("button", "wallpaper-lightbox-button", "+")
+    zoomIn.type = "button"
+    zoomIn.setAttribute("aria-label", "放大")
+    zoomIn.addEventListener("click", () => setLightboxZoom(lightboxZoom + 0.25))
+    tools.appendChild(zoomIn)
+    const fit = el("button", "wallpaper-lightbox-button wallpaper-lightbox-fit", "适应屏幕")
+    fit.type = "button"
+    fit.addEventListener("click", () => setLightboxZoom(1))
+    tools.appendChild(fit)
+    const save = el("a", "wallpaper-lightbox-button wallpaper-lightbox-save", "下载")
+    save.href = source
+    save.target = "_blank"
+    save.rel = "noopener"
+    save.setAttribute("download", "")
+    tools.appendChild(save)
+    const close = el("button", "wallpaper-lightbox-button wallpaper-lightbox-close", "×")
+    close.type = "button"
+    close.setAttribute("aria-label", "关闭全屏预览")
+    close.addEventListener("click", closeLightbox)
+    tools.appendChild(close)
+    toolbar.appendChild(tools)
+    lightbox.appendChild(toolbar)
+
+    const stage = el("div", "wallpaper-lightbox-stage")
+    const image = el("img", "wallpaper-lightbox-image")
+    image.src = source
+    image.alt = title || "壁纸"
+    image.draggable = false
+    image.addEventListener("dblclick", () => setLightboxZoom(lightboxZoom > 1 ? 1 : 2))
+    stage.appendChild(image)
+    stage.addEventListener("click", (event) => {
+      if (event.target === stage) closeLightbox()
+    })
+    lightbox.appendChild(stage)
+    lightbox.appendChild(el("p", "wallpaper-lightbox-help", "双击图片放大 · Esc 关闭 · + / − 缩放"))
+
+    lightboxKeyHandler = (event) => {
+      if (event.key === "Escape") closeLightbox()
+      if (event.key === "+" || event.key === "=") setLightboxZoom(lightboxZoom + 0.25)
+      if (event.key === "-") setLightboxZoom(lightboxZoom - 0.25)
+      if (event.key === "0") setLightboxZoom(1)
+      if (event.key === "Tab") {
+        const focusable = Array.from(lightbox.querySelectorAll("button, a[href]"))
+        if (!focusable.length) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    document.addEventListener("keydown", lightboxKeyHandler)
+    document.body.classList.add("wallpaper-lightbox-open")
+    document.body.appendChild(lightbox)
+    lightboxZoom = 1
+    close.focus()
+  }
+
+  async function copyTopicLink(topic) {
+    const url = new URL(`/t/${topic.id}`, window.location.origin)
+    // 分享生产地址，不把本地主题预览参数带给其他访客。
+    try {
+      await navigator.clipboard.writeText(url.toString())
+      notice("壁纸链接已复制")
+    } catch (_) {
+      const input = el("input")
+      input.value = url.toString()
+      document.body.appendChild(input)
+      input.select()
+      const copied = document.execCommand("copy")
+      input.remove()
+      notice(copied ? "壁纸链接已复制" : "复制失败，请手动复制地址栏链接")
+    }
   }
 
   function requireLogin() {
@@ -387,6 +508,13 @@
     img.decoding = "async"
     img.src = image
     preview.appendChild(img)
+    const fullscreen = el("button", "wallpaper-preview-expand", "全屏预览")
+    fullscreen.type = "button"
+    fullscreen.setAttribute("aria-label", "全屏预览壁纸")
+    fullscreen.addEventListener("click", () => openLightbox(image, topic.title))
+    preview.appendChild(fullscreen)
+    img.addEventListener("click", () => openLightbox(image, topic.title))
+    img.style.cursor = "zoom-in"
     layout.appendChild(preview)
 
     const panel = el("aside", "wallpaper-panel")
@@ -419,6 +547,16 @@
     download.target = "_blank"
     download.rel = "noopener"
     panel.appendChild(download)
+    const secondary = el("div", "wallpaper-panel-secondary")
+    const share = el("button", "wallpaper-share", "复制链接")
+    share.type = "button"
+    share.addEventListener("click", () => void copyTopicLink(topic))
+    secondary.appendChild(share)
+    const previewButton = el("button", "wallpaper-share", "全屏看图")
+    previewButton.type = "button"
+    previewButton.addEventListener("click", () => openLightbox(image, topic.title))
+    secondary.appendChild(previewButton)
+    panel.appendChild(secondary)
 
     appendInteractions(topic, panel)
 
@@ -499,6 +637,9 @@
   }
 
   function unmountDetail() {
+    closeLightbox()
+    detailCaptcha?.remove()
+    detailCaptcha = null
     detailObserver?.disconnect()
     detailObserver = null
     detailAbort?.abort()
