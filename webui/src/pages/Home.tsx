@@ -44,7 +44,9 @@ const prefetch =
 
 export function HomePage() {
   const { site, user } = useApp()
-  const themeCategories = String(site?.activeTheme?.config?.categories || "")
+  const categoryMode = String(site?.activeTheme?.config?.["category-mode"] || "")
+  const themeCategories = categoryMode === "single" ? String(site?.activeTheme?.config?.categories || "") : ""
+  const showCategoryTabs = categoryMode === "" || categoryMode === "tabs"
   const [params, setParams] = useSearchParams()
   const q = params.get("q") || ""
   const tag = params.get("tag") || ""
@@ -183,7 +185,7 @@ export function HomePage() {
         </div>
       )}
 
-      {!q && !tag && categories.length > 0 && (
+      {showCategoryTabs && !q && !tag && categories.length > 0 && (
         <div className="-mx-4 mt-2.5 flex flex-nowrap items-center gap-x-5 overflow-x-auto overflow-y-hidden border-b border-border px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
           <button onClick={() => setCategory("")} className={tabClass(!category)}>
             全部

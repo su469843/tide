@@ -1,27 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#dfe8ef"/>
-      <stop offset="0.55" stop-color="#f3ede3"/>
-      <stop offset="1" stop-color="#efe6d8"/>
-    </linearGradient>
-    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#b9c8d2"/>
-      <stop offset="1" stop-color="#cdd8de"/>
-    </linearGradient>
-    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8fa3ae"/>
-      <stop offset="1" stop-color="#aab8bf"/>
-    </linearGradient>
-    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5d7480"/>
-      <stop offset="1" stop-color="#7c9099"/>
-    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2ea"/><stop offset="0.55" stop-color="#eefaf6"/><stop offset="1" stop-color="#fdf6e9"/></linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b7dfd2"/><stop offset="1" stop-color="#d3ece3"/></linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8dc9b4"/><stop offset="1" stop-color="#aedcc9"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fa98f"/><stop offset="1" stop-color="#7fc0a7"/></linearGradient>
   </defs>
   <rect width="1600" height="1000" fill="url(#sky)"/>
-  <circle cx="1180" cy="250" r="120" fill="#ffffff" opacity="0.35"/>
-  <path d="M0 620 L220 420 L420 610 L620 380 L820 600 L1040 430 L1240 620 L1460 460 L1600 600 L1600 1000 L0 1000 Z" fill="url(#far)" opacity="0.85"/>
-  <path d="M0 760 L200 580 L420 760 L640 560 L860 780 L1080 600 L1300 790 L1500 640 L1600 760 L1600 1000 L0 1000 Z" fill="url(#mid)" opacity="0.9"/>
-  <path d="M0 900 L260 700 L520 900 L780 720 L1040 900 L1300 730 L1600 890 L1600 1000 L0 1000 Z" fill="url(#near)"/>
-  <path d="M0 0 L1600 0 L1600 220 Q800 300 0 220 Z" fill="#ffffff" opacity="0.12"/>
+  <circle cx="1180" cy="240" r="120" fill="#ffffff" opacity="0.45"/>
+  <path d="M0 620 L220 430 L420 610 L620 390 L820 600 L1040 440 L1240 620 L1460 470 L1600 600 L1600 1000 L0 1000 Z" fill="url(#far)" opacity="0.85"/>
+  <path d="M0 760 L200 585 L420 760 L640 570 L860 780 L1080 605 L1300 790 L1500 645 L1600 760 L1600 1000 L0 1000 Z" fill="url(#mid)" opacity="0.9"/>
+  <path d="M0 900 L260 705 L520 900 L780 725 L1040 900 L1300 735 L1600 890 L1600 1000 L0 1000 Z" fill="url(#near)"/>
+  <path d="M0 0 L1600 0 L1600 210 Q800 290 0 210 Z" fill="#ffffff" opacity="0.18"/>
 </svg>
