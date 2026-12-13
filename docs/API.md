@@ -236,12 +236,10 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | GET | `/api/plugins/app-center/meta` | 构建类型（`edition`）、模式、Hub 地址、当前用户能力与分类 |
 | GET | `/api/plugins/app-center/catalog` | 应用目录，支持 `kind`、`q`、`page`、`size` |
 | GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
-| GET | `/api/plugins/app-center/apps/{slug}/download` | 下载应用包并累加下载数，可带 `version`；Hub 模式下需登录，付费应用需先购买，否则 402 |
-| POST | `/api/plugins/app-center/apps/{slug}/purchase` | 购买付费应用（仅 hub 构建编译），body 可带 `version`；作者得款，平台按后台抽成比例扣留 |
+| GET | `/api/plugins/app-center/apps/{slug}/download` | 下载应用包并累加下载数，可带 `version` 与 `channel`；应用一律免费 |
 
 登录用户接口：`GET /me`、`POST /developers/apply`、`POST /apps`、`PUT /apps/{id}`、`POST /apps/{id}/versions`、`POST /apps/{id}/submit`、`POST /apps/{id}/archive`。
 
-付费应用：开发者创建/更新应用时可用 `priceCoins`（0-1000000）定价。后台在应用中心设置 `commissionPercent`（0-50，默认 20）。购买时从买家金币扣除 `priceCoins`，作者获得 `priceCoins - 抽成`，平台抽成记入 `plugin.app-center.commission_earned`，并写入 `appcenter_purchases` 防重复扣费；已购买用户重复下载不再扣费。
 
 管理接口位于 `/api/plugins/app-center/admin`，需要 `apps.manage` 或 `apps.review`，只随 `tidehub` 构建标签编译；开源 client 构建里这些代码不存在，请求返回 404。原 `/api/admin/apps` 已移除，系统组件清单保留在 `/admin/extensions`，分发设置迁移至 `/admin/settings`；运行时插件使用 `/api/admin/plugins/runtime`。
 

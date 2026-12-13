@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/hk0/tide/internal/store"
 )
 
 func TestHubDeveloperPublishReviewAndDownload(t *testing.T) {
@@ -157,87 +155,6 @@ func TestHubDeveloperPublishReviewAndDownload(t *testing.T) {
 	}
 	if gone := request(t, svc, memberRT, http.MethodGet, "/apps/tide-minimal/download?version=1.0.0", nil); gone.Code != http.StatusNotFound {
 		t.Fatalf("archived download = %d", gone.Code)
-	}
-}
-
-func TestHubPaidAppPurchaseAndCommission(t *testing.T) {
-	db := testDB(t)
-	owner := testUser(t, db, "paid-author", "member")
-	buyer := testUser(t, db, "paid-buyer", "member")
-	db.Model(&store.User{}).Where("id = ?", buyer.ID).Update("coins", 100)
-	svc := &service{cache: map[string]remoteCacheEntry{}}
-	if err := svc.ensureSchema(db); err != nil {
-		t.Fatal(err)
-	}
-	ownerRT := testRuntime(t, db, owner, ModeHub, defaultHubURL)
-	buyerRT := testRuntime(t, db, buyer, ModeHub, defaultHubURL)
-
-	app := App{OwnerID: owner.ID, Slug: "paid-app", Kind: KindPlugin, Name: "付费插件", Status: AppPublished, PriceCoins: 20}
-	if err := db.Create(&app).Error; err != nil {
-		t.Fatal(err)
-	}
-	release := AppVersion{AppID: app.ID, Version: "1.0.0", DownloadURL: "https://example.com/paid.zip", SHA256: strings.Repeat("a", 64), Status: VersionPublished}
-	if err := db.Create(&release).Error; err != nil {
-		t.Fatal(err)
-	}
-
-	if rec := request(t, svc, buyerRT, http.MethodGet, "/apps/paid-app/download", nil); rec.Code != http.StatusPaymentRequired {
-		t.Fatalf("download before purchase = %d", rec.Code)
-	}
-
-	responseData(t, request(t, svc, buyerRT, http.MethodPost, "/apps/paid-app/purchase", nil))
-
-	var buyerAfter, ownerAfter store.User
-	db.First(&buyerAfter, buyer.ID)
-	db.First(&ownerAfter, owner.ID)
-	if buyerAfter.Coins != 80 {
-		t.Fatalf("buyer coins = %d, want 80", buyerAfter.Coins)
-	}
-	if ownerAfter.Coins != 16 {
-		t.Fatalf("owner coins = %d, want 16 (20 price, 20%% commission)", ownerAfter.Coins)
-	}
-
-	data := responseData(t, request(t, svc, buyerRT, http.MethodPost, "/apps/paid-app/purchase", nil))
-	if already, _ := data["already"].(bool); !already {
-		t.Fatalf("repeat purchase = %+v, want already", data)
-	}
-	db.First(&buyerAfter, buyer.ID)
-	if buyerAfter.Coins != 80 {
-		t.Fatalf("buyer coins after repeat = %d, want 80", buyerAfter.Coins)
-	}
-
-	if rec := request(t, svc, buyerRT, http.MethodGet, "/apps/paid-app/download", nil); rec.Code != http.StatusFound {
-		t.Fatalf("paid download = %d", rec.Code)
-	}
-	if rec := request(t, svc, ownerRT, http.MethodGet, "/apps/paid-app/download", nil); rec.Code != http.StatusFound {
-		t.Fatalf("owner download = %d", rec.Code)
-	}
-}
-
-func TestHubPaidAppInsufficientCoins(t *testing.T) {
-	db := testDB(t)
-	owner := testUser(t, db, "poor-author", "member")
-	buyer := testUser(t, db, "poor-buyer", "member")
-	db.Model(&store.User{}).Where("id = ?", buyer.ID).Update("coins", 5)
-	svc := &service{cache: map[string]remoteCacheEntry{}}
-	if err := svc.ensureSchema(db); err != nil {
-		t.Fatal(err)
-	}
-	buyerRT := testRuntime(t, db, buyer, ModeHub, defaultHubURL)
-
-	app := App{OwnerID: owner.ID, Slug: "expensive-app", Kind: KindPlugin, Name: "昂贵插件", Status: AppPublished, PriceCoins: 50}
-	if err := db.Create(&app).Error; err != nil {
-		t.Fatal(err)
-	}
-
-	rec := request(t, svc, buyerRT, http.MethodPost, "/apps/expensive-app/purchase", nil)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("insufficient purchase = %d %s", rec.Code, rec.Body.String())
-	}
-	var buyerAfter store.User
-	db.First(&buyerAfter, buyer.ID)
-	if buyerAfter.Coins != 5 {
-		t.Fatalf("buyer coins = %d, want unchanged 5", buyerAfter.Coins)
 	}
 }
 

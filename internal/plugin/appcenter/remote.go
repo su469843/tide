@@ -36,7 +36,6 @@ type CatalogItem struct {
 	SHA256            string     `json:"sha256"`
 	Downloads         int64      `json:"downloads"`
 	Featured          bool       `json:"featured"`
-	PriceCoins        int        `json:"priceCoins"`
 	PublishedAt       *time.Time `json:"publishedAt,omitempty"`
 	Compiled          bool       `json:"compiled"`
 	Installed         bool       `json:"installed"`
@@ -71,7 +70,6 @@ type AppDetail struct {
 	OwnerName       string     `json:"ownerName"`
 	Downloads       int64      `json:"downloads"`
 	Featured        bool       `json:"featured"`
-	PriceCoins      int        `json:"priceCoins"`
 	PublishedAt     *time.Time `json:"publishedAt,omitempty"`
 	// 通道摘要：latestVersion 恒为稳定版最新，latestBetaVersion 仅在有
 	// 已发布测试版时出现；两者各自带精确下载地址（含 channel 参数）。

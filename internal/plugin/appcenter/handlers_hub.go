@@ -112,7 +112,7 @@ func (s *service) localAppDetail(runtime *plugin.Context, slug string) (*AppDeta
 		Description: app.Description, DescriptionHTML: render.New().HTML(app.Description),
 		Homepage: app.Homepage, RepoURL: app.RepoURL,
 		License: app.License, OwnerName: displayName(app.Owner), Downloads: app.Downloads,
-		Featured: app.Featured, PriceCoins: app.PriceCoins, PublishedAt: app.PublishedAt,
+		Featured: app.Featured, PublishedAt: app.PublishedAt,
 		Versions: make([]CatalogVersion, 0, len(versions)),
 	}
 	// 详情同时暴露两个通道的最新版本与各自的精确下载地址；只有 beta 的
@@ -166,7 +166,7 @@ func catalogItem(app App, release AppVersion, lattices channelLatest) CatalogIte
 		LatestVersion:  release.Version,
 		MinTideVersion: release.MinTideVersion, MaxTideVersion: release.MaxTideVersion,
 		DownloadURL: downloadPath(app.Slug, release.Channel, release.Version), SHA256: release.SHA256,
-		Downloads: app.Downloads, Featured: app.Featured, PriceCoins: app.PriceCoins, PublishedAt: app.PublishedAt,
+		Downloads: app.Downloads, Featured: app.Featured, PublishedAt: app.PublishedAt,
 	}
 	if lattices.Beta != nil {
 		item.LatestBetaVersion = lattices.Beta.Version
@@ -214,8 +214,9 @@ func displayName(user *store.User) string {
 	return "未知作者"
 }
 
-// hubDownload 是官方 Hub 的下载出口：要求登录、校验购买与版本兼容性后
-// 跳到发布者填写的 HTTPS 地址。客户端构建不包含这段逻辑，只会 302 到 Hub。
+// hubDownload 是官方 Hub 的下载出口：要求登录并校验版本兼容性后跳到
+// 发布者填写的 HTTPS 地址。应用一律免费下载，客户端构建不包含这段逻辑，
+// 只会 302 到 Hub。
 func (s *service) hubDownload(w http.ResponseWriter, req *http.Request, runtime *plugin.Context, slug string, _ plugin.Config) {
 	if runtime == nil || runtime.User == nil {
 		plugin.Fail(w, http.StatusUnauthorized, "登录后才能下载")
@@ -230,10 +231,6 @@ func (s *service) hubDownload(w http.ResponseWriter, req *http.Request, runtime 
 	var app App
 	if err := db.Where("slug = ? AND status = ?", slug, AppPublished).First(&app).Error; err != nil {
 		plugin.Fail(w, http.StatusNotFound, "应用不存在")
-		return
-	}
-	if !s.purchasedFor(runtime, &app) {
-		plugin.Fail(w, http.StatusPaymentRequired, "请先购买该应用")
 		return
 	}
 	// 通道默认 stable，beta=1 等价于 channel=beta。version 先在本通道内精确

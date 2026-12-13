@@ -37,8 +37,6 @@ func (s *service) localAppDetail(*plugin.Context, string) (*AppDetail, error) {
 	return nil, errHubOnly
 }
 
-func (s *service) purchasedFor(*plugin.Context, *App) bool { return true }
-
 func (s *service) hubDownload(w http.ResponseWriter, _ *http.Request, _ *plugin.Context, _ string, _ plugin.Config) {
 	plugin.Fail(w, http.StatusNotFound, "接口不存在")
 }

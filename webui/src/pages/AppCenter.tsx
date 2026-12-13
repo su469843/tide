@@ -282,7 +282,7 @@ export function AppDetailPage() {
   const { slug = "" } = useParams()
   const meta = useMeta()
   const toast = useToast()
-  const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string; purchased?: boolean } | null>(null)
+  const [data, setData] = useState<{ app: AppCenterAppDetail; mode: string; hubUrl: string } | null>(null)
   const [error, setError] = useState("")
   const [installing, setInstalling] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -290,7 +290,7 @@ export function AppDetailPage() {
 
   function load() {
     setError("")
-    return api<{ app: AppCenterAppDetail; mode: string; hubUrl: string; purchased?: boolean }>(`${BASE}/apps/${encodeURIComponent(slug)}`)
+    return api<{ app: AppCenterAppDetail; mode: string; hubUrl: string }>(`${BASE}/apps/${encodeURIComponent(slug)}`)
       .then(setData)
       .catch((reason) => setError(reason.message || "应用不存在"))
   }

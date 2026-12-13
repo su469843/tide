@@ -1,5 +1,12 @@
 # 更新说明
 
+## 0.31.1
+
+### 收尾瘦身：移除应用中心付费后端
+- 删除购买、付费下载与抽成代码（`purchases.go`、`AppPurchase` 模型、`priceCoins`、`commissionPercent`、`/purchase` 路由）。
+- 下载不再检查购买；旧库遗留的价格列与 `appcenter_purchases` 表保留但不再读写，已有付费记录按免费处理。
+- 前端类型与详情响应同步移除价格、抽成与 `purchased` 字段；文档删除付费接口段。
+
 ## 0.31.0
 
 ### 应用版本通道

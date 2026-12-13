@@ -120,14 +120,7 @@ func (s *service) appDetail(w http.ResponseWriter, req *http.Request, runtime *p
 	if viewerCanManage(runtime) {
 		s.enrichDetail(runtime, detail)
 	}
-	purchased := detail.PriceCoins <= 0
-	if isHub(settings) && runtime != nil && runtime.DB != nil {
-		var app App
-		if err := s.DB(runtime).Where("slug = ?", slug).First(&app).Error; err == nil {
-			purchased = s.purchasedFor(runtime, &app)
-		}
-	}
-	plugin.OK(w, map[string]any{"app": detail, "mode": modeOf(settings), "hubUrl": hubURL(settings), "purchased": purchased})
+	plugin.OK(w, map[string]any{"app": detail, "mode": modeOf(settings), "hubUrl": hubURL(settings)})
 }
 
 func (s *service) download(w http.ResponseWriter, req *http.Request, runtime *plugin.Context) {

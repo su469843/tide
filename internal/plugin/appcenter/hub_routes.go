@@ -16,7 +16,6 @@ import (
 // 始终挂载：mode 是运行期配置，只读（client）模式由 handler/middleware
 // 返回 403，而不是让路由消失变成 404。
 func (s *service) mountHubRoutes(r chi.Router, runtime *plugin.Context) {
-	r.With(s.memberWriteOnly(runtime)).Post("/apps/{slug}/purchase", func(w http.ResponseWriter, req *http.Request) { s.purchase(w, req, runtime) })
 	r.Get("/hub/catalog", func(w http.ResponseWriter, req *http.Request) { s.hubCatalog(w, req, runtime) })
 	r.Get("/hub/apps/{slug}", func(w http.ResponseWriter, req *http.Request) { s.hubAppDetail(w, req, runtime) })
 

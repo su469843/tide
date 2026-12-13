@@ -23,19 +23,17 @@ const (
 	Version        = "0.14.0"
 	NavigationPath = "/apps"
 
-	ConfigMode              = "mode"
-	ConfigHubURL            = "hubUrl"
-	ConfigCacheMinutes      = "cacheMinutes"
-	ConfigCommissionPercent = "commissionPercent"
+	ConfigMode         = "mode"
+	ConfigHubURL       = "hubUrl"
+	ConfigCacheMinutes = "cacheMinutes"
 
 	// readOnlyMessage 是实例运行在只读（client）模式时拒绝 Hub 专属写操作的
 	// 统一错误文案。路由仍然存在，返回 403 而不是 404，前端据此区分
 	// 「不支持」与「路由不存在」。
 	readOnlyMessage = "当前为只读模式"
 
-	defaultHubURL            = "https://bbs.hk0.cc"
-	defaultCacheMinutes      = 10
-	defaultCommissionPercent = 20
+	defaultHubURL       = "https://bbs.hk0.cc"
+	defaultCacheMinutes = 10
 )
 
 type service struct {
@@ -63,10 +61,9 @@ func New() plugin.Plugin {
 			Official:    true,
 			System:      true,
 			Defaults: plugin.Config{
-				ConfigMode:              ModeClient,
-				ConfigHubURL:            defaultHubURL,
-				ConfigCacheMinutes:      defaultCacheMinutes,
-				ConfigCommissionPercent: defaultCommissionPercent,
+				ConfigMode:         ModeClient,
+				ConfigHubURL:       defaultHubURL,
+				ConfigCacheMinutes: defaultCacheMinutes,
 			},
 			Navigation: &plugin.Navigation{
 				Label: "应用中心",
@@ -130,7 +127,7 @@ func (s *service) ensureSchema(db *gorm.DB) error {
 	if s.migratedDB == db {
 		return nil
 	}
-	if err := db.AutoMigrate(&Developer{}, &App{}, &AppVersion{}, &AppPurchase{}); err != nil {
+	if err := db.AutoMigrate(&Developer{}, &App{}, &AppVersion{}); err != nil {
 		return err
 	}
 	// AutoMigrate 只负责加列与建索引，通道相关的收尾（旧唯一索引、历史
@@ -189,38 +186,11 @@ func normalizeConfig(raw plugin.Config) (plugin.Config, error) {
 		cacheMinutes = parsed
 	}
 
-	commission := defaultCommissionPercent
-	if value, ok := raw[ConfigCommissionPercent]; ok {
-		parsed, err := intValue(value)
-		if err != nil || parsed < 0 || parsed > 50 {
-			return nil, fmt.Errorf("commissionPercent must be an integer from 0 to 50")
-		}
-		commission = parsed
-	}
-
 	return plugin.Config{
-		ConfigMode:              mode,
-		ConfigHubURL:            hubURL,
-		ConfigCacheMinutes:      cacheMinutes,
-		ConfigCommissionPercent: commission,
+		ConfigMode:         mode,
+		ConfigHubURL:       hubURL,
+		ConfigCacheMinutes: cacheMinutes,
 	}, nil
-}
-
-// commissionPercent returns the configured platform cut for paid downloads,
-// clamped to a sane range.
-func commissionPercent(settings plugin.Config) int {
-	value, ok := settings[ConfigCommissionPercent]
-	if !ok {
-		return defaultCommissionPercent
-	}
-	parsed, err := intValue(value)
-	if err != nil || parsed < 0 {
-		return defaultCommissionPercent
-	}
-	if parsed > 50 {
-		parsed = 50
-	}
-	return parsed
 }
 
 func intValue(value any) (int, error) {

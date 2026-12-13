@@ -435,7 +435,9 @@ func TestChannelVersionReviewPublishesOnlyThatVersion(t *testing.T) {
 
 // legacyVersionTableDDL 是通道上线前的表结构（无 channel 列，只有
 // (app_id, version) 唯一索引），用于验证真实升级路径。测试库固定是
-// SQLite，所以可以直接用它的建表语法。
+// SQLite，所以可以直接用它的建表语法。price_coins 是历史付费字段，
+// 模型已不再声明该列；有意保留在旧表 DDL 里，用来验证遗留列不会让
+// AutoMigrate 报错，也不需要迁移删列。
 var legacyVersionTableDDL = []string{
 	`CREATE TABLE appcenter_apps (id integer PRIMARY KEY AUTOINCREMENT, owner_id integer NOT NULL, ` +
 		`slug text NOT NULL, kind text NOT NULL, name text NOT NULL, summary text, description text, ` +

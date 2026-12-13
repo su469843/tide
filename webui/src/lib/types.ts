@@ -427,7 +427,6 @@ export interface AppCenterCatalogItem {
   sha256: string
   downloads: number
   featured: boolean
-  priceCoins?: number
   publishedAt?: string
   compiled?: boolean
   installed?: boolean
@@ -475,7 +474,6 @@ export interface AppCenterAppDetail {
   latestBetaDownloadUrl?: string
   downloads: number
   featured: boolean
-  priceCoins?: number
   publishedAt?: string
   versions: AppCenterVersion[]
   compiled?: boolean
@@ -532,7 +530,6 @@ export interface AppCenterAppRecord {
   license: string
   status: "draft" | "pending" | "published" | "rejected" | "archived"
   featured: boolean
-  priceCoins?: number
   downloads: number
   reviewNote: string
   reviewedAt?: string
@@ -547,7 +544,6 @@ export interface AppCenterSettings {
   mode: "client" | "hub"
   hubUrl: string
   cacheMinutes: number
-  commissionPercent?: number
 }
 
 export interface AppCenterOverview {
