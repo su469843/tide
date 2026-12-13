@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useLocation } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { api } from "@/lib/api"
 import type { AutoCheckinResult, SiteInfo, User } from "@/lib/types"
 import { notifyAutoCheckin } from "@/components/AutoCheckinNotice"
@@ -29,6 +29,7 @@ function applyDark(dark: boolean) {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
   const isAdmin = pathname.startsWith("/admin")
   const previewId = new URLSearchParams(search).get("theme") || ""
   const [site, setSite] = useState<SiteInfo | null>(null)
@@ -122,6 +123,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     script.onload = mount
     document.head.appendChild(script)
   }, [site?.activeTheme?.clientUrl, site?.activeTheme?.id, site?.activeTheme?.config, isAdmin, pathname])
+
+  useEffect(() => {
+    if (!previewId || isAdmin) return
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const anchor = (event.target as Element | null)?.closest("a[href]") as HTMLAnchorElement | null
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return
+      const href = anchor.getAttribute("href") || ""
+      if (!href.startsWith("/") || href.startsWith("/api") || href.startsWith("/uploads") || href.startsWith("/theme-preview")) return
+      const url = new URL(href, window.location.origin)
+      if (url.origin !== window.location.origin || url.searchParams.has("theme")) return
+      event.preventDefault()
+      url.searchParams.set("theme", previewId)
+      navigate(`${url.pathname}${url.search}${url.hash}`)
+    }
+    document.addEventListener("click", onClick, true)
+    return () => document.removeEventListener("click", onClick, true)
+  }, [previewId, isAdmin, navigate])
 
   useEffect(() => {
     const href = site?.theme?.icon
