@@ -968,3 +968,56 @@ html[data-theme="wallflow"] button.wallpaper-download {
   border: 0;
   cursor: pointer;
 }
+
+/* 0.13.0：标签筛选条与工具区排版 */
+html[data-theme="wallflow"] .wallflow-home-tools {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+html[data-theme="wallflow"] .wallflow-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+html[data-theme="wallflow"] .wallflow-chips::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-theme="wallflow"] .wallflow-chip {
+  flex: 0 0 auto;
+  padding: 5px 13px;
+  border: 1px solid #e8efec;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #66756f;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+html[data-theme="wallflow"] .wallflow-chip:hover {
+  border-color: #b9d8cb;
+  color: #0b8a69;
+}
+
+html[data-theme="wallflow"] .wallflow-chip.is-active {
+  border-color: #0f9f7a;
+  background: #0f9f7a;
+  color: #ffffff;
+}
+
+@media (min-width: 768px) {
+  html[data-theme="wallflow"] .wallflow-home-tools {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  html[data-theme="wallflow"] .wallflow-chips {
+    order: -1;
+  }
+}

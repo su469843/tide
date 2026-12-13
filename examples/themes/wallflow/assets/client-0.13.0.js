@@ -55,6 +55,8 @@
     const qs = new URLSearchParams(window.location.search)
     qs.set("page", String(nextPage))
     qs.set("size", "15")
+    // 预览参数不参与数据请求，避免污染缓存与筛选。
+    qs.delete("theme")
     // 首页由主题限定版块时，URL 里没有 categories；翻页必须补上，否则会混入全站内容。
     if (!qs.has("category") && !qs.has("categories") && themeConfig["category-mode"] === "single") {
       const categories = String(themeConfig.categories || "").trim()
@@ -819,7 +821,27 @@
       })
       sort.appendChild(btn)
     })
+    const chipRow = el("div", "wallflow-chips")
+    const activeTag = new URLSearchParams(window.location.search).get("tag") || ""
+    ;[
+      ["", "全部"],
+      ["竖屏", "竖屏"],
+      ["横屏", "横屏"],
+      ["风景", "风景"],
+    ].forEach(([slug, label]) => {
+      const chip = el("button", `wallflow-chip${activeTag === slug ? " is-active" : ""}`, label)
+      chip.type = "button"
+      chip.addEventListener("click", () => {
+        const url = new URL(window.location.href)
+        if (slug) url.searchParams.set("tag", slug)
+        else url.searchParams.delete("tag")
+        url.searchParams.delete("page")
+        window.location.href = url.toString()
+      })
+      chipRow.appendChild(chip)
+    })
     tools.appendChild(sort)
+    tools.appendChild(chipRow)
     feed.parentElement.insertBefore(tools, feed)
 
     backTop = el("button", "wallflow-back-top", "↑ 回到顶部")
