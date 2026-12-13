@@ -24,4 +24,11 @@
 - [路线图](ROADMAP.md) — 版本节奏与后续方向
 - [更新说明](RELEASE_NOTES.md) — 各版本变更
 
+## 许可与社区
+
+- [贡献指南](../CONTRIBUTING.md) — 开发环境、分支与提交规范、提交前自检
+- [安全政策](../SECURITY.md) — 支持版本、漏洞报告渠道与披露流程
+- [行为准则](../CODE_OF_CONDUCT.md) — 社区行为规范（Contributor Covenant 2.1）
+- [MIT 协议](../LICENSE) — 项目开源许可
+
 返回项目首页：[README](../README.md)

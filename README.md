@@ -100,6 +100,11 @@ export TIDE_ADMIN_PASSWORD='请替换为强密码'
 - [管理后台规划](docs/ADMIN_PLAN.md) 信息架构与建设计划
 - [更新说明](docs/RELEASE_NOTES.md) 各版本变更
 
-## 许可证
+## 许可与参与
 
-MIT
+- 项目协议：**MIT**，详见 [LICENSE](LICENSE)。
+- 参与贡献：请阅读 [贡献指南](CONTRIBUTING.md)。
+- 安全报告：见 [安全政策](SECURITY.md)。
+- 社区规范：[行为准则](CODE_OF_CONDUCT.md)。
+
+插件与主题的授权由各自作者决定，与内核协议无关。

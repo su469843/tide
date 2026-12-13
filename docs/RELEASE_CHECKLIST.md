@@ -14,11 +14,19 @@
 发版只需改一处：
 
 ```bash
-echo 0.20.0 > VERSION
-grep -rn "0\.19\.0" --include=*.go --include=*.md --include=*.yml . | grep -v node_modules | grep -v /dist/
+echo 0.30.0 > VERSION
+grep -rn "0\.29\.0" --include=*.go --include=*.md --include=*.yml . | grep -v node_modules | grep -v /dist/
 ```
 
 第二条命令用于核对 Docker 示例等文档里的版本标签是否需要一并更新（这些不是运行时来源，但应与发版号一致）。
+
+发布还必须做三件现在容易漏的事：
+
+1. 打 tag：`git tag -a v<version> -m "<version>"` 并 `git push origin v<version>`；
+2. 建 Release：上传 `dist/tide` 与 `dist/SHA256SUMS`，说明从 `docs/RELEASE_NOTES.md` 摘取；
+3. 清理回滚：`/opt/tide/tide.pre-*` 只留最近 5 份，`data/tide.db.pre-*` 留最近 10 份。
+
+`./scripts/release.sh` 会检查工作区、跑 preflight、构建并在 `--yes` 时打 tag；具体用法见 `docs/RELEASE_PROCESS.md`。
 
 ## 发布步骤
 
