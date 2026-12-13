@@ -21,6 +21,9 @@
   let restoreScrollTimer = null
   let scrollSaveHandler = null
   let scrollSaveTimer = null
+  let cloneFeed = null
+  let searchSnapshot = ""
+  let resizeHandler = null
   let themeConfig = {}
   const seen = new Set()
 
@@ -197,12 +200,16 @@
     })
   }
 
-  function buildColumns(feed) {
-    const cards = Array.from(feed.querySelectorAll(":scope > .image-card"))
-    const count = readColumnCount(feed)
-    if (count === columnCount && feed.querySelector(".wallflow-column")) return
+  function activeFeed() {
+    return cloneFeed || document.querySelector(".wallflow-feed")
+  }
+
+  function relayoutFeed() {
+    const feed = activeFeed()
+    if (!feed) return
+    const cards = Array.from(feed.querySelectorAll(".image-card"))
+    const count = readColumnCount(document.querySelector(".image-feed") || feed)
     columnCount = count
-    feed.classList.add("is-masonry")
     feed.textContent = ""
     const columns = []
     for (let i = 0; i < count; i++) {
@@ -211,8 +218,41 @@
       feed.appendChild(col)
       columns.push(col)
     }
-    // 首屏按顺序轮转，避免等图片加载导致布局抖动。
     cards.forEach((item, index) => columns[index % count].appendChild(item))
+  }
+
+  // 不移动 React 管理的 .image-feed 节点：克隆一份到主题容器里，
+  // 原 feed 只隐藏，React 仍然拥有它，避免 removeChild 崩溃。
+  function buildColumns(source) {
+    const count = readColumnCount(source)
+    if (cloneFeed && columnCount === count && cloneFeed.querySelector(".wallflow-column")) return
+    cloneFeed?.remove()
+    columnCount = count
+    source.style.display = "none"
+    source.classList.add("wallflow-source")
+    const feed = document.createElement("div")
+    feed.className = "wallflow-feed is-masonry"
+    feed.style.setProperty("--wallflow-columns", String(count))
+    source.parentElement.insertBefore(feed, source.nextSibling)
+    cloneFeed = feed
+    const cards = Array.from(source.querySelectorAll(":scope > .image-card"))
+    const columns = []
+    for (let i = 0; i < count; i++) {
+      const col = document.createElement("div")
+      col.className = "wallflow-column"
+      feed.appendChild(col)
+      columns.push(col)
+    }
+    cards.forEach((item, index) => {
+      const clone = item.cloneNode(true)
+      clone.querySelectorAll(".image-card-dl").forEach((node) => node.remove())
+      columns[index % count].appendChild(clone)
+    })
+    feed.querySelectorAll(".image-card").forEach((card) => {
+      bindHoverInfo(card)
+      ensureQuickDownload(card)
+    })
+    prepareAllImages(feed)
   }
 
   function shortestColumn(feed) {
@@ -224,7 +264,7 @@
 
   async function loadMore() {
     if (loading || done) return
-    const feed = document.querySelector(".image-feed")
+    const feed = activeFeed()
     if (!feed) return
     loading = true
     sentinel?.classList.add("is-loading")
@@ -281,6 +321,7 @@
   let lightboxZoom = 1
   let lightboxPreviousFocus = null
   let lightboxKeyHandler = null
+  let lightboxIdleHandler = null
   let lightboxItems = []
   let lightboxIndex = 0
   let lightboxIdleTimer = null
@@ -364,7 +405,9 @@
     lightbox = null
     document.body.classList.remove("wallpaper-lightbox-open")
     if (lightboxKeyHandler) document.removeEventListener("keydown", lightboxKeyHandler)
+    if (lightboxIdleHandler) document.removeEventListener("keydown", lightboxIdleHandler)
     lightboxKeyHandler = null
+    lightboxIdleHandler = null
     lightboxPreviousFocus?.focus?.()
     lightboxPreviousFocus = null
   }
@@ -431,12 +474,16 @@
     image.addEventListener("dblclick", () => setLightboxZoom(lightboxZoom > 1 ? 1 : 2))
     stage.appendChild(image)
     let touchX = 0
+    let touchY = 0
     stage.addEventListener("touchstart", (event) => {
       touchX = event.changedTouches[0]?.clientX || 0
+      touchY = event.changedTouches[0]?.clientY || 0
     }, { passive: true })
     stage.addEventListener("touchend", (event) => {
       const dx = (event.changedTouches[0]?.clientX || 0) - touchX
-      if (Math.abs(dx) > 60) lightboxNav(dx > 0 ? -1 : 1)
+      const dy = (event.changedTouches[0]?.clientY || 0) - touchY
+      // 仅在明显横向滑动时翻页，避免纵向滚动误触。
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) lightboxNav(dx > 0 ? -1 : 1)
     }, { passive: true })
     stage.addEventListener("click", (event) => {
       if (event.target === stage) closeLightbox()
@@ -476,6 +523,8 @@
     document.addEventListener("keydown", idle)
     idle()
 
+    lightboxIdleHandler = idle
+    document.addEventListener("keydown", lightboxIdleHandler)
     document.addEventListener("keydown", lightboxKeyHandler)
     document.body.classList.add("wallpaper-lightbox-open")
     document.body.appendChild(lightbox)
@@ -617,9 +666,10 @@
     const options = { scene: "post", container: frame, onPass: (token) => { mask.remove(); onPass(token) } }
     if (window.TideCaptcha?.mount) window.TideCaptcha.mount(options)
     else window.dispatchEvent(new CustomEvent("tide:captcha", { detail: options }))
-    if (!frame.childNodes.length) {
-      frame.appendChild(el("p", "wallpaper-captcha-fallback", "请先在原帖完成一次安全验证，或联系站长关闭评论验证码。"))
-    }
+    setTimeout(() => {
+      if (frame.childNodes.length) return
+      frame.appendChild(el("p", "wallpaper-captcha-fallback", "验证码组件加载失败，请刷新页面后重试。"))
+    }, 400)
   }
 
   async function submitComment(topic, event) {
@@ -651,7 +701,7 @@
       if (count) count.textContent = String(detailPosts.length)
       notice("评论已发布")
     } catch (err) {
-      if (/验证码|captcha/i.test(err.message || "")) {
+      if (/安全验证|验证码|captcha/i.test(err.message || "")) {
         openCaptcha((token) => submitComment(topic, { preventDefault() {}, captchaToken: token }))
       } else {
         notice(err.message || "评论发布失败")
@@ -737,7 +787,6 @@
     const img = el("img", "wallpaper-preview-image")
     img.alt = topic.title || "壁纸"
     img.decoding = "async"
-    img.src = image
     preview.appendChild(img)
     const fullscreen = el("button", "wallpaper-preview-expand", "全屏预览")
     fullscreen.type = "button"
@@ -808,19 +857,20 @@
     main.style.display = "none"
     main.parentElement.appendChild(detailRoot)
 
-    img.addEventListener("load", () => {
+    const onPreviewLoad = () => {
       preview.classList.remove("is-loading")
       resValue.textContent = `${img.naturalWidth} × ${img.naturalHeight}`
       preview.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`
       // 竖图限高，避免整页被拉长；横图按宽度展示。
-      if (img.naturalHeight > img.naturalWidth) {
-        preview.classList.add("is-portrait")
-      }
-    }, { once: true })
+      if (img.naturalHeight > img.naturalWidth) preview.classList.add("is-portrait")
+    }
+    img.addEventListener("load", onPreviewLoad, { once: true })
     img.addEventListener("error", () => {
       preview.classList.remove("is-loading")
       resValue.textContent = "图片加载失败"
     }, { once: true })
+    img.src = image
+    if (img.complete && img.naturalWidth > 0) onPreviewLoad()
 
     // 相关壁纸：同版块最新主题，排除本帖后取 8 条，避免热门排序长期不变。
     try {
@@ -875,9 +925,23 @@
     }
   }
 
+  function detailIDFromPath(pathname) {
+    const patterns = [
+      /^\/t\/(\d+)/,
+      /^\/topic\/(\d+)/,
+      /^\/thread-(\d+)/,
+      /^\/archives\/(\d+)/,
+    ]
+    for (const pattern of patterns) {
+      const match = pattern.exec(pathname || "")
+      if (match) return match[1]
+    }
+    return ""
+  }
+
   function mountDetail(ctx) {
-    const id = ctx.pathname.split("/").pop()
-    if (!id || !/^\d+$/.test(id) || detailId === id) return
+    const id = detailIDFromPath(ctx.pathname)
+    if (!id || detailId === id) return
     detailId = id
     detailAbort = new AbortController()
     fetch(`/api/topics/${id}`, { credentials: "same-origin", signal: detailAbort.signal })
@@ -1000,7 +1064,9 @@
 
   function mount(ctx) {
     themeConfig = ctx?.config || {}
-    if (ctx?.pathname?.startsWith("/t/")) {
+    const detailID = detailIDFromPath(ctx?.pathname)
+    if (detailID) {
+      if (detailId === detailID) return
       unmount()
       mountDetail(ctx)
       return
@@ -1010,7 +1076,9 @@
       unmountDetail()
       return
     }
-    if (mountedPath === "/" && document.querySelector(".wallflow-column")) return
+    const currentSearch = window.location.search
+    if (mountedPath === "/" && cloneFeed && searchSnapshot !== currentSearch) unmount()
+    if (mountedPath === "/" && cloneFeed && cloneFeed.querySelector(".wallflow-column")) return
     unmount()
     const feed = document.querySelector(".image-feed")
     if (!feed) {
@@ -1025,6 +1093,7 @@
       return
     }
     mountedPath = "/"
+    searchSnapshot = currentSearch
     trackScroll()
     const stateY = Number(history.state?.wallflowScroll || 0)
     if (stateY > 0) {
@@ -1034,16 +1103,17 @@
     document.body.classList.add("wallflow-home")
     themeConfig = ctx?.config || {}
     page = Math.max(1, Number(new URLSearchParams(window.location.search).get("page") || 1) || 1)
-    loaded = document.querySelectorAll(".image-card").length
+    buildColumns(feed)
+    const rendered = activeFeed()
+    loaded = rendered ? rendered.querySelectorAll(".image-card").length : 0
     seen.clear()
-    document.querySelectorAll(".image-card").forEach((el) => {
+    rendered?.querySelectorAll(".image-card").forEach((el) => {
       const id = el.getAttribute("href")?.split("/").pop()
       if (id) seen.add(id)
     })
     done = false
     applyAllCardDisplay(themeConfig)
-    prepareAllImages(feed)
-    buildColumns(feed)
+    prepareAllImages(rendered || feed)
     hidePager()
     ensureHomeTools()
     if (restoreScroll) {
@@ -1104,6 +1174,10 @@
       window.removeEventListener("scroll", scrollHandler)
       scrollHandler = null
     }
+    if (resizeHandler) {
+      window.removeEventListener("resize", resizeHandler)
+      resizeHandler = null
+    }
     observer?.disconnect()
     observer = null
     controller?.abort()
@@ -1119,14 +1193,12 @@
       backTop.remove()
       backTop = null
     }
+    cloneFeed?.remove()
+    cloneFeed = null
     const feed = document.querySelector(".image-feed")
     if (feed) {
-      const columns = feed.querySelectorAll(":scope > .wallflow-column")
-      columns.forEach((col) => {
-        while (col.firstChild) feed.insertBefore(col.firstChild, col)
-        col.remove()
-      })
-      feed.classList.remove("is-masonry")
+      feed.style.display = ""
+      feed.classList.remove("wallflow-source")
     }
     columnCount = 0
   }

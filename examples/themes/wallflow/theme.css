@@ -1134,3 +1134,22 @@ html[data-theme="wallflow"] .image-card-dl:hover {
     right: 6px;
   }
 }
+
+/* 主题克隆容器：原 React feed 隐藏，主题只操作自己的副本 */
+html[data-theme="wallflow"] .wallflow-feed {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--theme-gap, 10) * 1px);
+}
+
+html[data-theme="wallflow"] .wallflow-feed .wallflow-column {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: calc(var(--theme-gap, 10) * 1px);
+}
+
+html[data-theme="wallflow"] .wallflow-source {
+  display: none !important;
+}

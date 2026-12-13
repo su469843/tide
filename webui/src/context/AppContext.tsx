@@ -122,7 +122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     script.async = true
     script.onload = mount
     document.head.appendChild(script)
-  }, [site?.activeTheme?.clientUrl, site?.activeTheme?.id, site?.activeTheme?.config, isAdmin, pathname])
+  }, [site?.activeTheme?.clientUrl, site?.activeTheme?.id, site?.activeTheme?.config, isAdmin, pathname, search])
 
   useEffect(() => {
     if (!previewId || isAdmin) return
