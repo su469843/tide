@@ -130,9 +130,9 @@ export function AppCenterPage() {
             <Badge variant="outline">JS 插件引擎</Badge>
           )}
         </div>
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-[28px] font-semibold tracking-tight">应用中心</h1>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold tracking-tight sm:text-[28px]">应用中心</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
               发现 Tide 社区发布并审核通过的主题与插件。下载包使用 HTTPS 分发，并提供 SHA-256 校验值。
             </p>
@@ -231,7 +231,7 @@ function AppCard({ item, featured = false, canManage = false }: { item: AppCente
   return (
     <Link
       to={`/apps/${item.slug}`}
-      className="group flex min-h-[140px] flex-col rounded-xl border border-border p-4 transition-colors hover:border-foreground/25 hover:bg-secondary/30"
+      className="group flex min-h-[120px] flex-col rounded-xl border border-border p-3.5 transition-colors hover:border-foreground/25 hover:bg-secondary/30 sm:min-h-[140px] sm:p-4"
     >
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-foreground">
@@ -320,7 +320,7 @@ export function AppDetailPage() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{app.name}</h1>
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{app.name}</h1>
               <Badge variant="secondary">{KIND_LABEL[app.kind] || app.kind}</Badge>
               {app.updateAvailable && <Badge variant="coral">可更新至 v{app.versions[0]?.version}</Badge>}
               {app.featured && <Badge variant="coral">推荐</Badge>}
@@ -332,7 +332,7 @@ export function AppDetailPage() {
             </p>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {app.installable && meta?.viewer?.canManage && (
             <Button onClick={() => toggleInstall(app)} disabled={installing} variant={app.installed ? "outline" : "default"}>
               {installing ? <Loader2 className="animate-spin" /> : app.installed ? <CheckCircle2 /> : <PackagePlus />}
@@ -378,8 +378,8 @@ export function AppDetailPage() {
           <div className="mt-3 divide-y divide-border border-y border-border">
             {app.versions.map((release) => (
               <div key={release.version} className="py-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <span className="text-sm font-medium">v{release.version}</span>
                     {release.publishedAt && <span className="text-[11px] text-muted-foreground">{timeAgo(release.publishedAt)}</span>}
                   </div>
@@ -390,7 +390,7 @@ export function AppDetailPage() {
                   </Button>
                 </div>
                 {release.changelog && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{release.changelog}</p>}
-                <dl className="mt-2 grid gap-1 text-[11px] text-muted-foreground sm:grid-cols-[72px_minmax(0,1fr)]">
+                <dl className="mt-2 grid grid-cols-[64px_minmax(0,1fr)] gap-1 text-[11px] text-muted-foreground sm:grid-cols-[72px_minmax(0,1fr)]">
                   <dt>SHA-256</dt>
                   <dd className="break-all font-mono">{release.sha256}</dd>
                   <dt>兼容 Tide</dt>
