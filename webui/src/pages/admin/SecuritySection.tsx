@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/Spinner"
 import { useToast } from "@/components/Toast"
 import { cn } from "@/lib/utils"
+import { ModerationSection } from "@/pages/admin/ModerationSection"
 
 interface SecuritySettings {
   enabled: boolean
@@ -33,8 +34,9 @@ const MODES: { key: string; label: string; desc: string }[] = [
   { key: "math", label: "算术题", desc: "计算图中算式并填写结果" },
 ]
 
-export function SecuritySection() {
+export function SecuritySection({ allowModeration = false, initialTab }: { allowModeration?: boolean; initialTab?: "moderation" }) {
   const toast = useToast()
+  const [tab, setTab] = useState<"captcha" | "moderation">(initialTab === "moderation" && allowModeration ? "moderation" : "captcha")
   const [form, setForm] = useState<SecuritySettings>(DEFAULT)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -69,8 +71,37 @@ export function SecuritySection() {
 
   if (loading) return <Spinner />
 
+  const tabs = allowModeration
+    ? [
+        { key: "captcha" as const, label: "行为验证" },
+        { key: "moderation" as const, label: "内容审核" },
+      ]
+    : [{ key: "captcha" as const, label: "行为验证" }]
+
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-4">
+      <div className="flex gap-1 border-b border-border">
+        {tabs.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setTab(item.key)}
+            aria-pressed={tab === item.key}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2 text-[13px] transition-colors",
+              tab === item.key ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "moderation" && allowModeration ? (
+        <ModerationSection />
+      ) : (
+    <div className="space-y-6">
+
       <div className="rounded-xl border border-border bg-secondary/30 p-3.5 text-xs leading-relaxed text-muted-foreground">
         行为验证的图形渲染、轨迹风险评分、旋转与点选校验全部在本地进程内完成，无需第三方 Key 或外部接口。每种挑战一次性使用、限时且限制尝试次数，并绑定当前客户端指纹。
       </div>
@@ -160,6 +191,8 @@ export function SecuritySection() {
           {saving ? "保存中…" : "保存策略"}
         </Button>
       </div>
+        </div>
+      )}
     </div>
   )
 }

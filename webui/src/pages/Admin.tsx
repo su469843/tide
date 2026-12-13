@@ -67,7 +67,6 @@ import { clearEmojiCache } from "@/lib/emoji"
 import { ThemeSection } from "@/pages/admin/ThemeSection"
 import { ThemeLibrary } from "@/pages/admin/ThemeLibrary"
 import { MediaSection } from "@/pages/admin/MediaSection"
-import { ModerationSection } from "@/pages/admin/ModerationSection"
 import { SecuritySection } from "@/pages/admin/SecuritySection"
 import { LinksSection } from "@/pages/admin/LinksSection"
 import { CacheSection } from "@/pages/admin/CacheSection"
@@ -180,7 +179,6 @@ type Section =
   | "theme-settings"
   | "media"
   | "content"
-  | "moderation"
   | "categories"
   | "tags"
   | "emojis"
@@ -206,7 +204,6 @@ const sections: SectionMeta[] = [
   { key: "theme", label: "主题管理", desc: "浏览当前启用的前台主题", icon: Palette, perm: "theme.manage" },
   { key: "media", label: "媒体库", desc: "筛选图片并清理未关联文件", icon: Images, perm: "media.manage" },
   { key: "content", label: "内容管理", desc: "主题与回复的检索、置顶、锁定和删除", icon: FileText, perm: "content.manage" },
-  { key: "moderation", label: "内容审核", desc: "敏感词拦截与云端审核策略", icon: Shield, perm: "content.manage" },
   { key: "categories", label: "版块管理", desc: "组织结构、名称与排序", icon: FolderTree, perm: "content.manage" },
   { key: "tags", label: "标签管理", desc: "整理主题标签与聚合入口", icon: Tags, perm: "content.manage" },
   { key: "emojis", label: "表情管理", desc: "回复可用的表情包与图片", icon: Smile, perm: "emoji.manage" },
@@ -215,7 +212,7 @@ const sections: SectionMeta[] = [
   { key: "deletions", label: "注销审核", desc: "审批用户的账号注销申请", icon: UserX, perm: "members.manage" },
   { key: "reports", label: "举报处理", desc: "处理用户举报", icon: Flag, perm: "reports.manage" },
   { key: "audit", label: "操作审计", desc: "管理员操作日志", icon: ScrollText, perm: "audit.view" },
-  { key: "security", label: "安全管理", desc: "本地行为验证与登录注册防护", icon: ShieldCheck, perm: "settings.manage" },
+  { key: "security", label: "安全管理", desc: "行为验证、内容审核与登录注册防护", icon: ShieldCheck, perm: "settings.manage" },
   { key: "links", label: "友情链接", desc: "维护首页页脚的友链", icon: ExternalLink, perm: "content.manage" },
   { key: "cache", label: "缓存配置", desc: "内存或 Redis 缓存与清理", icon: Zap, perm: "settings.manage" },
   { key: "interactions", label: "社区运营", desc: "签到、任务、互动数据与虚拟货币", icon: CalendarCheck, perm: "content.manage" },
@@ -229,7 +226,7 @@ const sections: SectionMeta[] = [
 // 最后才是外观、扩展与系统级配置；每组内部也按「常用 → 少用」排序。
 const sectionGroups: { label: string; keys: Section[] }[] = [
   { label: "概览", keys: ["overview"] },
-  { label: "内容", keys: ["content", "reports", "moderation", "categories", "tags", "media", "emojis", "links"] },
+  { label: "内容", keys: ["content", "reports", "categories", "tags", "media", "emojis", "links"] },
   { label: "成员与运营", keys: ["members", "groups", "deletions", "interactions"] },
   { label: "外观与扩展", keys: ["theme", "apps"] },
   { label: "系统", keys: ["settings", "security", "cache", "backups", "mail-logs", "audit"] },
@@ -239,7 +236,7 @@ export function AdminPage() {
   const { user, refreshSite } = useApp()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const rawTab = params.get("tab") as Section | null
+  const rawTab = params.get("tab")
   const hasPerm = (perm: string | string[]) =>
     !!user &&
     (user.role === "admin" ||
@@ -257,11 +254,12 @@ export function AdminPage() {
     (s) =>
       hasPerm(s.perm),
   )
-  const themeSettingsAllowed = rawTab === "theme-settings" && hasPerm("theme.manage")
+  const requestedTab = rawTab === "moderation" ? "security" : rawTab
+  const themeSettingsAllowed = requestedTab === "theme-settings" && hasPerm("theme.manage")
   const section: Section = themeSettingsAllowed
     ? "theme-settings"
-    : visibleSections.some((s) => s.key === rawTab)
-      ? (rawTab as Section)
+    : visibleSections.some((s) => s.key === requestedTab)
+      ? (requestedTab as Section)
       : visibleSections[0]?.key ?? "overview"
 
   const [stats, setStats] = useState<Stats | null>(null)
@@ -557,8 +555,6 @@ export function AdminPage() {
             <MediaSection />
           ) : section === "content" ? (
             <ContentSection cats={cats} />
-          ) : section === "moderation" ? (
-            <ModerationSection />
           ) : section === "categories" ? (
             <CategorySection cats={cats} onCreate={openCreate} onEdit={openEdit} onRemove={removeCategory} />
           ) : section === "tags" ? (
@@ -576,7 +572,7 @@ export function AdminPage() {
           ) : section === "audit" ? (
             <AuditSection />
           ) : section === "security" ? (
-            <SecuritySection />
+            <SecuritySection allowModeration={hasPerm("content.manage")} initialTab={rawTab === "moderation" ? "moderation" : undefined} />
           ) : section === "links" ? (
             <LinksSection />
           ) : section === "cache" ? (

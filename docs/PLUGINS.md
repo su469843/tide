@@ -290,7 +290,7 @@ Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
 
 ## 官方内置插件「第三方内容审核」
 
-- 插件 ID：`content-review`，作为核心审核服务默认启用，后台「内容审核」页配置；不再出现在「已安装插件」列表，远程审核仍由设置中的 `enabled` 开关控制。
+- 插件 ID：`content-review`，作为核心审核服务默认启用，后台「安全管理 → 内容审核」配置；不再出现在「已安装插件」列表，远程审核仍由设置中的 `enabled` 开关控制。
 - 能力：主题与回复写库前做远程文本审核，图片上传入库前做远程图片审核；核心本地敏感词始终保留，云端不可用时可按 `failOpen` 放行或拒绝。
 - 设置：`GET/PUT /admin/settings`，字段 `enabled`、`endpoint`、`failOpen`、`textEnabled`、`imageEnabled`、`scene`；`endpoint` 必须是无凭据 HTTPS 地址。
 - 测试：`POST /admin/test`（JSON `text`）与 `POST /admin/test-image`（multipart `file`，最大 10MB）。
