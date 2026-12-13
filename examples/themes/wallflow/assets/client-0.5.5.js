@@ -75,6 +75,13 @@
     return window.innerWidth < 640 ? 2 : 4
   }
 
+  function hidePager() {
+    document.querySelectorAll('button[aria-label="上一页"]').forEach((btn) => {
+      const row = btn.parentElement
+      if (row) row.style.display = "none"
+    })
+  }
+
   function buildColumns(feed) {
     const cards = Array.from(feed.querySelectorAll(":scope > .image-card"))
     const count = readColumnCount(feed)
@@ -125,6 +132,7 @@
         appended++
       }
       loaded += appended
+      hidePager()
       if (!items.length || items.length < 15 || (total && loaded >= total)) {
         done = true
         sentinel?.classList.add("is-done")
@@ -158,6 +166,7 @@
       return
     }
     mountedPath = "/"
+    document.body.classList.add("wallflow-home")
     themeConfig = ctx?.config || {}
     page = Math.max(1, Number(new URLSearchParams(window.location.search).get("page") || 1) || 1)
     loaded = document.querySelectorAll(".image-card").length
@@ -168,6 +177,7 @@
     })
     done = false
     buildColumns(feed)
+    hidePager()
 
     sentinel = document.createElement("div")
     sentinel.className = "wallflow-sentinel"
@@ -204,6 +214,7 @@
     sentinel = null
     loading = false
     mountedPath = ""
+    document.body.classList.remove("wallflow-home")
     const feed = document.querySelector(".image-feed")
     if (feed) {
       const columns = feed.querySelectorAll(":scope > .wallflow-column")

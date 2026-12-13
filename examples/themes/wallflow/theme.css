@@ -159,3 +159,9 @@ html[data-theme="wallflow"] .image-feed {
 html[data-theme="wallflow"] body:has(.image-feed) div.flex.items-center.justify-center.gap-3.pt-2:has(button[aria-label="上一页"]) {
   display: none;
 }
+
+
+/* 没有 :has 支持时，用脚本加的 body 类兜底 */
+html[data-theme="wallflow"] body.wallflow-home div.flex.items-center.justify-center.gap-3.pt-2:has(button[aria-label="上一页"]) {
+  display: none;
+}
