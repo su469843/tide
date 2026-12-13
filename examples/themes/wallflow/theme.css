@@ -795,3 +795,21 @@ html[data-theme="wallflow"] .wallpaper-lightbox-help {
     padding: 8px;
   }
 }
+
+/* 0.9.1：统一的线性互动图标 */
+html[data-theme="wallflow"] .wallpaper-action > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+html[data-theme="wallflow"] .wallpaper-action.is-active > svg {
+  fill: currentColor;
+  fill-opacity: 0.14;
+}
+
+html[data-theme="wallflow"] .wallpaper-action-like.is-active > svg {
+  color: #e56d63;
+  fill: #e56d63;
+  fill-opacity: 0.16;
+}

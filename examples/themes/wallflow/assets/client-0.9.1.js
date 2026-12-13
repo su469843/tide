@@ -451,16 +451,36 @@
     }
   }
 
+  function actionIcon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+    svg.setAttribute("viewBox", "0 0 24 24")
+    svg.setAttribute("fill", "none")
+    svg.setAttribute("stroke", "currentColor")
+    svg.setAttribute("stroke-width", "1.8")
+    svg.setAttribute("stroke-linecap", "round")
+    svg.setAttribute("stroke-linejoin", "round")
+    svg.setAttribute("aria-hidden", "true")
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
+    path.setAttribute("d", name === "heart"
+      ? "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8Z"
+      : "M6 3.8h12a1 1 0 0 1 1 1v16l-7-4-7 4v-16a1 1 0 0 1 1-1Z")
+    svg.appendChild(path)
+    return svg
+  }
+
   function appendInteractions(topic, panel) {
     const actions = el("div", "wallpaper-actions")
     const like = el("button", `wallpaper-action wallpaper-action-like${detailLiked ? " is-active" : ""}`)
     like.type = "button"
-    like.innerHTML = `<span aria-hidden="true">♥</span><span>喜欢</span><span class="wallpaper-like-count">${topic.likeCount || 0}</span>`
+    like.appendChild(actionIcon("heart"))
+    like.appendChild(el("span", "", "喜欢"))
+    like.appendChild(el("span", "wallpaper-like-count", String(topic.likeCount || 0)))
     like.addEventListener("click", () => void toggleLike(topic))
     actions.appendChild(like)
     const bookmark = el("button", `wallpaper-action wallpaper-action-bookmark${detailBookmarked ? " is-active" : ""}`)
     bookmark.type = "button"
-    bookmark.innerHTML = `<span aria-hidden="true">★</span><span>${detailBookmarked ? "已收藏" : "收藏"}</span>`
+    bookmark.appendChild(actionIcon("bookmark"))
+    bookmark.appendChild(el("span", "", detailBookmarked ? "已收藏" : "收藏"))
     bookmark.addEventListener("click", () => void toggleBookmark(topic))
     actions.appendChild(bookmark)
     panel.appendChild(actions)
