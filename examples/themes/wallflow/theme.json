@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -154,7 +154,15 @@
       "default": false,
       "help": "关闭后卡片只显示图片",
       "group": "卡片信息"
+    },
+    {
+      "key": "hover-info",
+      "label": "悬停显示全部信息",
+      "type": "switch",
+      "default": false,
+      "group": "卡片信息",
+      "help": "开启后静止只显示浏览量，悬停显示标题与作者"
     }
   ],
-  "client": "assets/client-0.14.0.js"
+  "client": "assets/client-0.16.0.js"
 }

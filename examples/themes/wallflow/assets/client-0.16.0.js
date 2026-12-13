@@ -70,23 +70,59 @@
     const showTitle = config["show-title"] === true
     const showAuthor = config["show-author"] === true
     const showViews = config["show-views"] !== false
+    const hoverInfo = config["hover-info"] === true
+    const views = Number(card.dataset.views || 0)
+    const author = card.dataset.author || ""
     const title = card.querySelector(".image-card-title")
-    if (title) title.hidden = !showTitle || !title.textContent?.trim()
+    if (title) title.hidden = (!showTitle && !hoverInfo) || !title.textContent?.trim()
+
     const meta = card.querySelector(".image-card-meta")
     if (meta) {
-      const views = Number(card.dataset.views || 0)
-      const author = card.dataset.author || ""
-      const parts = []
-      if (showAuthor && author) parts.push(author)
-      if (showViews) parts.push(`${views} 次浏览`)
-      meta.textContent = parts.join(" · ")
-      meta.hidden = parts.length === 0
+      const resting = []
+      if (showAuthor && author) resting.push(author)
+      if (showViews) resting.push(`${views} 次浏览`)
+      // hover 模式：静止只显示浏览量，悬停显示作者与完整信息。
+      const hover = []
+      if (author) hover.push(author)
+      hover.push(`${views} 次浏览`)
+      meta.dataset.resting = resting.join(" · ")
+      meta.dataset.hover = hover.join(" · ")
+      meta.textContent = hoverInfo ? resting.join(" · ") : resting.join(" · ")
+      meta.hidden = resting.length === 0 && !hoverInfo
     }
-    card.classList.toggle("no-title", !showTitle)
+    card.classList.toggle("no-title", !showTitle && !hoverInfo)
+    card.classList.toggle("hover-info", hoverInfo)
+  }
+
+  function bindHoverInfo(card) {
+    if (card.dataset.hoverBound) return
+    card.dataset.hoverBound = "1"
+    const meta = card.querySelector(".image-card-meta")
+    const title = card.querySelector(".image-card-title")
+    card.addEventListener("pointerenter", () => {
+      if (!card.classList.contains("hover-info")) return
+      if (meta) {
+        meta.hidden = false
+        meta.textContent = meta.dataset.hover || meta.textContent
+      }
+      if (title && title.textContent?.trim()) title.hidden = false
+    })
+    card.addEventListener("pointerleave", () => {
+      if (!card.classList.contains("hover-info")) return
+      if (meta) {
+        const resting = meta.dataset.resting || ""
+        meta.textContent = resting
+        meta.hidden = !resting
+      }
+      if (title) title.hidden = true
+    })
   }
 
   function applyAllCardDisplay(config) {
-    document.querySelectorAll(".image-card").forEach((card) => applyCardDisplay(card, config))
+    document.querySelectorAll(".image-card").forEach((card) => {
+      applyCardDisplay(card, config)
+      bindHoverInfo(card)
+    })
   }
 
   function card(topic) {
@@ -191,6 +227,7 @@
         const target = shortestColumn(feed) || feed
         const node = card(topic)
         applyCardDisplay(node, themeConfig)
+        bindHoverInfo(node)
         target.appendChild(node)
         appended++
       }
@@ -852,23 +889,41 @@
     })
     const chipRow = el("div", "wallflow-chips")
     const activeTag = new URLSearchParams(window.location.search).get("tag") || ""
-    ;[
-      ["", "全部"],
-      ["竖屏", "竖屏"],
-      ["横屏", "横屏"],
-      ["风景", "风景"],
-    ].forEach(([slug, label]) => {
-      const chip = el("button", `wallflow-chip${activeTag === slug ? " is-active" : ""}`, label)
-      chip.type = "button"
-      chip.addEventListener("click", () => {
-        const url = new URL(window.location.href)
-        if (slug) url.searchParams.set("tag", slug)
-        else url.searchParams.delete("tag")
-        url.searchParams.delete("page")
-        window.location.href = url.toString()
+    const renderChips = (items) => {
+      chipRow.textContent = ""
+      const makeChip = (slug, label, count) => {
+        const chip = el("button", `wallflow-chip${activeTag === slug ? " is-active" : ""}`)
+        chip.type = "button"
+        chip.appendChild(el("span", "", label))
+        if (count) chip.appendChild(el("span", "wallflow-chip-count", String(count)))
+        chip.addEventListener("click", () => {
+          const url = new URL(window.location.href)
+          if (slug) url.searchParams.set("tag", slug)
+          else url.searchParams.delete("tag")
+          url.searchParams.delete("page")
+          window.location.href = url.toString()
+        })
+        return chip
+      }
+      chipRow.appendChild(makeChip("", "全部", 0))
+      items.forEach((item) => chipRow.appendChild(makeChip(item.slug, item.name, item.count)))
+    }
+    // 先用固定集合占位，再按真实标签使用量刷新，避免新增标签需要改主题。
+    renderChips([
+      { slug: "竖屏", name: "竖屏", count: 0 },
+      { slug: "横屏", name: "横屏", count: 0 },
+    ])
+    fetch("/api/tags", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const items = (payload?.data?.items || [])
+          .filter((tag) => (tag.count || 0) > 0)
+          .sort((a, b) => (b.count || 0) - (a.count || 0))
+          .slice(0, 8)
+        if (items.length) renderChips(items)
       })
-      chipRow.appendChild(chip)
-    })
+      .catch(() => {})
+
     tools.appendChild(sort)
     tools.appendChild(chipRow)
     feed.parentElement.insertBefore(tools, feed)

@@ -1043,3 +1043,45 @@ html[data-theme="wallflow"] .image-card.no-title .image-card-meta {
   color: rgb(255 255 255 / 0.82);
   font-size: 11px;
 }
+
+/* 0.16.0：标签计数与悬停信息 */
+html[data-theme="wallflow"] .wallflow-chip-count {
+  margin-left: 5px;
+  opacity: 0.55;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="wallflow"] .wallflow-chip.is-active .wallflow-chip-count {
+  opacity: 0.8;
+}
+
+html[data-theme="wallflow"] .image-card.hover-info .image-card-shade {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+html[data-theme="wallflow"] .image-card.hover-info:hover .image-card-shade {
+  opacity: 1;
+}
+
+html[data-theme="wallflow"] .image-card.hover-info .image-card-meta {
+  bottom: 0.55rem;
+  left: 0.7rem;
+  right: auto;
+  color: rgb(255 255 255 / 0.86);
+  font-size: 11px;
+}
+
+html[data-theme="wallflow"] .image-card.hover-info:hover .image-card-meta {
+  bottom: 2.15rem;
+}
+
+html[data-theme="wallflow"] .image-card.hover-info .image-card-title {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+html[data-theme="wallflow"] .image-card.hover-info:hover .image-card-title {
+  opacity: 1;
+}

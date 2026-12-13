@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import {
   Bold,
+  ChevronDown,
   Code2,
   Disc3,
   Eye,
@@ -18,6 +19,7 @@ import {
   Paperclip,
   PencilLine,
   Quote,
+  SlidersHorizontal,
   SquareCode,
   Strikethrough,
 } from "lucide-react"
@@ -213,6 +215,8 @@ export function MarkdownEditor({
     }
   }
 
+  const [toolsOpen, setToolsOpen] = useState(false)
+
   async function showPreview() {
     setMode("preview")
     setLoadingPreview(true)
@@ -230,6 +234,16 @@ export function MarkdownEditor({
   return (
     <div className={cn("overflow-hidden rounded-lg border border-input bg-transparent", className)}>
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-secondary/40 px-1.5 py-1">
+        <button
+          type="button"
+          onClick={() => setToolsOpen((v) => !v)}
+          aria-expanded={toolsOpen}
+          aria-label={toolsOpen ? "收起格式工具栏" : "展开格式工具栏"}
+          className="mr-0.5 inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-background hover:text-foreground sm:hidden"
+        >
+          <SlidersHorizontal className="size-3.5" /> 格式
+          <ChevronDown className={cn("size-3 transition-transform", toolsOpen && "rotate-180")} />
+        </button>
         <div className="mr-1 flex items-center rounded-md bg-background p-0.5">
           <button
             type="button"
@@ -252,6 +266,7 @@ export function MarkdownEditor({
             <Eye className="size-3" /> 预览
           </button>
         </div>
+        <div className={cn("flex flex-wrap items-center gap-0.5 sm:contents", !toolsOpen && "hidden sm:flex")}>
         {(Object.keys(TOOL_META) as Tool[]).map((key) => {
           const meta = TOOL_META[key]
           const Icon = meta.icon
@@ -365,6 +380,7 @@ export function MarkdownEditor({
         </button>
         <MentionPicker onPick={insertText} disabled={mode === "preview"} />
         <EmojiPicker onPick={insertText} />
+        </div>
         <span className="ml-auto hidden pr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground sm:block">
           Markdown
         </span>
