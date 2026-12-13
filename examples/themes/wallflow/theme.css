@@ -99,7 +99,3 @@ html[data-theme="wallflow"] .image-card-empty {
 html[data-theme="wallflow"] body:has(.image-feed) div.border-t.border-border:has(.image-feed) {
   border-top: 0;
 }
-
-html[data-theme="wallflow"] body:has(.image-feed) header {
-  border-bottom-width: 0;
-}
