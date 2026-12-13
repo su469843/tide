@@ -41,3 +41,56 @@ html[data-theme="wallflow"] .image-card-title {
 html[data-theme="wallflow"] .image-card-meta {
   color: rgb(255 255 255 / 0.7);
 }
+
+/* 企业级壁纸首页：去掉“最新讨论”与排序，加宽版心 */
+html[data-theme="wallflow"] body:has(.image-feed) div.max-w-\[720px\] {
+  max-width: 1180px;
+}
+
+html[data-theme="wallflow"] body:has(.image-feed) div.max-w-\[720px\] > div.flex.items-end.justify-between {
+  display: none;
+}
+
+html[data-theme="wallflow"] .image-feed {
+  margin-top: 1.25rem;
+}
+
+/* 卡片细节：企业壁纸站的克制 hover */
+html[data-theme="wallflow"] .image-card {
+  background: #f4f8f6;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+html[data-theme="wallflow"] .image-card-cover {
+  transition: transform 480ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+html[data-theme="wallflow"] .image-card:hover .image-card-cover {
+  transform: scale(1.035);
+}
+
+html[data-theme="wallflow"] .image-card-title {
+  letter-spacing: 0.01em;
+}
+
+html[data-theme="wallflow"] .image-card-empty {
+  background: linear-gradient(135deg, #f2f8f5, #e8f3ee);
+  color: #a7b8b1;
+}
+
+@media (max-width: 640px) {
+  html[data-theme="wallflow"] .image-card-title {
+    inset-inline: 0.6rem;
+    bottom: 0.5rem;
+    font-size: calc(var(--theme-title-size, 13) * 0.92px);
+    -webkit-line-clamp: 2;
+  }
+  html[data-theme="wallflow"] .image-card-meta {
+    right: 0.6rem;
+    bottom: 1.7rem;
+    font-size: 0.62rem;
+  }
+  html[data-theme="wallflow"] .image-card {
+    border-radius: 0.7rem;
+  }
+}

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -57,7 +57,7 @@
     }
   },
   "css": "theme.css",
-  "preview": "preview-white.jpg",
+  "preview": "preview-enterprise.jpg",
   "settings": [
     {
       "key": "feed-layout",
@@ -106,9 +106,9 @@
       "key": "columns",
       "label": "PC 列数",
       "type": "number",
-      "default": 3,
+      "default": 4,
       "min": 2,
-      "max": 4
+      "max": 5
     },
     {
       "key": "gap",
