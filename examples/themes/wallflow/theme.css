@@ -813,3 +813,69 @@ html[data-theme="wallflow"] .wallpaper-action-like.is-active > svg {
   fill: #e56d63;
   fill-opacity: 0.16;
 }
+
+/* 0.10.0：排序、回到顶部与评论楼层 */
+html[data-theme="wallflow"] .wallflow-home-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+html[data-theme="wallflow"] .wallflow-sort {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #e8efec;
+  border-radius: 999px;
+  background: #fbfdfc;
+}
+
+html[data-theme="wallflow"] .wallflow-sort-button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #8a9a93;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+html[data-theme="wallflow"] .wallflow-sort-button.is-active {
+  background: #e8f5ef;
+  color: #0b8a69;
+}
+
+html[data-theme="wallflow"] .wallflow-back-top {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 45;
+  padding: 9px 13px;
+  border: 1px solid #dce8e2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #52645c;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.08);
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+html[data-theme="wallflow"] .wallflow-back-top.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-theme="wallflow"] .wallpaper-comment-floor {
+  color: #a3b5ad;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+}

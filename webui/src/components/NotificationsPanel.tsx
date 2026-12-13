@@ -152,7 +152,7 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
             <div className="min-w-0 flex-1">
               {system ? (
                 <>
-                  <p className="text-[13px] font-medium leading-relaxed">
+                  <p className="truncate text-[13px] font-medium leading-relaxed" title={n.title || "应用中心通知"}>
                     {n.title || "应用中心通知"}
                     {!n.read && <span className="ml-2 inline-block size-1.5 rounded-full bg-coral align-middle" />}
                   </p>
@@ -165,7 +165,7 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
                   {!n.read && <span className="ml-2 inline-block size-1.5 rounded-full bg-coral align-middle" />}
                 </p>
               )}
-              {n.topic && <p className="mt-1 truncate text-sm font-medium">{n.topic.title}</p>}
+              {n.topic && <p className="mt-1 truncate text-sm font-medium" title={n.topic.title}>{n.topic.title}</p>}
               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <NotificationIcon type={n.type} /> {timeAgo(n.createdAt)}
               </p>
@@ -209,16 +209,16 @@ export function NotificationsPanel({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="mx-auto w-full max-w-[720px]">
-      <div className="flex items-end justify-between gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-[26px] font-semibold tracking-tight">
             通知
             {unread > 0 && <span className="ml-2 font-mono text-[13px] font-normal text-coral">{unread} 未读</span>}
           </h1>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-1">
           {items.length > 0 && (
-            <Button variant="ghost" size="sm" className="rounded-lg text-muted-foreground" disabled={clearing} onClick={clearAll}>
+            <Button variant="ghost" size="sm" className="rounded-lg whitespace-nowrap text-muted-foreground" disabled={clearing} onClick={clearAll}>
               清空通知
             </Button>
           )}

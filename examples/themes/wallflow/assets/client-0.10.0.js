@@ -15,6 +15,7 @@
   let columnCount = 0
   let userScrolled = false
   let scrollHandler = null
+  let backTop = null
   let themeConfig = {}
   const seen = new Set()
 
@@ -377,16 +378,19 @@
       list.appendChild(el("p", "wallpaper-comments-empty", "还没有评论，来留下第一条。"))
       return
     }
-    for (const post of detailPosts) {
+    detailPosts.forEach((post, index) => {
       const item = el("article", "wallpaper-comment")
       const head = el("div", "wallpaper-comment-head")
       head.appendChild(el("strong", "", post.user?.nickname || post.user?.username || "匿名"))
-      head.appendChild(el("time", "", humanDate(post.createdAt)))
+      const right = el("span", "wallpaper-comment-meta")
+      right.appendChild(el("span", "wallpaper-comment-floor", `#${index + 1}`))
+      right.appendChild(el("time", "", humanDate(post.createdAt)))
+      head.appendChild(right)
       item.appendChild(head)
       // 回复正文只允许文本，避免把帖子 HTML 直接注入主题详情。
       item.appendChild(el("p", "wallpaper-comment-body", post.rawBody || ""))
       list.appendChild(item)
-    }
+    })
   }
 
   function openCaptcha(onPass) {
@@ -601,9 +605,9 @@
       resValue.textContent = "图片加载失败"
     }, { once: true })
 
-    // 相关壁纸：同版块其他主题，取当前页靠前且非本帖的 8 条。
+    // 相关壁纸：同版块最新主题，排除本帖后取 8 条，避免热门排序长期不变。
     try {
-      const res = await fetch("/api/topics?sort=hot&page=1&size=24&categories=wallpaper", { credentials: "same-origin", signal: detailAbort.signal })
+      const res = await fetch("/api/topics?sort=latest&page=1&size=24&categories=wallpaper", { credentials: "same-origin", signal: detailAbort.signal })
       if (!res.ok) return
       const data = (await res.json()).data || {}
       const related = (data.items || []).filter((t) => String(t.id) !== String(topic.id)).slice(0, 8)
@@ -671,6 +675,35 @@
     if (main) main.style.display = ""
   }
 
+  function ensureHomeTools() {
+    const feed = document.querySelector(".image-feed")
+    if (!feed || feed.parentElement.querySelector(".wallflow-home-tools")) return
+    const tools = el("div", "wallflow-home-tools")
+    const sort = el("div", "wallflow-sort")
+    const current = new URLSearchParams(window.location.search).get("sort") || "latest"
+    ;[["latest", "最新"], ["hot", "热门"]].forEach(([key, label]) => {
+      const btn = el("button", `wallflow-sort-button${current === key ? " is-active" : ""}`, label)
+      btn.type = "button"
+      btn.addEventListener("click", () => {
+        const url = new URL(window.location.href)
+        url.searchParams.set("sort", key)
+        url.searchParams.delete("page")
+        window.location.href = url.toString()
+      })
+      sort.appendChild(btn)
+    })
+    tools.appendChild(sort)
+    feed.parentElement.insertBefore(tools, feed)
+
+    backTop = el("button", "wallflow-back-top", "↑ 回到顶部")
+    backTop.type = "button"
+    backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }))
+    document.body.appendChild(backTop)
+    const onScroll = () => backTop?.classList.toggle("is-visible", window.scrollY > 900)
+    window.addEventListener("scroll", onScroll, { passive: true })
+    backTop._cleanup = () => window.removeEventListener("scroll", onScroll)
+  }
+
   function mount(ctx) {
     if (ctx?.pathname?.startsWith("/t/")) {
       unmount()
@@ -710,6 +743,7 @@
     prepareAllImages(feed)
     buildColumns(feed)
     hidePager()
+    ensureHomeTools()
 
     sentinel = document.createElement("button")
     sentinel.type = "button"
@@ -757,6 +791,12 @@
     loading = false
     mountedPath = ""
     document.body.classList.remove("wallflow-home")
+    document.querySelector(".wallflow-home-tools")?.remove()
+    if (backTop) {
+      backTop._cleanup?.()
+      backTop.remove()
+      backTop = null
+    }
     const feed = document.querySelector(".image-feed")
     if (feed) {
       const columns = feed.querySelectorAll(":scope > .wallflow-column")
