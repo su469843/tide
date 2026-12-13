@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Tide health watchdog every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=tide-watchdog.service
+
+[Install]
+WantedBy=timers.target

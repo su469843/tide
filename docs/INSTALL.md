@@ -1,6 +1,6 @@
 # Tide 可视化安装教程
 
-本文适用于 Tide 0.30.x，覆盖 SQLite、MySQL、PostgreSQL、PM2、systemd、HTTPS、备份、升级与回滚。截图采集自 0.9.5 的安装页面，提交为 `101c702`，安装步骤与当前版本一致。
+本文适用于 Tide 0.31.x，覆盖 SQLite、MySQL、PostgreSQL、PM2、systemd、HTTPS、备份、升级与回滚。截图采集自 0.9.5 的安装页面，提交为 `101c702`，安装步骤与当前版本一致。
 
 ## 1. 准备环境
 
@@ -58,10 +58,10 @@ test -w /opt/tide/data
 
 ```bash
 # 构建本地镜像
-docker build -t docker.io/xkd/tide:0.30.0 .
+docker build -t docker.io/xkd/tide:0.31.0 .
 
 # 或用脚本构建，支持多架构并推送到仓库
-IMAGE=docker.io/xkd/tide TAG=0.30.0 PUSH=1 ./scripts/docker-build.sh
+IMAGE=docker.io/xkd/tide TAG=0.31.0 PUSH=1 ./scripts/docker-build.sh
 ```
 
 运行容器：
@@ -72,7 +72,7 @@ docker run -d --name tide --restart unless-stopped \
   -p 3910:3910 \
   -v /opt/tide/data:/app/data \
   -e TZ=Asia/Shanghai \
-  docker.io/xkd/tide:0.30.0
+  docker.io/xkd/tide:0.31.0
 ```
 
 或使用自带的 `docker-compose.yml`：

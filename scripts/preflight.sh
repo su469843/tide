@@ -70,6 +70,28 @@ if [ -n "$VERSION" ]; then
     fi
 fi
 
+
+# ---------- 1.1 版本一致性 ----------
+step "版本一致性"
+EXPECT_TAG="$VERSION"
+if [ -f docker-compose.yml ]; then
+    COMPOSE_TAG="$(grep -E '^\s*image:\s*docker.io/xkd/tide:' docker-compose.yml | head -1 | sed -E 's/.*tide:([^[:space:]]+).*/\1/')"
+    if [ "$COMPOSE_TAG" = "$EXPECT_TAG" ]; then
+        pass "docker-compose 镜像标签 = $COMPOSE_TAG"
+    else
+        fail "docker-compose 镜像标签 '$COMPOSE_TAG' 与 VERSION '$EXPECT_TAG' 不一致"
+    fi
+fi
+MINOR_VERSION="${VERSION%.*}"
+if [ -f docs/INSTALL.md ]; then
+    INSTALL_MINOR="$(grep -oE '适用于 Tide [0-9]+\.[0-9]+' docs/INSTALL.md | head -1 | grep -oE '[0-9]+\.[0-9]+$' || true)"
+    if [ "$INSTALL_MINOR" = "$MINOR_VERSION" ]; then
+        pass "docs/INSTALL 适用版本 = $INSTALL_MINOR"
+    else
+        fail "docs/INSTALL 适用版本 '$INSTALL_MINOR' 与 VERSION 次版本 '$MINOR_VERSION' 不一致"
+    fi
+fi
+
 # ---------- 2. 工作区状态 ----------
 step "工作区"
 if [ -n "$(git status --porcelain)" ]; then

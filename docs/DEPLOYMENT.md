@@ -292,6 +292,38 @@ curl -fsS http://127.0.0.1:3910/api/readyz
 
 `/api/readyz` 返回 503 时说明依赖异常，反向代理应摘除该节点流量。
 
+### 自动巡检与告警
+
+`scripts/watchdog.sh` 每两分钟由 systemd timer 执行：先看 `/api/readyz`，异常时 `pm2 restart tide`，5 秒后仍异常就读取后台 SMTP 设置给管理员发邮件，并做 30 分钟冷却。
+
+```bash
+install -m 755 scripts/watchdog.sh /opt/tide/scripts/watchdog.sh
+cp scripts/systemd/tide-watchdog.service scripts/systemd/tide-watchdog.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now tide-watchdog.timer
+DRY_RUN=1 /opt/tide/scripts/watchdog.sh    # 只探活，不重启也不发信
+```
+
+### 恢复演练
+
+备份不演练等于没有。每月至少做一次：
+
+```bash
+# 1. 取一份旧快照到临时目录
+sqlite3 /opt/tide/data/tide.db ".backup /tmp/tide.db"
+mkdir -p /tmp/restore/data && cp /tmp/tide.db /tmp/restore/data/tide.db
+
+# 2. 用当前二进制在另一个端口起临时实例
+cp /opt/tide/data/config.json /tmp/restore/data/
+cd /tmp/restore && /opt/tide/tide -port 3917
+
+# 3. 对照生产数据
+sqlite3 /tmp/restore/data/tide.db "select count(*) from topics; select count(*) from users;"
+sqlite3 /opt/tide/data/tide.db "select count(*) from topics; select count(*) from users;"
+```
+
+计数一致、`/api/readyz` 为 200 即通过；演练结束杀掉临时进程并删除 `/tmp/restore`。
+
 ## 维护模式
 
 升级前可在「后台 - 系统设置」开启维护模式：非管理员 API 请求返回 503，站点信息与登录接口保持可用，便于安全替换二进制与数据库迁移。管理员账号不受影响。
