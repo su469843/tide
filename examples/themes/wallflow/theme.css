@@ -942,3 +942,29 @@ html[data-theme="wallflow"] .wallpaper-comments-more:hover {
   border-color: #b9d8cb;
   color: #0b8a69;
 }
+
+/* 0.12.0：灯箱静默收起工具栏 */
+html[data-theme="wallflow"] .wallpaper-lightbox-toolbar,
+html[data-theme="wallflow"] .wallpaper-lightbox-help {
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+
+html[data-theme="wallflow"] .wallpaper-lightbox.is-idle {
+  cursor: none;
+}
+
+html[data-theme="wallflow"] .wallpaper-lightbox.is-idle .wallpaper-lightbox-toolbar {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+html[data-theme="wallflow"] .wallpaper-lightbox.is-idle .wallpaper-lightbox-help {
+  opacity: 0;
+}
+
+html[data-theme="wallflow"] button.wallpaper-download {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+}

@@ -197,6 +197,7 @@
   let lightboxKeyHandler = null
   let lightboxItems = []
   let lightboxIndex = 0
+  let lightboxIdleTimer = null
 
   function firstImage(body) {
     const m = /!\[[^\]]*\]\(([^)\s]+)/.exec(body || "")
@@ -234,8 +235,7 @@
     }
     const title = lightbox?.querySelector(".wallpaper-lightbox-title")
     if (title) title.textContent = item.title || "壁纸"
-    const save = lightbox?.querySelector(".wallpaper-lightbox-save")
-    if (save) save.href = item.image
+
     const counter = lightbox?.querySelector(".wallpaper-lightbox-counter")
     if (counter) counter.textContent = `${lightboxIndex + 1} / ${lightboxItems.length}`
     setLightboxZoom(1)
@@ -257,6 +257,8 @@
   }
 
   function closeLightbox() {
+    clearTimeout(lightboxIdleTimer)
+    lightboxIdleTimer = null
     if (!lightbox) return
     lightbox.remove()
     lightbox = null
@@ -304,11 +306,12 @@
     fit.type = "button"
     fit.addEventListener("click", () => setLightboxZoom(1))
     tools.appendChild(fit)
-    const save = el("a", "wallpaper-lightbox-button wallpaper-lightbox-save", "下载")
-    save.href = source
-    save.target = "_blank"
-    save.rel = "noopener"
-    save.setAttribute("download", "")
+    const save = el("button", "wallpaper-lightbox-button wallpaper-lightbox-save", "下载")
+    save.type = "button"
+    save.addEventListener("click", () => {
+      const current = lightboxItems[lightboxIndex]
+      void downloadImage(current?.image || source, current?.title)
+    })
     tools.appendChild(save)
     const close = el("button", "wallpaper-lightbox-button wallpaper-lightbox-close", "×")
     close.type = "button"
@@ -360,6 +363,17 @@
         }
       }
     }
+    // 鼠标/键盘静默 2.6 秒后收起工具栏，专注看图。
+    const idle = () => {
+      clearTimeout(lightboxIdleTimer)
+      lightbox?.classList.remove("is-idle")
+      lightboxIdleTimer = setTimeout(() => lightbox?.classList.add("is-idle"), 2600)
+    }
+    lightbox.addEventListener("mousemove", idle, { passive: true })
+    lightbox.addEventListener("touchstart", idle, { passive: true })
+    document.addEventListener("keydown", idle)
+    idle()
+
     document.addEventListener("keydown", lightboxKeyHandler)
     document.body.classList.add("wallpaper-lightbox-open")
     document.body.appendChild(lightbox)
@@ -368,6 +382,28 @@
     const existing = lightboxItems.findIndex((item) => item.image === source)
     lightboxSetCurrent(existing >= 0 ? existing : 0)
     close.focus()
+  }
+
+  async function downloadImage(url, title) {
+    try {
+      const res = await fetch(url, { credentials: "same-origin" })
+      if (!res.ok) throw new Error("下载失败")
+      const blob = await res.blob()
+      const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg")
+      const safe = (title || "壁纸").replace(/[\\/:*?"<>|]/g, "_").slice(0, 60)
+      const href = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = href
+      a.download = `${safe}.${ext}`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(href), 4000)
+      notice("已开始下载")
+    } catch (_) {
+      // 跨域或失败时退回新窗口打开原图。
+      window.open(url, "_blank", "noopener")
+    }
   }
 
   async function copyTopicLink(topic) {
@@ -634,11 +670,9 @@
     specs.appendChild(stats)
     panel.appendChild(specs)
 
-    const download = el("a", "wallpaper-download", "下载原图")
-    download.href = image
-    download.setAttribute("download", "")
-    download.target = "_blank"
-    download.rel = "noopener"
+    const download = el("button", "wallpaper-download", "下载原图")
+    download.type = "button"
+    download.addEventListener("click", () => void downloadImage(image, topic.title))
     panel.appendChild(download)
     const secondary = el("div", "wallpaper-panel-secondary")
     const share = el("button", "wallpaper-share", "复制链接")
@@ -657,7 +691,7 @@
       const tagRow = el("div", "wallpaper-tags")
       topic.tags.slice(0, 8).forEach((tag) => {
         const a = el("a", "wallpaper-tag", `#${tag.name}`)
-        a.href = `/tags`
+        a.href = tag.slug ? `/?tag=${encodeURIComponent(tag.slug)}` : "/tags"
         tagRow.appendChild(a)
       })
       panel.appendChild(tagRow)
