@@ -137,3 +137,20 @@ SKIP=1 ./scripts/release.sh --tag-only --yes      # 跳过预检（有风险）
 ```
 
 脚本不做：`git commit`、`git push`、部署、自动编写发布说明。
+
+## 7. 上传 Gitea Release（可选）
+
+`scripts/gitea-release.sh` 负责把 `dist/tide` 与 `SHA256SUMS` 上传到 Gitea Release；已存在的 Release 只补缺失附件，不会重复上传。
+
+```bash
+mkdir -p dist
+CGO_ENABLED=0 go build -trimpath -tags "" -ldflags "-s -w" -o dist/tide .
+DRY_RUN=1 ./scripts/gitea-release.sh        # 预览
+./scripts/gitea-release.sh                  # 执行，tag 取 v$(cat VERSION)
+./scripts/gitea-release.sh v0.30.0          # 指定 tag
+```
+
+- 令牌读取 `$GITEA_TOKEN_FILE`（默认 `/root/.config/tide/gitea.token`，权限 600）；**令牌不进仓库**，也不写进脚本；
+- 公开分发的二进制用 client 构建，**不要**带 `-tags tidehub`（`tidehub` 只用于官方 Hub 站）；
+- 脚本会按发布说明的 `## <version>` 段生成 Release 正文；
+- 上传后用 `https://gitea.com/<owner>/<repo>/releases/tag/v<version>` 核对附件与 SHA-256。
