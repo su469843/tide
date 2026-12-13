@@ -64,6 +64,30 @@
 - 后台主题卡片自动生成字段，不需要为新主题改前端；
 - 最多 16 项，数字范围、文本长度与颜色格式都有上限。
 
+### 主题前端脚本
+
+主题可在 `theme.json` 声明 `client`，指向 `assets/` 下的 `.js`（≤256KB）：
+
+```json
+{ "client": "assets/client.js" }
+```
+
+启用主题时系统加载该脚本（`/api/themes/<id>/asset/<name>.js`），脚本导出：
+
+```js
+window.TideTheme = {
+  mount(ctx) {},   // 每次进入前台路由调用；ctx = { themeId, config, pathname }
+  unmount() {},    // 离开路由或切换主题时调用
+}
+```
+
+限制：
+
+- 只在启用的主题下加载，`/admin` 不加载；
+- 脚本只能操作前台 DOM，系统不提供管理态数据；
+- 主题脚本按管理员安装的代码处理，等同于主题 CSS 的信任级别；
+- 适合做无限滚动、灯箱、骨架屏等交互，不要把业务逻辑塞回内核。
+
 `@theme inline` 把变量映射为 Tailwind 工具类，例如 `bg-background`、`text-muted-foreground`、`border-border`、`bg-primary`。组件中只使用语义类、不写死色值，主题切换才能整体生效。
 
 主题包可以附带 `assets/` 目录（壁纸、纹理、字体），通过公开接口 `GET /api/themes/{id}/asset/{path}` 访问，例如 `url("/api/themes/wallflow/asset/wall-light.svg")`。只允许 png/jpg/webp/svg/woff/woff2/ttf，单文件不超过 8MB，路由会拒绝目录穿越。

@@ -199,7 +199,8 @@ func readActiveTheme(db *gorm.DB) map[string]any {
 		"id": id, "name": definition.Name, "description": definition.Description,
 		"source": definition.Source, "version": definition.Version, "author": definition.Author,
 		"light": definition.Light, "dark": definition.Dark,
-		"config": themeRegistry.Config(id, readThemeConfigs(db)[id]),
+		"config":    themeRegistry.Config(id, readThemeConfigs(db)[id]),
+		"clientUrl": definition.ClientURL,
 	}
 	if definition.CSS != "" {
 		out["css"] = definition.CSS
@@ -365,7 +366,7 @@ func (s *Server) themeAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch strings.ToLower(path.Ext(clean)) {
-	case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2", ".woff", ".ttf":
+	case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2", ".woff", ".ttf", ".js":
 	default:
 		http.NotFound(w, r)
 		return

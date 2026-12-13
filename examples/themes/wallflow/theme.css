@@ -99,3 +99,26 @@ html[data-theme="wallflow"] .image-card-empty {
 html[data-theme="wallflow"] body:has(.image-feed) div.border-t.border-border:has(.image-feed) {
   border-top: 0;
 }
+
+/* 无限加载哨兵 */
+html[data-theme="wallflow"] .wallflow-sentinel {
+  padding: 1.5rem 1rem 2rem;
+  text-align: center;
+  font-size: 12px;
+  color: #8a9a93;
+  letter-spacing: 0.04em;
+}
+
+html[data-theme="wallflow"] .wallflow-sentinel.is-loading::after {
+  content: "…";
+  animation: wallflow-dots 1s steps(3, end) infinite;
+}
+
+html[data-theme="wallflow"] .wallflow-sentinel.is-done {
+  color: #b3c0ba;
+}
+
+@keyframes wallflow-dots {
+  0% { opacity: 0.2; }
+  100% { opacity: 1; }
+}

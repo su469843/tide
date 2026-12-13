@@ -76,6 +76,7 @@ type packageManifest struct {
 	CSS      string         `json:"css"`
 	// Preview 指向包内的预览图（png/jpeg/webp），主题市场用它展示效果截图。
 	Preview  string    `json:"preview"`
+	Client   string    `json:"client"`
 	Settings []Setting `json:"settings"`
 }
 
@@ -391,6 +392,22 @@ func buildDefinition(raw []byte, readFile func(string) ([]byte, error)) (Definit
 			return Definition{}, err
 		}
 		definition.CSS = css
+	}
+
+	if clientName := strings.TrimSpace(manifest.Client); clientName != "" {
+		clientName = filepath.ToSlash(clientName)
+		if !safeZipPath(clientName) || !strings.EqualFold(path.Ext(clientName), ".js") || !strings.HasPrefix(clientName, "assets/") {
+			return Definition{}, errors.New("主题脚本必须是 assets/ 下的 .js 文件")
+		}
+		content, err := readFile(clientName)
+		if err != nil {
+			return Definition{}, fmt.Errorf("读取主题脚本失败: %w", err)
+		}
+		if len(content) > 256*1024 {
+			return Definition{}, errors.New("主题脚本不能超过 256KB")
+		}
+		definition.Client = clientName
+		definition.ClientURL = "/api/themes/" + url.PathEscape(id) + "/asset/" + strings.TrimPrefix(clientName, "assets/")
 	}
 
 	if previewName := strings.TrimSpace(manifest.Preview); previewName != "" {

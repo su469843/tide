@@ -88,6 +88,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [site?.activeTheme?.css, isAdmin])
 
   useEffect(() => {
+    const url = isAdmin ? "" : site?.activeTheme?.clientUrl || ""
+    const id = "tide-theme-client"
+    const existing = document.getElementById(id) as HTMLScriptElement | null
+    const themeApi = (window as any).TideTheme
+
+    if (!url) {
+      themeApi?.unmount?.()
+      existing?.remove()
+      return
+    }
+
+    const mount = () => {
+      ;(window as any).TideTheme?.mount?.({
+        themeId: site?.activeTheme?.id,
+        config: site?.activeTheme?.config || {},
+        pathname,
+      })
+    }
+
+    if (existing && existing.dataset.url === url) {
+      mount()
+      return
+    }
+    themeApi?.unmount?.()
+    existing?.remove()
+    const script = document.createElement("script")
+    script.id = id
+    script.dataset.url = url
+    script.src = url
+    script.async = true
+    script.onload = mount
+    document.head.appendChild(script)
+  }, [site?.activeTheme?.clientUrl, site?.activeTheme?.id, site?.activeTheme?.config, isAdmin, pathname])
+
+  useEffect(() => {
     const href = site?.theme?.icon
     if (!href) return
     let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']")

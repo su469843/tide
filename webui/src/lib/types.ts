@@ -147,6 +147,7 @@ export interface ActiveTheme {
   light: Record<string, string>
   dark: Record<string, string>
   css?: string
+  clientUrl?: string
   config: Record<string, string | number | boolean | undefined>
 }
 

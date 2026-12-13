@@ -39,6 +39,10 @@ type Definition struct {
 	// PreviewURL is the public endpoint serving Preview, empty when the theme
 	// ships no screenshot.
 	PreviewURL string `json:"previewUrl,omitempty"`
+	// Client is the package-relative path of an optional front-end module.
+	Client string `json:"-"`
+	// ClientURL is the public endpoint serving Client, empty when absent.
+	ClientURL string `json:"clientUrl,omitempty"`
 }
 
 // Catalog returns every theme (built-in first, then external sorted by ID) in a

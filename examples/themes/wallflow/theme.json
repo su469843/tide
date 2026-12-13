@@ -127,5 +127,6 @@
       "min": 11,
       "max": 18
     }
-  ]
+  ],
+  "client": "assets/client.js"
 }
