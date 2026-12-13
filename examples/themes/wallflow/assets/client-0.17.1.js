@@ -267,6 +267,20 @@
   let lightboxIndex = 0
   let lightboxIdleTimer = null
 
+  function wallpaperCategories() {
+    return String(themeConfig.categories || "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+  }
+
+  function isWallpaperCategory(topic) {
+    const slug = topic?.category?.slug || ""
+    const list = wallpaperCategories()
+    if (list.length) return list.includes(slug)
+    return slug.startsWith("wallpaper")
+  }
+
   function firstImage(body) {
     const m = /!\[[^\]]*\]\(([^)\s]+)/.exec(body || "")
     return m ? m[1] : ""
@@ -790,7 +804,11 @@
 
     // 相关壁纸：同版块最新主题，排除本帖后取 8 条，避免热门排序长期不变。
     try {
-      const res = await fetch("/api/topics?sort=latest&page=1&size=24&categories=wallpaper", { credentials: "same-origin", signal: detailAbort.signal })
+      const cats = wallpaperCategories()
+      const relatedURL = cats.length
+        ? `/api/topics?sort=latest&page=1&size=24&categories=${encodeURIComponent(cats.join(","))}`
+        : "/api/topics?sort=latest&page=1&size=24&categories=wallpaper-phone,wallpaper-desktop"
+      const res = await fetch(relatedURL, { credentials: "same-origin", signal: detailAbort.signal })
       if (!res.ok) return
       const data = (await res.json()).data || {}
       const related = (data.items || []).filter((t) => String(t.id) !== String(topic.id)).slice(0, 8)
@@ -837,7 +855,7 @@
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
         const topic = payload?.data?.topic
-        if (!topic || topic.category?.slug !== "wallpaper") return
+        if (!topic || !isWallpaperCategory(topic)) return
         detailUser = payload.data.viewer || null
         detailLiked = !!payload.data.liked
         detailBookmarked = !!payload.data.bookmarked
@@ -952,6 +970,7 @@
   }
 
   function mount(ctx) {
+    themeConfig = ctx?.config || {}
     if (ctx?.pathname?.startsWith("/t/")) {
       unmount()
       mountDetail(ctx)

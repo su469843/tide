@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.16.0",
+  "version": "0.17.1",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -101,7 +101,7 @@
       "key": "categories",
       "label": "限定版块",
       "type": "categories",
-      "default": "wallpaper",
+      "default": "wallpaper-phone,wallpaper-desktop",
       "help": "只显示所选版块；留空显示全部",
       "group": "版块"
     },
@@ -164,5 +164,5 @@
       "help": "开启后静止只显示浏览量，悬停显示标题与作者"
     }
   ],
-  "client": "assets/client-0.16.0.js"
+  "client": "assets/client-0.17.1.js"
 }
