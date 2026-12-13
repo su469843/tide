@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -57,7 +57,7 @@
     }
   },
   "css": "theme.css",
-  "preview": "preview-enterprise.jpg",
+  "preview": "preview-noline.jpg",
   "settings": [
     {
       "key": "feed-layout",
