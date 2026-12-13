@@ -5,7 +5,7 @@ import type { Category, ThemeCatalogResponse, ThemeDefinition, ThemeSetting } fr
 import { useApp } from "@/context/AppContext"
 import { useToast } from "@/components/Toast"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Spinner } from "@/components/Spinner"
 
 const RADII = [
@@ -251,45 +251,110 @@ export function ThemeLibrary({ onOpen }: { onOpen: () => void }) {
       </section>
 
       <Dialog open={!!settingsTheme} onOpenChange={(open) => !open && setSettingsTheme(null)}>
-        <DialogContent className="max-h-[86vh] overflow-y-auto">
+        <DialogContent className="max-h-[88vh] w-[94vw] max-w-3xl overflow-y-auto p-0">
           {settingsTheme && (() => {
             const theme = data.items.find((item) => item.id === settingsTheme.id) || settingsTheme
             const config = data.configs[theme.id] || theme.defaults
             const radius = String(config.radius || theme.defaults.radius || "0.75rem")
+            const groups: { name: string; items: ThemeSetting[] }[] = []
+            ;(theme.settings || []).forEach((setting) => {
+              const name = setting.group || "外观"
+              const bucket = groups.find((g) => g.name === name)
+              if (bucket) bucket.items.push(setting)
+              else groups.push({ name, items: [setting] })
+            })
+            const commit = (key: string, value: string | number | boolean) =>
+              save({ themeId: theme.id, config: { ...config, [key]: value } }, `${theme.id}-${key}`)
+            const activeColors = theme.light || {}
             return (
               <>
-                <DialogHeader>
-                  <DialogTitle>{theme.name} 设置</DialogTitle>
-                  <DialogDescription>保存后立即生效，只影响当前主题。</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <label className="block space-y-1">
-                    <span className="text-xs text-muted-foreground">圆角风格</span>
-                    <select
-                      value={RADII.some((item) => item.value === radius) ? radius : "0.75rem"}
-                      disabled={saving !== ""}
-                      onChange={(e) => save({ themeId: theme.id, config: { ...config, radius: e.target.value } }, `${theme.id}-radius`)}
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                    >
+                <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-card px-5 py-4">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary">
+                    <Palette className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <DialogTitle className="truncate text-base">{theme.name} 设置</DialogTitle>
+                    <DialogDescription className="text-[11px]">
+                      {theme.source === "external" ? `第三方主题${theme.version ? ` · v${theme.version}` : ""}` : "内置主题"} · 修改即时生效
+                    </DialogDescription>
+                  </div>
+                  <div className="hidden shrink-0 items-center gap-1 sm:flex">
+                    {[activeColors.background, activeColors.primary, activeColors.border, activeColors.muted].filter(Boolean).map((color, index) => (
+                      <span key={`${color}-${index}`} className="size-4 rounded-full border border-border" style={{ background: color }} />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-5 px-5 py-5">
+                  <section className="rounded-xl border border-border p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="text-[13px] font-medium">圆角</h3>
+                      <span className="font-mono text-[11px] text-muted-foreground">{radius}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
                       {RADII.map((item) => (
-                        <option key={item.value} value={item.value}>{item.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                  {theme.settings && theme.settings.length > 0 && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {theme.settings.map((setting) => (
-                        <ThemeSettingField
-                          key={setting.key}
-                          setting={setting}
-                          categories={categories}
-                          value={config[setting.key] ?? setting.default}
+                        <button
+                          key={item.value}
+                          type="button"
                           disabled={saving !== ""}
-                          onCommit={(value) => save({ themeId: theme.id, config: { ...config, [setting.key]: value } }, `${theme.id}-${setting.key}`)}
-                        />
+                          onClick={() => save({ themeId: theme.id, config: { ...config, radius: item.value } }, `${theme.id}-radius`)}
+                          className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                            radius === item.value
+                              ? "border-foreground/40 bg-secondary font-medium text-foreground"
+                              : "border-border text-muted-foreground hover:text-foreground"
+                          }`}
+                          style={{ borderRadius: item.value }}
+                        >
+                          {item.label}
+                        </button>
                       ))}
                     </div>
+                  </section>
+
+                  {groups.map((group) => (
+                    <section key={group.name} className="rounded-xl border border-border p-4">
+                      <h3 className="mb-3 text-[13px] font-medium">{group.name}</h3>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {group.items.map((setting) => (
+                          <ThemeSettingField
+                            key={setting.key}
+                            setting={setting}
+                            categories={categories}
+                            value={config[setting.key] ?? setting.default}
+                            disabled={saving !== ""}
+                            onCommit={(value) => commit(setting.key, value)}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+
+                  {groups.length === 0 && (
+                    <p className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+                      该主题没有额外设置项。
+                    </p>
                   )}
+                </div>
+
+                <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-border bg-card px-5 py-3">
+                  <span className="text-[11px] text-muted-foreground">
+                    {saving ? "保存中…" : "改动即时保存，可直接关窗"}
+                  </span>
+                  <div className="flex gap-2">
+                    {theme.previewUrl && (
+                      <a
+                        href={`/theme-preview/${theme.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        预览主题
+                      </a>
+                    )}
+                    <Button size="sm" className="h-8 rounded-lg px-3" onClick={() => setSettingsTheme(null)}>
+                      完成
+                    </Button>
+                  </div>
                 </div>
               </>
             )

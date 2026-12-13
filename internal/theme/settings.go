@@ -37,6 +37,8 @@ type Setting struct {
 	Max     *float64        `json:"max,omitempty"`
 	Options []SettingOption `json:"options,omitempty"`
 	Help    string          `json:"help,omitempty"`
+	// Group 是设置面板里的分组标题，便于主题把设置分节展示。
+	Group string `json:"group,omitempty"`
 }
 
 var (
@@ -60,6 +62,10 @@ func parseSettings(raw []Setting) ([]Setting, error) {
 		item.Key = strings.TrimSpace(item.Key)
 		item.Label = strings.TrimSpace(item.Label)
 		item.Help = strings.TrimSpace(item.Help)
+		item.Group = strings.TrimSpace(item.Group)
+		if len([]rune(item.Group)) > 16 {
+			item.Group = string([]rune(item.Group)[:16])
+		}
 		if !settingKeyPattern.MatchString(item.Key) || seen[item.Key] {
 			return nil, fmt.Errorf("主题设置 key 无效或重复：%s", item.Key)
 		}

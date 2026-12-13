@@ -160,6 +160,7 @@ export interface ThemeSetting {
   max?: number
   options?: { value: string; label: string }[]
   help?: string
+  group?: string
 }
 
 export interface ThemeDefinition extends Omit<ActiveTheme, "config" | "css"> {

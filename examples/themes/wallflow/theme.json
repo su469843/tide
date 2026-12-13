@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wallflow",
   "name": "壁纸流",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -73,7 +73,8 @@
           "value": "list",
           "label": "文字列表"
         }
-      ]
+      ],
+      "group": "布局"
     },
     {
       "key": "category-mode",
@@ -93,14 +94,16 @@
           "value": "all",
           "label": "全部，不显示 Tab"
         }
-      ]
+      ],
+      "group": "布局"
     },
     {
       "key": "categories",
       "label": "限定版块",
       "type": "categories",
       "default": "wallpaper",
-      "help": "只显示所选版块；留空显示全部"
+      "help": "只显示所选版块；留空显示全部",
+      "group": "版块"
     },
     {
       "key": "columns",
@@ -108,7 +111,8 @@
       "type": "number",
       "default": 4,
       "min": 2,
-      "max": 5
+      "max": 5,
+      "group": "布局"
     },
     {
       "key": "gap",
@@ -117,7 +121,8 @@
       "default": 10,
       "min": 6,
       "max": 24,
-      "help": "单位 px"
+      "help": "单位 px",
+      "group": "布局"
     },
     {
       "key": "title-size",
@@ -125,26 +130,30 @@
       "type": "number",
       "default": 13,
       "min": 11,
-      "max": 18
+      "max": 18,
+      "group": "卡片信息"
     },
     {
       "key": "show-views",
       "label": "显示浏览量",
       "type": "switch",
-      "default": true
+      "default": true,
+      "group": "卡片信息"
     },
     {
       "key": "show-author",
       "label": "显示作者",
       "type": "switch",
-      "default": false
+      "default": false,
+      "group": "卡片信息"
     },
     {
       "key": "show-title",
       "label": "显示标题",
       "type": "switch",
       "default": false,
-      "help": "关闭后卡片只显示图片"
+      "help": "关闭后卡片只显示图片",
+      "group": "卡片信息"
     }
   ],
   "client": "assets/client-0.14.0.js"
