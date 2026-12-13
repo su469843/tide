@@ -75,11 +75,6 @@ func (g shapeGeom) inside(px, py float64) bool {
 	return true
 }
 
-// renderSlide 生成一道滑块题：底图 + 异形块 + 缺口位置 + 初始旋转角。
-func renderSlide(rng *rand.Rand) (*slideRender, error) {
-	return renderSlideWithBackdrops(rng, nil)
-}
-
 // renderSlideWithBackdrops 优先使用账号上传的滑块素材，没有素材时回退程序化底图。
 func renderSlideWithBackdrops(rng *rand.Rand, backdrops []*image.RGBA) (*slideRender, error) {
 	bs := pieceMinSize + rng.Intn(pieceMaxSize-pieceMinSize+1)

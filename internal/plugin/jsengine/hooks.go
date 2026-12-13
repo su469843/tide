@@ -13,11 +13,6 @@ import (
 	"github.com/hk0/tide/internal/plugin"
 )
 
-type hookEnvelope struct {
-	name    string
-	payload string
-}
-
 func hookPayloadJSON(name string, raw any) (string, error) {
 	switch name {
 	case plugin.HookMailRender:

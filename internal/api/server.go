@@ -155,18 +155,10 @@ func (s *Server) DB() *gorm.DB {
 	return s.db
 }
 
-func (s *Server) setDB(db *gorm.DB) {
-	s.mu.Lock()
-	s.db = db
-	s.mu.Unlock()
-	s.initCache()
-}
-
 func (s *Server) Config() *config.Config { return s.cfg }
 
 func (s *Server) Router() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
 	r.Use(accessLog)

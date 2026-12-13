@@ -44,10 +44,6 @@ func readEmailAuthSettings(db *gorm.DB) emailAuthSettings {
 	}
 }
 
-func defaultSMTPSettings() smtpSettings {
-	return smtpSettings{Port: 465, Encryption: "ssl", FromName: "Tide"}
-}
-
 func readSMTPSettings(db *gorm.DB) smtpSettings {
 	port, _ := strconv.Atoi(store.GetSetting(db, "mail.port", "465"))
 	if port < 1 || port > 65535 {

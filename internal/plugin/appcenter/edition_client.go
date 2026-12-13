@@ -3,12 +3,16 @@
 package appcenter
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/hk0/tide/internal/plugin"
 )
+
+// errHubOnly 由客户端构建的 stub 返回；Hub 构建里这些入口不存在。
+var errHubOnly = errors.New("当前构建不含官方应用目录")
 
 // Edition 是当前二进制的构建类型。默认构建（开源版）不包含官方应用中心的
 // 发布、审核、开发者认证与 Hub 分发代码，只保留浏览、下载和本地安装。

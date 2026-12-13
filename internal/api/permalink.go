@@ -16,13 +16,6 @@ const (
 	permalinkTopic    = "topic"
 )
 
-var permalinkPatterns = map[string]string{
-	permalinkDefault:  "/t/{id}",
-	permalinkArchives: "/archives/{id}.html",
-	permalinkThread:   "/thread-{id}.html",
-	permalinkTopic:    "/topic/{id}",
-}
-
 func normalizePermalink(v string) string {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case permalinkArchives:

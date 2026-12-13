@@ -72,19 +72,45 @@ func clientKey(r *http.Request) string {
 // headers. Tide is normally served behind nginx, where RemoteAddr is always
 // the loopback address; without this every visitor would share one bucket.
 func forwardedClientIP(r *http.Request) string {
-	if ip := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); ip != "" {
+	// 只信任来自本机/内网反向代理的连接；公网直连 3910 时任何
+	// CF-Connecting-IP、X-Real-IP、X-Forwarded-For 都可以伪造，不能采信。
+	if !trustedProxyPeer(r.RemoteAddr) {
+		return ""
+	}
+	if ip := validClientIP(r.Header.Get("CF-Connecting-IP")); ip != "" {
 		return ip
 	}
-	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
+	// nginx 的 X-Real-IP 来自 $remote_addr，会覆盖客户端自带值，优先于 XFF。
+	if ip := validClientIP(r.Header.Get("X-Real-IP")); ip != "" {
 		return ip
 	}
 	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
-		if first, _, ok := strings.Cut(forwarded, ","); ok {
-			return strings.TrimSpace(first)
+		first, _, _ := strings.Cut(forwarded, ",")
+		if ip := validClientIP(first); ip != "" {
+			return ip
 		}
-		return strings.TrimSpace(forwarded)
 	}
 	return ""
+}
+
+func validClientIP(raw string) string {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+
+func trustedProxyPeer(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || ip.IsPrivate()
 }
 
 // rateLimit returns middleware rejecting requests above limit per window,

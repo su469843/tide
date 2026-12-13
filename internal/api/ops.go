@@ -124,10 +124,9 @@ func metricsMiddleware(next http.Handler) http.Handler {
 
 type statusWriter struct {
 	http.ResponseWriter
-	code    int
-	bytes   int64
-	wrote   bool
-	flusher http.Flusher
+	code  int
+	bytes int64
+	wrote bool
 }
 
 func (w *statusWriter) WriteHeader(code int) {
@@ -262,10 +261,6 @@ func splitList(v string) []string {
 		}
 	}
 	return out
-}
-
-func joinList(in []string) string {
-	return strings.Join(in, ",")
 }
 
 // ipBanGate 拦截封禁 IP 的所有 API 请求。

@@ -26,10 +26,6 @@ func readContentVisibility(db *gorm.DB) string {
 	return normalizeVisibility(store.GetSetting(db, "content.visibility", "public"))
 }
 
-func (s *Server) contentVisibility() string {
-	return readContentVisibility(s.DB())
-}
-
 func normalizeCategoryIcon(raw string) (string, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

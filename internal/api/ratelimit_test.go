@@ -58,3 +58,30 @@ func TestRateLimitMiddleware(t *testing.T) {
 		t.Fatalf("limited status = %d", rec.Code)
 	}
 }
+
+func TestForwardedClientIPRequiresTrustedProxy(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/x", nil)
+	req.RemoteAddr = "8.8.8.8:1234"
+	req.Header.Set("X-Real-IP", "1.2.3.4")
+	req.Header.Set("X-Forwarded-For", "5.6.7.8")
+	if ip := forwardedClientIP(req); ip != "" {
+		t.Fatalf("public peer must not trust proxy headers, got %q", ip)
+	}
+
+	req.RemoteAddr = "127.0.0.1:1234"
+	if ip := forwardedClientIP(req); ip != "1.2.3.4" {
+		t.Fatalf("loopback proxy should use X-Real-IP, got %q", ip)
+	}
+
+	req.Header.Set("X-Real-IP", "not-an-ip")
+	req.Header.Del("X-Forwarded-For")
+	if ip := forwardedClientIP(req); ip != "" {
+		t.Fatalf("invalid header must be ignored, got %q", ip)
+	}
+
+	req.RemoteAddr = "10.0.0.2:1234"
+	req.Header.Set("X-Forwarded-For", "5.6.7.8, 10.0.0.2")
+	if ip := forwardedClientIP(req); ip != "5.6.7.8" {
+		t.Fatalf("private peer should use first XFF, got %q", ip)
+	}
+}

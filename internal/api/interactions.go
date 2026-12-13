@@ -97,13 +97,6 @@ func actionCount(db *gorm.DB, userID uint, action, periodKey string, since time.
 	return 0
 }
 
-func periodStart(task store.InteractionTask, day string) string {
-	if task.Period == "once" {
-		return task.CreatedAt.Format(dateLayout)
-	}
-	return day
-}
-
 func claimedKey(task store.InteractionTask, day string) string {
 	if task.Period == "once" {
 		return "once"
@@ -471,9 +464,4 @@ func (s *Server) adminDeleteInteractionTask(w http.ResponseWriter, r *http.Reque
 	}
 	s.audit(currentUser(r).ID, "interaction.task.delete", "task", uint(id), "删除互动任务")
 	ok(w, map[string]any{"deleted": true})
-}
-
-func (s *Server) publicInteractionInfo(w http.ResponseWriter, r *http.Request) {
-	cfg := readInteractionSettings(s.DB())
-	ok(w, map[string]any{"enabled": cfg.Enabled})
 }

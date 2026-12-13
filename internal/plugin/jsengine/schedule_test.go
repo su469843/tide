@@ -1,6 +1,7 @@
 package jsengine
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +43,7 @@ func TestScheduleHookGating(t *testing.T) {
 	ResetSchedule(id)
 
 	// 第一次只是开始计时，不执行脚本。
-	if res, err := p.hookSchedule(nil, &plug.Context{}, nil); err != nil || res != nil {
+	if res, err := p.hookSchedule(context.TODO(), &plug.Context{}, nil); err != nil || res != nil {
 		t.Fatalf("首次调用不应执行: res=%v err=%v", res, err)
 	}
 	if next, okNext := NextScheduleAt(id); !okNext || time.Until(next) > 5*time.Minute+time.Minute {
@@ -50,7 +51,7 @@ func TestScheduleHookGating(t *testing.T) {
 	}
 
 	// 间隔未到，仍然不执行。
-	if res, err := p.hookSchedule(nil, &plug.Context{}, nil); err != nil || res != nil {
+	if res, err := p.hookSchedule(context.TODO(), &plug.Context{}, nil); err != nil || res != nil {
 		t.Fatalf("未到间隔不应执行: res=%v err=%v", res, err)
 	}
 
@@ -58,7 +59,7 @@ func TestScheduleHookGating(t *testing.T) {
 	scheduleState.Lock()
 	scheduleState.next[id] = time.Now().Add(-time.Second)
 	scheduleState.Unlock()
-	res, err := p.hookSchedule(nil, &plug.Context{}, nil)
+	res, err := p.hookSchedule(context.TODO(), &plug.Context{}, nil)
 	if err != nil {
 		t.Fatalf("到点执行失败: %v", err)
 	}
@@ -71,7 +72,7 @@ func TestScheduleHookGating(t *testing.T) {
 	}
 
 	// 执行后重新计时，不会连续触发。
-	if res, err := p.hookSchedule(nil, &plug.Context{}, nil); err != nil || res != nil {
+	if res, err := p.hookSchedule(context.TODO(), &plug.Context{}, nil); err != nil || res != nil {
 		t.Fatalf("执行后应重新计时: res=%v err=%v", res, err)
 	}
 	ResetSchedule(id)

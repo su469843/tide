@@ -217,11 +217,6 @@ func uploadTypeLabels(types []string) string {
 	return strings.Join(labels, "、")
 }
 
-func isImageUploadType(ext string) bool {
-	meta, ok := uploadKindMetaMap[ext]
-	return ok && meta.Image
-}
-
 func isInlineUploadType(ext string) bool {
 	meta, ok := uploadKindMetaMap[ext]
 	return ok && (meta.Image || meta.Audio || meta.Video || meta.Inline)

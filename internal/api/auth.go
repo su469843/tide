@@ -19,10 +19,12 @@ import (
 	"github.com/hk0/tide/internal/store"
 )
 
+type contextKey string
+
 const (
-	sessionCookie = "tide_sess"
-	sessionTTL    = 30 * 24 * time.Hour
-	ctxUserKey    = "tide.user"
+	sessionCookie            = "tide_sess"
+	sessionTTL               = 30 * 24 * time.Hour
+	ctxUserKey    contextKey = "tide.user"
 )
 
 var (

@@ -130,10 +130,7 @@ func (s *Server) listDirectThreads(w http.ResponseWriter, r *http.Request) {
 		ok(w, map[string]any{"items": []dmThread{}})
 		return
 	}
-	ids := make([]uint, 0, len(order))
-	for _, id := range order {
-		ids = append(ids, id)
-	}
+	ids := append(make([]uint, 0, len(order)), order...)
 	var users []store.User
 	db.Where("id IN ?", ids).Find(&users)
 	userByID := map[uint]*store.User{}

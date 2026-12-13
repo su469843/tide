@@ -5,7 +5,6 @@ package appcenter
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -118,10 +117,6 @@ func (s *service) routes(runtime *plugin.Context) http.Handler {
 
 	return r
 }
-
-// errHubOnly 由客户端构建的 stub 返回；正常情况下不会被触发，因为调用点
-// 都位于 isHub 分支内。
-var errHubOnly = errors.New("当前构建不含官方应用目录")
 
 // HubRuntime 报告给定配置在当前构建下是否按官方 Hub 运行。客户端构建恒为
 // false，供宿主（如前台导航）与应用中心保持同一套边界判断。

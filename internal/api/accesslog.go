@@ -46,7 +46,7 @@ func accessLog(next http.Handler) http.Handler {
 			"status", sw.code,
 			"bytes", sw.bytes,
 			"ms", dur.Milliseconds(),
-			"ip", r.RemoteAddr,
+			"ip", clientKey(r),
 		}
 		switch {
 		case sw.code >= 500:

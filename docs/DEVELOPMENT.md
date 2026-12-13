@@ -28,6 +28,7 @@ make api-routes
 make test
 make vet
 make fmt-check
+make staticcheck   # 需要先 go install staticcheck
 make fmt
 ```
 
