@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Clock, DatabaseBackup, Download, Loader2, RotateCcw, Trash2 } from "lucide-react"
+import { Clock, DatabaseBackup, Download, Loader2, Pencil, RotateCcw, Trash2, X } from "lucide-react"
 import { api } from "@/lib/api"
 import type { BackupEntry, BackupSchedule } from "@/lib/types"
 import { Button } from "@/components/ui/button"
@@ -48,6 +48,7 @@ export function BackupSection() {
   const [schedule, setSchedule] = useState<BackupSchedule | null>(null)
   const [draft, setDraft] = useState<{ enabled: boolean; intervalHours: string; keep: string } | null>(null)
   const [savingSchedule, setSavingSchedule] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -112,6 +113,7 @@ export function BackupSection() {
       })
       setSchedule(saved)
       setDraft({ enabled: saved.enabled, intervalHours: String(saved.intervalHours), keep: String(saved.keep) })
+      setEditing(false)
       toast.success(saved.enabled ? `已开启定时备份，每 ${saved.intervalHours} 小时一份` : "已关闭定时备份")
       reload()
     } catch (err: any) {
@@ -236,42 +238,57 @@ export function BackupSection() {
           </button>
         </div>
 
-        <div className="grid gap-4 px-4 py-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="text-[12px] font-medium text-foreground">备份间隔</span>
-            <div className="mt-1.5 flex items-center gap-2">
-              <Input
-                type="number"
-                min={1}
-                max={720}
-                inputMode="numeric"
-                value={draft?.intervalHours ?? ""}
-                disabled={savingSchedule}
-                onChange={(e) => draft && setDraft({ ...draft, intervalHours: e.target.value })}
-                className="h-9 w-24 rounded-lg text-[13px] tabular-nums"
-              />
-              <span className="text-[12px] text-muted-foreground">小时</span>
+        {editing ? (
+          <div className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-[12px] font-medium text-foreground">备份间隔</span>
+              <div className="mt-1.5 flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={720}
+                  inputMode="numeric"
+                  value={draft?.intervalHours ?? ""}
+                  disabled={savingSchedule}
+                  onChange={(e) => draft && setDraft({ ...draft, intervalHours: e.target.value })}
+                  className="h-9 w-20 rounded-lg text-[13px] tabular-nums"
+                />
+                <span className="text-[12px] text-muted-foreground">小时</span>
+              </div>
+              <span className="mt-1 block text-[11px] text-muted-foreground">24 = 每天一次，168 = 每周一次</span>
+            </label>
+            <label className="block">
+              <span className="text-[12px] font-medium text-foreground">保留份数</span>
+              <div className="mt-1.5 flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={50}
+                  inputMode="numeric"
+                  value={draft?.keep ?? ""}
+                  disabled={savingSchedule}
+                  onChange={(e) => draft && setDraft({ ...draft, keep: e.target.value })}
+                  className="h-9 w-20 rounded-lg text-[13px] tabular-nums"
+                />
+                <span className="text-[12px] text-muted-foreground">份</span>
+              </div>
+              <span className="mt-1 block text-[11px] text-muted-foreground">超出后自动删除最旧的一份</span>
+            </label>
+          </div>
+        ) : (
+          <div className="grid gap-3 px-4 py-3.5 sm:grid-cols-2">
+            <div className="flex items-baseline justify-between gap-2 sm:justify-start sm:gap-3">
+              <span className="text-[12px] text-muted-foreground">备份间隔</span>
+              <span className="font-mono text-[13px] font-medium tabular-nums">
+                {draft?.enabled === false ? "未开启" : `每 ${draft?.intervalHours || schedule?.intervalHours || "—"} 小时`}
+              </span>
             </div>
-            <span className="mt-1 block text-[11px] text-muted-foreground">24 表示每天一次，168 表示每周一次</span>
-          </label>
-          <label className="block">
-            <span className="text-[12px] font-medium text-foreground">保留份数</span>
-            <div className="mt-1.5 flex items-center gap-2">
-              <Input
-                type="number"
-                min={1}
-                max={50}
-                inputMode="numeric"
-                value={draft?.keep ?? ""}
-                disabled={savingSchedule}
-                onChange={(e) => draft && setDraft({ ...draft, keep: e.target.value })}
-                className="h-9 w-24 rounded-lg text-[13px] tabular-nums"
-              />
-              <span className="text-[12px] text-muted-foreground">份</span>
+            <div className="flex items-baseline justify-between gap-2 sm:justify-start sm:gap-3">
+              <span className="text-[12px] text-muted-foreground">保留份数</span>
+              <span className="font-mono text-[13px] font-medium tabular-nums">{draft?.keep || schedule?.keep || "—"} 份</span>
             </div>
-            <span className="mt-1 block text-[11px] text-muted-foreground">超出后自动删除最旧的一份，手动备份同样计入</span>
-          </label>
-        </div>
+          </div>
+        )}
 
         <div className="flex flex-col gap-2.5 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <p className="text-[11px] tabular-nums text-muted-foreground">
@@ -279,14 +296,43 @@ export function BackupSection() {
             <span className="mx-1.5 text-border">|</span>
             下次预计：{nextPreview}
           </p>
-          <Button
-            size="sm"
-            className="h-8 w-full rounded-lg px-3 text-[12px] sm:w-auto"
-            disabled={!scheduleDirty || savingSchedule}
-            onClick={saveSchedule}
-          >
-            {savingSchedule && <Loader2 className="size-3.5 animate-spin" />} 保存设置
-          </Button>
+          <div className="flex gap-2">
+            {editing ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 flex-1 rounded-lg px-3 text-[12px] sm:flex-none"
+                  disabled={savingSchedule}
+                  onClick={() => {
+                    setEditing(false)
+                    if (schedule) {
+                      setDraft({ enabled: schedule.enabled, intervalHours: String(schedule.intervalHours), keep: String(schedule.keep) })
+                    }
+                  }}
+                >
+                  <X className="size-3.5" /> 取消
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-8 flex-1 rounded-lg px-3 text-[12px] sm:flex-none"
+                  disabled={!scheduleDirty || savingSchedule}
+                  onClick={saveSchedule}
+                >
+                  {savingSchedule && <Loader2 className="size-3.5 animate-spin" />} 保存设置
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 w-full rounded-lg px-3 text-[12px] sm:w-auto"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil className="size-3.5" /> 修改设置
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
