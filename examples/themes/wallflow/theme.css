@@ -154,3 +154,8 @@ html[data-theme="wallflow"] .image-feed {
     --wallflow-columns: 2;
   }
 }
+
+/* 无限加载模式下不显示底部分页按钮 */
+html[data-theme="wallflow"] body:has(.image-feed) div.flex.items-center.justify-center.gap-3.pt-2:has(button[aria-label="上一页"]) {
+  display: none;
+}
