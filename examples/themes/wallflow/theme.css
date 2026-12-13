@@ -233,3 +233,172 @@ html[data-theme="wallflow"] .wallflow-sentinel.is-done {
 html[data-theme="wallflow"] body:not(.wallflow-home) header {
   background: color-mix(in srgb, #ffffff 88%, transparent);
 }
+
+/* 0.7.0：壁纸详情页（下载站布局，仅主题客户端生成） */
+html[data-theme="wallflow"] .wallpaper-detail {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+html[data-theme="wallflow"] .wallpaper-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  align-items: start;
+}
+
+html[data-theme="wallflow"] .wallpaper-preview {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #edf2ef;
+  border-radius: 1rem;
+  background: #f4f8f6;
+}
+
+html[data-theme="wallflow"] .wallpaper-preview-image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+html[data-theme="wallflow"] .wallpaper-preview.is-portrait .wallpaper-preview-image {
+  max-height: 82vh;
+  object-fit: contain;
+  background: #f4f8f6;
+}
+
+html[data-theme="wallflow"] .wallpaper-panel {
+  position: sticky;
+  top: 84px;
+  padding: 20px;
+  border: 1px solid #e8efec;
+  border-radius: 1rem;
+  background: #ffffff;
+}
+
+html[data-theme="wallflow"] .wallpaper-panel-cat {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f5ef;
+  color: #0b5d47;
+  font-size: 11px;
+}
+
+html[data-theme="wallflow"] .wallpaper-panel-title {
+  margin: 12px 0 6px;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+html[data-theme="wallflow"] .wallpaper-panel-author {
+  margin: 0 0 16px;
+  color: #66756f;
+  font-size: 13px;
+}
+
+html[data-theme="wallflow"] .wallpaper-specs {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 14px 0;
+  border-top: 1px solid #eef2f0;
+  border-bottom: 1px solid #eef2f0;
+}
+
+html[data-theme="wallflow"] .wallpaper-spec {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-spec dt {
+  color: #8a9a93;
+}
+
+html[data-theme="wallflow"] .wallpaper-spec dd {
+  margin: 0;
+  color: #24332d;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="wallflow"] .wallpaper-download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  border-radius: 0.7rem;
+  background: #0f9f7a;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 160ms ease;
+}
+
+html[data-theme="wallflow"] .wallpaper-download:hover {
+  background: #0b8a69;
+}
+
+html[data-theme="wallflow"] .wallpaper-back {
+  display: block;
+  margin-top: 12px;
+  text-align: center;
+  color: #66756f;
+  font-size: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-related {
+  margin-top: 28px;
+}
+
+html[data-theme="wallflow"] .wallpaper-related-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-theme="wallflow"] .wallpaper-related-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+html[data-theme="wallflow"] .wallpaper-related-card {
+  display: block;
+  overflow: hidden;
+  border: 1px solid #edf2ef;
+  border-radius: 0.8rem;
+  background: #f4f8f6;
+}
+
+html[data-theme="wallflow"] .wallpaper-related-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+
+html[data-theme="wallflow"] .wallpaper-related-name {
+  display: block;
+  padding: 8px 10px;
+  overflow: hidden;
+  color: #33443d;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  html[data-theme="wallflow"] .wallpaper-detail-layout {
+    grid-template-columns: 1fr;
+  }
+  html[data-theme="wallflow"] .wallpaper-panel {
+    position: static;
+  }
+  html[data-theme="wallflow"] .wallpaper-related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

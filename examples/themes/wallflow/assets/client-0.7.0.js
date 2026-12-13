@@ -173,9 +173,165 @@
     }
   }
 
+
+  /* ---------- 壁纸详情页：下载站布局（仅主题，不改系统页面） ---------- */
+  let detailObserver = null
+  let detailRoot = null
+  let detailAbort = null
+  let detailId = ""
+
+  function firstImage(body) {
+    const m = /!\[[^\]]*\]\(([^)\s]+)/.exec(body || "")
+    return m ? m[1] : ""
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag)
+    if (className) node.className = className
+    if (text !== undefined) node.textContent = text
+    return node
+  }
+
+  function humanDate(value) {
+    const d = new Date(value)
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("zh-CN")
+  }
+
+  async function buildDetail(topic) {
+    const image = topic.cover || firstImage(topic.rawBody)
+    const main = document.querySelector("main > div")
+    if (!main || !image) return
+
+    detailRoot = el("div", "wallpaper-detail")
+    const layout = el("div", "wallpaper-detail-layout")
+    detailRoot.appendChild(layout)
+
+    const preview = el("figure", "wallpaper-preview")
+    const img = el("img", "wallpaper-preview-image")
+    img.alt = topic.title || "壁纸"
+    img.decoding = "async"
+    img.src = image
+    preview.appendChild(img)
+    layout.appendChild(preview)
+
+    const panel = el("aside", "wallpaper-panel")
+    const cat = topic.category?.name || "壁纸"
+    panel.appendChild(el("span", "wallpaper-panel-cat", cat))
+    panel.appendChild(el("h1", "wallpaper-panel-title", topic.title || "壁纸"))
+
+    const author = topic.user?.nickname || topic.user?.username || "匿名"
+    panel.appendChild(el("p", "wallpaper-panel-author", `作者：${author}`))
+
+    const specs = el("dl", "wallpaper-specs")
+    const resolution = el("div", "wallpaper-spec")
+    resolution.appendChild(el("dt", "", "分辨率"))
+    const resValue = el("dd", "", "读取中…")
+    resolution.appendChild(resValue)
+    specs.appendChild(resolution)
+    const published = el("div", "wallpaper-spec")
+    published.appendChild(el("dt", "", "发布日期"))
+    published.appendChild(el("dd", "", humanDate(topic.createdAt)))
+    specs.appendChild(published)
+    const stats = el("div", "wallpaper-spec")
+    stats.appendChild(el("dt", "", "浏览 / 回复"))
+    stats.appendChild(el("dd", "", `${topic.views || 0} / ${topic.replyCount || 0}`))
+    specs.appendChild(stats)
+    panel.appendChild(specs)
+
+    const download = el("a", "wallpaper-download", "下载原图")
+    download.href = image
+    download.setAttribute("download", "")
+    download.target = "_blank"
+    download.rel = "noopener"
+    panel.appendChild(download)
+
+    const back = el("a", "wallpaper-back", "返回壁纸首页")
+    back.href = "/"
+    panel.appendChild(back)
+
+    layout.appendChild(panel)
+    main.style.display = "none"
+    main.parentElement.appendChild(detailRoot)
+
+    img.addEventListener("load", () => {
+      resValue.textContent = `${img.naturalWidth} × ${img.naturalHeight}`
+      preview.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`
+      // 竖图限高，避免整页被拉长；横图按宽度展示。
+      if (img.naturalHeight > img.naturalWidth) {
+        preview.classList.add("is-portrait")
+      }
+    }, { once: true })
+    img.addEventListener("error", () => {
+      resValue.textContent = "图片加载失败"
+    }, { once: true })
+
+    // 相关壁纸：同版块其他主题，取当前页靠前且非本帖的 8 条。
+    try {
+      const res = await fetch("/api/topics?sort=hot&page=1&size=24&categories=wallpaper", { credentials: "same-origin", signal: detailAbort.signal })
+      if (!res.ok) return
+      const data = (await res.json()).data || {}
+      const related = (data.items || []).filter((t) => String(t.id) !== String(topic.id)).slice(0, 8)
+      if (!related.length) return
+      const section = el("section", "wallpaper-related")
+      section.appendChild(el("h2", "wallpaper-related-title", "相关壁纸"))
+      const grid = el("div", "wallpaper-related-grid")
+      for (const item of related) {
+        const cover = item.cover || firstImage(item.rawBody)
+        if (!cover) continue
+        const a = el("a", "wallpaper-related-card")
+        a.href = `/t/${item.id}`
+        const rimg = el("img", "wallpaper-related-image")
+        rimg.loading = "lazy"
+        rimg.decoding = "async"
+        rimg.alt = item.title || "壁纸"
+        rimg.src = thumb(cover)
+        a.appendChild(rimg)
+        a.appendChild(el("span", "wallpaper-related-name", item.title || "壁纸"))
+        grid.appendChild(a)
+      }
+      section.appendChild(grid)
+      detailRoot.appendChild(section)
+    } catch (_) {
+      // 相关推荐失败不影响详情页。
+    }
+  }
+
+  function mountDetail(ctx) {
+    const id = ctx.pathname.split("/").pop()
+    if (!id || !/^\d+$/.test(id) || detailId === id) return
+    detailId = id
+    detailAbort = new AbortController()
+    fetch(`/api/topics/${id}`, { credentials: "same-origin", signal: detailAbort.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const topic = payload?.data?.topic
+        if (!topic || topic.category?.slug !== "wallpaper") return
+        return buildDetail(topic)
+      })
+      .catch(() => {})
+  }
+
+  function unmountDetail() {
+    detailObserver?.disconnect()
+    detailObserver = null
+    detailAbort?.abort()
+    detailAbort = null
+    detailRoot?.remove()
+    detailRoot = null
+    detailId = ""
+    const main = document.querySelector("main > div")
+    if (main) main.style.display = ""
+  }
+
   function mount(ctx) {
+    if (ctx?.pathname?.startsWith("/t/")) {
+      unmount()
+      mountDetail(ctx)
+      return
+    }
     if (ctx?.pathname !== "/") {
       unmount()
+      unmountDetail()
       return
     }
     if (mountedPath === "/" && document.querySelector(".wallflow-column")) return
@@ -237,6 +393,7 @@
   }
 
   function unmount() {
+    unmountDetail()
     waitObserver?.disconnect()
     waitObserver = null
     if (scrollHandler) {
