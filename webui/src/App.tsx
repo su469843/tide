@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from "react"
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
 import { AppProvider, useApp } from "@/context/AppContext"
 import { ToastProvider } from "@/components/Toast"
 import { RouteMetadataProvider } from "@/components/RouteMetadata"
@@ -34,6 +34,30 @@ const AppDetailPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ defa
 const DeveloperCenterPage = lazy(() => import("@/pages/AppCenter").then((m) => ({ default: m.DeveloperCenterPage })))
 const PluginPage = lazy(() => import("@/pages/PluginPage").then((m) => ({ default: m.PluginPage })))
 const MorePage = lazy(() => import("@/pages/More").then((m) => ({ default: m.MorePage })))
+
+function ThemePreviewRedirect() {
+  const { themeId = "", "*": rest = "" } = useParams()
+  const target = `/${rest}${rest ? "" : ""}`
+  return <Navigate to={`${target}?theme=${encodeURIComponent(themeId)}`} replace />
+}
+
+function ThemePreviewBadge() {
+  const location = useLocation()
+  const id = new URLSearchParams(location.search).get("theme")
+  if (!id || location.pathname.startsWith("/admin")) return null
+  const params = new URLSearchParams(location.search)
+  params.delete("theme")
+  const exit = `${location.pathname}${params.toString() ? `?${params}` : ""}`
+  return (
+    <a
+      href={exit}
+      className="fixed right-3 bottom-20 z-50 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-lg md:bottom-4"
+      title="退出主题预览，返回生产主题"
+    >
+      预览主题 {id} · 退出
+    </a>
+  )
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -83,6 +107,7 @@ function Shell() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/install" element={<InstallPage />} />
+        <Route path="/theme-preview/:themeId/*" element={<ThemePreviewRedirect />} />
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="c/:slug" element={<CategoryPage />} />
@@ -128,6 +153,7 @@ export default function App() {
         <AppProvider>
           <RouteMetadataProvider>
             <ScrollToTop />
+            <ThemePreviewBadge />
             <Shell />
           </RouteMetadataProvider>
         </AppProvider>

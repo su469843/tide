@@ -1,6 +1,6 @@
 # Tide 可视化安装教程
 
-本文适用于 Tide 0.36.x，覆盖 SQLite、MySQL、PostgreSQL、PM2、systemd、HTTPS、备份、升级与回滚。截图采集自 0.9.5 的安装页面，提交为 `101c702`，安装步骤与当前版本一致。
+本文适用于 Tide 0.37.x，覆盖 SQLite、MySQL、PostgreSQL、PM2、systemd、HTTPS、备份、升级与回滚。截图采集自 0.9.5 的安装页面，提交为 `101c702`，安装步骤与当前版本一致。
 
 ## 1. 准备环境
 

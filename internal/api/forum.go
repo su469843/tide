@@ -88,8 +88,14 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	previewTheme := ""
+	if id := strings.TrimSpace(r.URL.Query().Get("theme")); id != "" {
+		if preview := readThemePreview(db, id); preview != nil {
+			previewTheme = id
+		}
+	}
 	var cached map[string]any
-	if s.cacheGetJSON(r.Context(), "site:info", &cached) {
+	if previewTheme == "" && s.cacheGetJSON(r.Context(), "site:info", &cached) {
 		// 缓存键不带版本：升级重启后 Redis 里可能还是旧进程写入的响应，
 		// 版本号对不上就视为过期，重新构建，避免部署后的版本核对读到旧值。
 		if v, _ := cached["version"].(string); v == appVersion {
@@ -140,7 +146,15 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"paywall":   map[string]any{"enabled": paywallEnabled(db)},
 		"version":   appVersion,
 	}
-	s.cacheSetJSON(r.Context(), "site:info", data, 15*time.Second)
+	if previewTheme != "" {
+		data["activeTheme"] = readThemePreview(db, previewTheme)
+		data["themePreview"] = previewTheme
+	}
+	if previewTheme == "" {
+		s.cacheSetJSON(r.Context(), "site:info", data, 15*time.Second)
+	} else {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	ok(w, data)
 }
 

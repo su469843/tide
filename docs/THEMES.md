@@ -9,6 +9,19 @@
 - **内置主题**：编译进二进制，位于 `internal/theme/builtins.go`，目前有 `tide`。
 - **主题包**：运行时可装载，放在 `data/themes/<id>/`，由后台「主题外观」在线预览、启用与上传安装，**无需重新编译**。
 
+## 主题预览（不影响生产）
+
+默认首页始终使用全站启用的主题。开发或体验其它主题时，用预览地址，不需要切换生产主题：
+
+```text
+/theme-preview/wallflow            # 预览首页
+/theme-preview/wallflow/t/159      # 预览指定详情页
+```
+
+也可以直接使用 `/?theme=wallflow`、`/t/159?theme=wallflow`。
+
+预览只改变当前请求的 `activeTheme` 响应：不写 `site.active_theme`，不影响其他访客，主题配置使用主题包默认值。预览地址返回 `Cache-Control: no-store`，不会污染站点缓存。
+
 ## 令牌位置
 
 主题令牌由 `/api/site` 下发并经 `AppContext` 写入根元素；`webui/src/index.css` 提供无主题时的默认令牌与安全回退：

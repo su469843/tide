@@ -193,13 +193,31 @@ func activeThemeID(db *gorm.DB) string {
 }
 
 func readActiveTheme(db *gorm.DB) map[string]any {
-	id := activeThemeID(db)
+	return readThemeByID(db, activeThemeID(db))
+}
+
+// readThemePreview 返回指定主题的只读预览，不修改全站 active_theme。
+// 预览配置使用主题包默认值，避免把生产主题配置带到演示地址。
+func readThemePreview(db *gorm.DB, id string) map[string]any {
+	definition, found := themeRegistry.Lookup(id)
+	if !found || definition.Source != themeRegistry.SourceExternal {
+		return nil
+	}
+	return themeDefinitionJSON(db, definition, nil)
+}
+
+func readThemeByID(db *gorm.DB, id string) map[string]any {
 	definition := themeRegistry.Resolve(id)
+	return themeDefinitionJSON(db, definition, readThemeConfigs(db)[id])
+}
+
+func themeDefinitionJSON(db *gorm.DB, definition themeRegistry.Definition, stored map[string]any) map[string]any {
+	id := definition.ID
 	out := map[string]any{
 		"id": id, "name": definition.Name, "description": definition.Description,
 		"source": definition.Source, "version": definition.Version, "author": definition.Author,
 		"light": definition.Light, "dark": definition.Dark,
-		"config":    themeRegistry.Config(id, readThemeConfigs(db)[id]),
+		"config":    themeRegistry.Config(id, stored),
 		"clientUrl": definition.ClientURL,
 	}
 	if definition.CSS != "" {

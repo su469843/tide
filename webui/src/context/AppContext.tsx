@@ -28,8 +28,9 @@ function applyDark(dark: boolean) {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const isAdmin = pathname.startsWith("/admin")
+  const previewId = new URLSearchParams(search).get("theme") || ""
   const [site, setSite] = useState<SiteInfo | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
@@ -136,13 +137,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshSite = useCallback(async () => {
     try {
-      const data = await api<SiteInfo>("/site")
+      const data = await api<SiteInfo>(previewId ? `/site?theme=${encodeURIComponent(previewId)}` : "/site")
       setPermalinkMode(data?.permalink)
       setSite(data)
     } catch {
       /* ignore */
     }
-  }, [])
+  }, [previewId])
 
   const refreshUser = useCallback(async () => {
     try {
