@@ -492,15 +492,15 @@ export function DeveloperCenterPage() {
                 </span>
               )}
             </div>
-            <div className="mt-3 rounded-xl border border-border p-4">
+            <div className={developer ? "mt-3" : "mt-3 rounded-xl border border-border p-4"}>
               {!developer ? (
                 <DeveloperForm onDone={reload} />
               ) : developer.status === "pending" ? (
                 <StatusNote icon={<Clock3 className="size-4" />} title="认证审核中" description="官方会在审核完成后更新结果，请耐心等待。" />
               ) : developer.status === "approved" ? (
-                <div className="space-y-2">
-                  <StatusNote icon={<CheckCircle2 className="size-4" />} title={`已认证为 ${developer.displayName}`} description="你可以创建应用、提交新版本并跟踪审核。" />
-                  {developer.reviewNote && <p className="text-xs text-muted-foreground">审核说明：{developer.reviewNote}</p>}
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CheckCircle2 className="size-4 text-emerald-600" />
+                  <span>已认证为 {developer.displayName}，可发布应用与版本。</span>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -518,18 +518,20 @@ export function DeveloperCenterPage() {
           {developer?.status === "approved" && (
             <>
               <section>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="flex items-center gap-2 text-sm font-medium"><PackagePlus className="size-4" /> 发布新应用</h2>
-                  <span className="text-[11px] text-muted-foreground">首个版本随应用一并提交</span>
-                </div>
-                <div className="mt-3 rounded-xl border border-border p-4">
-                  <AppForm
-                    onDone={() => {
-                      toast.success("应用已提交审核")
-                      void reload()
-                    }}
-                  />
-                </div>
+                <details className="group rounded-xl border border-border">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                    <span className="flex items-center gap-2"><PackagePlus className="size-4" /> 发布新应用</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">点击展开</span>
+                  </summary>
+                  <div className="border-t border-border p-4">
+                    <AppForm
+                      onDone={() => {
+                        toast.success("应用已提交审核")
+                        void reload()
+                      }}
+                    />
+                  </div>
+                </details>
               </section>
 
               <section>
@@ -706,7 +708,7 @@ function AppForm({ onDone }: { onDone: () => void }) {
           <Input value={form.repoUrl} onChange={set("repoUrl")} placeholder="https://..." />
         </Field>
       </div>
-      <div className="rounded-xl border border-border bg-secondary/30 p-4">
+      <div className="border-t border-border pt-4">
         <p className="text-xs font-medium">首个版本</p>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <Field label="版本号">
@@ -764,7 +766,7 @@ function MyAppCard({ app, onChanged }: { app: AppCenterAppRecord; onChanged: () 
   }
 
   return (
-    <div className="rounded-xl border border-border p-4">
+    <div className="rounded-xl border border-border p-3.5 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
