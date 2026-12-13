@@ -1,6 +1,7 @@
 /* Wallflow：首页图片瀑布流无限加载。系统只提供 /api/topics 与挂载点。 */
 (() => {
   let observer = null
+  let waitObserver = null
   let sentinel = null
   let controller = null
   let loading = false
@@ -96,6 +97,23 @@
     unmount()
     if (ctx?.pathname !== "/") return
     const feed = document.querySelector(".image-feed")
+    if (!feed) {
+      // SPA 首屏数据晚于主题挂载：等图片容器出现再启动。
+      waitObserver = new MutationObserver(() => {
+        if (document.querySelector(".image-feed")) {
+          waitObserver?.disconnect()
+          waitObserver = null
+          mount(ctx)
+        }
+      })
+      waitObserver.observe(document.body, { childList: true, subtree: true })
+      return
+    }
+    setup(ctx)
+  }
+
+  function setup() {
+    const feed = document.querySelector(".image-feed")
     if (!feed) return
     page = Math.max(1, Number(new URLSearchParams(window.location.search).get("page") || 1) || 1)
     loaded = document.querySelectorAll(".image-card").length
@@ -120,6 +138,8 @@
   }
 
   function unmount() {
+    waitObserver?.disconnect()
+    waitObserver = null
     observer?.disconnect()
     observer = null
     controller?.abort()
