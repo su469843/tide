@@ -1,4 +1,6 @@
-/* Wallflow：首页图片瀑布流无限加载。系统只提供 /api/topics 与挂载点。 */
+/* Wallflow：首页图片瀑布流 + 无限加载。
+ * 插入算法：按列分配，新图只进最短列，不再让 CSS columns 整体重排。
+ */
 (() => {
   let observer = null
   let waitObserver = null
@@ -9,6 +11,8 @@
   let page = 1
   let total = 0
   let loaded = 0
+  let mountedPath = ""
+  let columnCount = 0
   const seen = new Set()
 
   const thumb = (url) => (url ? url + (url.includes("?") ? "&" : "?") + "w=720" : "")
@@ -56,6 +60,38 @@
     return a
   }
 
+  function readColumnCount(feed) {
+    const raw = getComputedStyle(feed).getPropertyValue("--wallflow-columns").trim()
+    const n = Number(raw)
+    if (Number.isFinite(n) && n >= 1) return Math.min(5, Math.max(1, Math.floor(n)))
+    return window.innerWidth < 640 ? 2 : 4
+  }
+
+  function buildColumns(feed) {
+    const cards = Array.from(feed.querySelectorAll(":scope > .image-card"))
+    const count = readColumnCount(feed)
+    if (count === columnCount && feed.querySelector(".wallflow-column")) return
+    columnCount = count
+    feed.classList.add("is-masonry")
+    feed.textContent = ""
+    const columns = []
+    for (let i = 0; i < count; i++) {
+      const col = document.createElement("div")
+      col.className = "wallflow-column"
+      feed.appendChild(col)
+      columns.push(col)
+    }
+    // 首屏按顺序轮转，避免等图片加载导致布局抖动。
+    cards.forEach((item, index) => columns[index % count].appendChild(item))
+  }
+
+  function shortestColumn(feed) {
+    const columns = Array.from(feed.querySelectorAll(":scope > .wallflow-column"))
+    if (!columns.length) return null
+    // 图片异步加载，offsetHeight 不可靠；按卡片数量分配，避免把新图堆到某一列。
+    return columns.reduce((best, col) => (col.children.length < best.children.length ? col : best), columns[0])
+  }
+
   async function loadMore() {
     if (loading || done) return
     const feed = document.querySelector(".image-feed")
@@ -76,7 +112,8 @@
         const id = String(topic.id)
         if (seen.has(id)) continue
         seen.add(id)
-        feed.appendChild(card(topic))
+        const target = shortestColumn(feed) || feed
+        target.appendChild(card(topic))
         appended++
       }
       loaded += appended
@@ -94,11 +131,14 @@
   }
 
   function mount(ctx) {
+    if (ctx?.pathname !== "/") {
+      unmount()
+      return
+    }
+    if (mountedPath === "/" && document.querySelector(".wallflow-column")) return
     unmount()
-    if (ctx?.pathname !== "/") return
     const feed = document.querySelector(".image-feed")
     if (!feed) {
-      // SPA 首屏数据晚于主题挂载：等图片容器出现再启动。
       waitObserver = new MutationObserver(() => {
         if (document.querySelector(".image-feed")) {
           waitObserver?.disconnect()
@@ -109,12 +149,7 @@
       waitObserver.observe(document.body, { childList: true, subtree: true })
       return
     }
-    setup(ctx)
-  }
-
-  function setup() {
-    const feed = document.querySelector(".image-feed")
-    if (!feed) return
+    mountedPath = "/"
     page = Math.max(1, Number(new URLSearchParams(window.location.search).get("page") || 1) || 1)
     loaded = document.querySelectorAll(".image-card").length
     seen.clear()
@@ -123,10 +158,13 @@
       if (id) seen.add(id)
     })
     done = false
+    buildColumns(feed)
+
     sentinel = document.createElement("div")
     sentinel.className = "wallflow-sentinel"
     sentinel.textContent = "继续下滑加载更多"
     feed.parentElement?.appendChild(sentinel)
+
     if (!("IntersectionObserver" in window)) return
     observer = new IntersectionObserver(
       (entries) => {
@@ -147,6 +185,17 @@
     sentinel?.remove()
     sentinel = null
     loading = false
+    mountedPath = ""
+    const feed = document.querySelector(".image-feed")
+    if (feed) {
+      const columns = feed.querySelectorAll(":scope > .wallflow-column")
+      columns.forEach((col) => {
+        while (col.firstChild) feed.insertBefore(col.firstChild, col)
+        col.remove()
+      })
+      feed.classList.remove("is-masonry")
+    }
+    columnCount = 0
   }
 
   window.TideTheme = { mount, unmount }
