@@ -9,6 +9,7 @@ func TestNavigationSlotNormalization(t *testing.T) {
 	}{
 		{`"quick"`, "quick"},
 		{`"more"`, "more"},
+		{`"home"`, "home"},
 		{`"none"`, "none"},
 		{`"header"`, "header"},
 		{`"unknown"`, "header"},

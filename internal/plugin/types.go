@@ -72,7 +72,8 @@ type Navigation struct {
 	Path     string `json:"path"`
 	Icon     string `json:"icon,omitempty"`
 	// Slot 控制入口出现的位置：header 顶部导航 + 悬浮菜单（默认，兼容旧插件），
-	// quick 只进悬浮菜单，more 只进「更多」聚合页，none 不显示。
+	// quick 只进悬浮菜单，more 只进「更多」聚合页，home 只做首页信息流顶部的
+	// 轻量入口卡，none 不显示。
 	Slot string `json:"slot,omitempty"`
 }
 
@@ -80,6 +81,7 @@ const (
 	NavSlotHeader = "header"
 	NavSlotQuick  = "quick"
 	NavSlotMore   = "more"
+	NavSlotHome   = "home"
 	NavSlotNone   = "none"
 )
 
@@ -90,6 +92,8 @@ func NormalizeNavSlot(slot string) string {
 		return NavSlotQuick
 	case NavSlotMore:
 		return NavSlotMore
+	case NavSlotHome:
+		return NavSlotHome
 	case NavSlotNone:
 		return NavSlotNone
 	default:

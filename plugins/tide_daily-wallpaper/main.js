@@ -405,7 +405,12 @@ function handle(req) {
     var day = trimStr(query.d);
     if (day && !validateDate(day)) return fail(400, "日期格式无效，应为 YYYY-MM-DD");
     var rec = day ? readRecord(day) : currentRecord(cfg);
-    if (!rec) return fail(502, "今日壁纸尚未就绪");
+    // 首次直接访问 /img 时可能还没有记录：当天允许主动拉一次再重试。
+    if (!rec && (!day || day === todayKey(cfg))) {
+      refresh(cfg, false);
+      rec = day ? readRecord(day) : currentRecord(cfg);
+    }
+    if (!rec) return fail(day ? 404 : 502, day ? "该日期没有归档" : "今日壁纸尚未就绪");
     recordOpen(cfg, "img");
     return { proxy: rec.cover };
   }

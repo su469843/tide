@@ -127,6 +127,66 @@ func TestRegistryCatalogNavigationAndPersistence(t *testing.T) {
 	}
 }
 
+func TestRegistryNavigationByHomeSlot(t *testing.T) {
+	registry, state := registryWithState()
+	homeA := testPlugin("home-a", true)
+	homeA.Definition.Navigation.Slot = plugin.NavSlotHome
+	homeB := testPlugin("home-b", true)
+	homeB.Definition.Navigation.Slot = plugin.NavSlotHome
+	header := testPlugin("header-c", true) // 未写 slot，默认 header
+	more := testPlugin("more-d", true)
+	more.Definition.Navigation.Slot = plugin.NavSlotMore
+	for _, p := range []plugin.Plugin{homeA, homeB, header, more} {
+		if err := registry.Register(p); err != nil {
+			t.Fatalf("Register(%q) error = %v", p.Definition.ID, err)
+		}
+	}
+
+	// home 槽只返回启用的插件；header/more 槽不应混进来。
+	state["home-a"] = true
+	state["home-b"] = true
+	state["more-d"] = true
+
+	home := registry.NavigationBySlot(plugin.NavSlotHome)
+	if len(home) != 2 || home[0].PluginID != "home-a" || home[1].PluginID != "home-b" {
+		t.Fatalf("home slot = %+v, want [home-a home-b]", home)
+	}
+	for _, nav := range home {
+		if nav.Slot != plugin.NavSlotHome {
+			t.Fatalf("home nav slot = %q, want home", nav.Slot)
+		}
+	}
+
+	// more 槽只返回 more-d，不混入 home。
+	if moreNav := registry.NavigationBySlot(plugin.NavSlotMore); len(moreNav) != 1 || moreNav[0].PluginID != "more-d" {
+		t.Fatalf("more slot = %+v, want [more-d]", moreNav)
+	}
+
+	// 禁用一个 home 插件后，home 槽只剩一个。
+	state["home-a"] = false
+	if home = registry.NavigationBySlot(plugin.NavSlotHome); len(home) != 1 || home[0].PluginID != "home-b" {
+		t.Fatalf("home slot after disable = %+v, want [home-b]", home)
+	}
+}
+
+func TestNormalizeNavSlotHomeAndUnknownFallback(t *testing.T) {
+	cases := map[string]string{
+		"home":    plugin.NavSlotHome,
+		" HOME ":  plugin.NavSlotHome,
+		"header":  plugin.NavSlotHeader,
+		"quick":   plugin.NavSlotQuick,
+		"more":    plugin.NavSlotMore,
+		"none":    plugin.NavSlotNone,
+		"unknown": plugin.NavSlotHeader,
+		"":        plugin.NavSlotHeader,
+	}
+	for raw, want := range cases {
+		if got := plugin.NormalizeNavSlot(raw); got != want {
+			t.Fatalf("NormalizeNavSlot(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
 func TestRegistrySystemPluginAlwaysEnabled(t *testing.T) {
 	registry, state := registryWithState()
 	p := testPlugin("system", true)

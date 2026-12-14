@@ -17,6 +17,7 @@ import (
 
 	"github.com/hk0/tide/internal/cache"
 	"github.com/hk0/tide/internal/config"
+	"github.com/hk0/tide/internal/plugin"
 	"github.com/hk0/tide/internal/store"
 )
 
@@ -279,5 +280,64 @@ func TestSiteInfoIgnoresStaleVersionCache(t *testing.T) {
 	}
 	if body.Data.Name == "stale-cache" {
 		t.Fatalf("stale cache should not be served after upgrade")
+	}
+}
+
+// TestSiteInfoPluginHomeSlot 校验 /api/site 的 pluginHome 只返回 slot=home 的
+// 启用插件导航，且不混入 header 槽的存量入口。
+func TestSiteInfoPluginHomeSlot(t *testing.T) {
+	server, _, _ := newTestServer(t)
+
+	register := func(id, label, path, slot string) {
+		t.Helper()
+		if err := server.plugins.Register(plugin.Plugin{
+			Definition: plugin.Definition{
+				ID:       id,
+				Name:     label,
+				Version:  "1.0.0",
+				Official: true,
+				Defaults: plugin.Config{},
+				Navigation: &plugin.Navigation{
+					Label: label,
+					Path:  path,
+					Slot:  slot,
+				},
+			},
+		}); err != nil {
+			t.Fatalf("register %s: %v", id, err)
+		}
+		if err := server.plugins.SetEnabled(id, true); err != nil {
+			t.Fatalf("enable %s: %v", id, err)
+		}
+	}
+	register("home-one", "首页入口一", "/apps/home-one", plugin.NavSlotHome)
+	register("home-two", "首页入口二", "/apps/home-two", plugin.NavSlotHome)
+	register("head-one", "顶部入口", "/apps/head-one", "")
+
+	w := httptest.NewRecorder()
+	server.siteInfo(w, httptest.NewRequest("GET", "/api/site", nil))
+	var body struct {
+		Data struct {
+			PluginHome []struct {
+				PluginID string `json:"pluginId"`
+				Label    string `json:"label"`
+				Path     string `json:"path"`
+				Slot     string `json:"slot"`
+			} `json:"pluginHome"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(body.Data.PluginHome) != 2 {
+		t.Fatalf("pluginHome = %+v, want 2 entries", body.Data.PluginHome)
+	}
+	if body.Data.PluginHome[0].PluginID != "home-one" || body.Data.PluginHome[1].PluginID != "home-two" {
+		t.Fatalf("pluginHome order = %+v, want [home-one home-two]", body.Data.PluginHome)
+	}
+	for _, nav := range body.Data.PluginHome {
+		if nav.Slot != plugin.NavSlotHome {
+			t.Fatalf("pluginHome slot = %q, want home", nav.Slot)
+		}
 	}
 }

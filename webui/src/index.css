@@ -160,6 +160,8 @@
   /* 保留全幅背景图，只把图片边缘柔化，不露出硬角 */
   .feed-immersive-bg {
     z-index: 0;
+    bottom: 12px;
+    height: calc(100% - 12px);
     opacity: 0.55;
     -webkit-mask-image: radial-gradient(ellipse 135% 125% at 100% 50%, #000 42%, transparent 100%);
     mask-image: radial-gradient(ellipse 135% 125% at 100% 50%, #000 42%, transparent 100%);

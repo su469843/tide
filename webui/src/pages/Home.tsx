@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Hash } from "lucide-react"
+import { Hash, Sparkles } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { api, isAbortError } from "@/lib/api"
 import type { Category, Paged, Topic } from "@/lib/types"
@@ -126,6 +126,8 @@ export function HomePage() {
   }
 
   const activeCat = categories.find((c) => c.slug === category)
+  // 首页入口卡：只做展示，最多 3 个，不写死任何插件 id。
+  const homeEntries = (site?.pluginHome || []).slice(0, 3)
 
   const tabClass = (on: boolean) =>
     cn(
@@ -206,6 +208,29 @@ export function HomePage() {
           >
             <Hash className="size-3.5" /> 标签
           </Link>
+        </div>
+      )}
+
+      {homeEntries.length > 0 && (
+        <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+          {homeEntries.map((item) => (
+            <Link
+              key={item.pluginId}
+              to={item.path}
+              className="group inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+            >
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-secondary/60 text-muted-foreground transition-colors group-hover:text-foreground">
+                {/^https?:\/\//.test(item.icon || "") ? (
+                  <img src={item.icon} alt="" className="size-3.5 object-contain" />
+                ) : item.icon ? (
+                  <span className="text-[12px] leading-none">{item.icon}</span>
+                ) : (
+                  <Sparkles className="size-3" strokeWidth={1.8} />
+                )}
+              </span>
+              <span className="font-medium text-foreground">{item.label}</span>
+            </Link>
+          ))}
         </div>
       )}
 

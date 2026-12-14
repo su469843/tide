@@ -182,7 +182,7 @@ export interface PluginNavigation {
   label: string
   path: string
   icon?: string
-  slot?: "header" | "quick" | "more" | "none"
+  slot?: "header" | "quick" | "more" | "home" | "none"
 }
 
 export interface OfficialApp {
@@ -310,6 +310,7 @@ export interface SiteInfo {
   pluginNav?: PluginNavigation[]
   pluginQuick?: PluginNavigation[]
   pluginMore?: PluginNavigation[]
+  pluginHome?: PluginNavigation[]
   profilePanels?: PluginPanel[]
   plugins?: string[]
   uploads?: UploadSettings

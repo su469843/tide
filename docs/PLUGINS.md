@@ -190,11 +190,14 @@ function onHook(name, payloadJSON) {
 | `header`（默认） | 顶部导航 + 手机悬浮菜单，兼容未写 slot 的存量插件 |
 | `quick` | 只进手机悬浮菜单 |
 | `more` | 只进 `/more`「更多」聚合页 |
+| `home` | 首页信息流顶部的轻量入口卡（分类 tabs 之下、列表之上），最多展示 3 个 |
 | `none` | 不显示入口，页面仍可用 `/p/<id>` 直达 |
+
+`home` 只做入口展示，不新增页面能力，页面本身仍由插件自己的路由提供；它不占用顶部导航和悬浮菜单，适合「想在首页露头、又不想挤 tab」的场景。首页最多渲染 3 个 `home` 入口，超出部分按插件 ID 顺序截断，前端不做分页。
 
 建议第三方插件用 `more`：极简主题的顶部 tab 位置有限，聚合到「更多」比每个插件占一个 tab 更可持续；只有官方或用户明确要高频访问的插件才用 `header`。
 
-`GET /api/site` 对应字段：`pluginNav`（header）、`pluginQuick`（header + quick，给悬浮菜单）、`pluginMore`（more）。
+`GET /api/site` 对应字段：`pluginNav`（header）、`pluginQuick`（header + quick，给悬浮菜单）、`pluginMore`（more）、`pluginHome`（home）。
 
 ## 个人主页面板
 
