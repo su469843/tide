@@ -1,8 +1,8 @@
 {
   "id": "tide_daily-wallpaper",
   "name": "每日壁纸",
-  "version": "1.0.0",
-  "description": "按站点自己的壁纸 API 每日选一张图，提供同源图片代理、历史归档与打开计数；不改内核，任意主题可用。",
+  "version": "2.0.2",
+  "description": "取 Bing 每日壁纸，提供同源图片代理、历史归档与打开计数；不改内核，任意主题可用。",
   "entry": "main.js",
   "permissions": [
     "config.read",
