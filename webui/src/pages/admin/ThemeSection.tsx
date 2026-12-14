@@ -263,8 +263,14 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
             },
             {
               key: "right" as const,
-              title: "沉浸封面",
-              desc: "有图主题用封面做背景，不挤压正文。",
+              title: "右侧小图",
+              desc: "右侧 72px 小缩略图，保持列表节奏。",
+              icon: Image,
+            },
+            {
+              key: "aura" as const,
+              title: "氛围边缘",
+              desc: "只留一条柔和的封面色边；桌面悬停浮出预览，手机不展开。",
               icon: Image,
             },
           ].map((opt) => {

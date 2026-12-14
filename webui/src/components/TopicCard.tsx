@@ -26,6 +26,7 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
     .trim()
   const showCover = feedImages !== "none"
   const smallThumb = feedImages === "right"
+  const aura = feedImages === "aura"
   const cover = showCover ? topic.cover : ""
   return (
     <Link
@@ -34,9 +35,11 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
       className={cn(
         "feed-card feed-item group relative block overflow-hidden py-5",
         cover
-          ? smallThumb
-            ? "feed-thumb min-h-[104px] rounded-[var(--radius)] py-4"
-            : "feed-immersive min-h-[132px] rounded-[var(--radius)] py-5 sm:min-h-[148px]"
+          ? aura
+            ? "feed-aura-card py-5"
+            : smallThumb
+              ? "feed-thumb min-h-[104px] rounded-[var(--radius)] py-4"
+              : "feed-immersive min-h-[132px] rounded-[var(--radius)] py-5 sm:min-h-[148px]"
           : "px-1 sm:px-2",
         typeof index === "number" && "sm:grid sm:grid-cols-[30px_minmax(0,1fr)] sm:gap-4",
       )}
@@ -52,19 +55,23 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
           {String(index).padStart(2, "0")}
         </span>
       )}
-      {cover && (
-        <>
+      {cover && (aura ? (
+        <span aria-hidden className="feed-aura">
+          <img src={thumbUrl(cover, 640)} alt="" loading="lazy" decoding="async" className="feed-aura-strip" />
+          <img src={thumbUrl(cover, 640)} alt="" loading="lazy" decoding="async" className="feed-aura-preview" />
+        </span>
+      ) : (
+        <span aria-hidden className="feed-immersive-thumb">
           <img
             src={thumbUrl(cover, 640)}
             alt=""
             loading="lazy"
             decoding="async"
-            aria-hidden
             className="feed-immersive-bg pointer-events-none object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
           />
-          <span aria-hidden className="feed-immersive-mask pointer-events-none absolute inset-0" />
-        </>
-      )}
+          <span className="feed-immersive-mask pointer-events-none absolute inset-0" />
+        </span>
+      ))}
       <div className={cn("relative z-10 min-w-0", cover && "px-4 sm:px-5")}>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <CategoryBadge category={topic.category} linked={false} />

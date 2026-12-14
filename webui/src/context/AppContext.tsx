@@ -19,7 +19,7 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null)
 
-type FeedImages = "none" | "right"
+type FeedImages = "none" | "right" | "aura" | "aura"
 
 const FeedImagesContext = createContext<FeedImages>("right")
 

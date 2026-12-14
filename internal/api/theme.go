@@ -56,7 +56,7 @@ func readTheme(db *gorm.DB) themeSettings {
 		}
 	}
 	switch store.GetSetting(db, "theme.feed_images", "none") {
-	case "none", "right":
+	case "none", "right", "aura":
 		out.FeedImages = store.GetSetting(db, "theme.feed_images", "none")
 	}
 	switch store.GetSetting(db, "theme.fab_layout", "vertical") {
@@ -127,7 +127,7 @@ func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "无效的悬浮菜单展开方向")
 		return
 	}
-	if req.FeedImages != "none" && req.FeedImages != "right" {
+	if req.FeedImages != "none" && req.FeedImages != "right" && req.FeedImages != "aura" {
 		fail(w, http.StatusBadRequest, "无效的信息流配图模式")
 		return
 	}
