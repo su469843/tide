@@ -24,7 +24,9 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
     .replace(/[#>*`_\-\[\]\(\)]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-  const cover = feedImages === "none" ? "" : topic.cover
+  const showCover = feedImages !== "none"
+  const smallThumb = feedImages === "right"
+  const cover = showCover ? topic.cover : ""
   return (
     <Link
       to={topicPath(topic.id)}
@@ -32,7 +34,9 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
       className={cn(
         "feed-card feed-item group relative block overflow-hidden py-5",
         cover
-          ? "feed-immersive min-h-[132px] rounded-[var(--radius)] py-5 sm:min-h-[148px]"
+          ? smallThumb
+            ? "feed-thumb min-h-[104px] rounded-[var(--radius)] py-4"
+            : "feed-immersive min-h-[132px] rounded-[var(--radius)] py-5 sm:min-h-[148px]"
           : "px-1 sm:px-2",
         typeof index === "number" && "sm:grid sm:grid-cols-[30px_minmax(0,1fr)] sm:gap-4",
       )}

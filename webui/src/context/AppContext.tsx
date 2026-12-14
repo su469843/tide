@@ -241,7 +241,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [site, user, loading, dark, toggleDark, refreshSite, refreshUser, setUser],
   )
 
-  const feedImages = site?.theme?.feedImages ?? "right"
+  const feedImages = site?.theme?.feedImages ?? "none"
 
   return (
     <AppContext.Provider value={value}>

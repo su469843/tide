@@ -56,6 +56,7 @@ export function HomePage() {
   const [data, setData] = useState<Paged<Topic>>({ items: [], total: 0 })
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
+  const [moreOpen, setMoreOpen] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -202,35 +203,35 @@ export function HomePage() {
               {c.name}
             </button>
           ))}
+          {homeEntries.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={moreOpen}
+                className={cn(tabClass(false), "gap-1")}
+              >
+                更多
+                <Sparkles className="size-3.5" />
+              </button>
+              {moreOpen &&
+                homeEntries.map((item) => (
+                  <Link
+                    key={item.pluginId}
+                    to={item.path}
+                    className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border px-2.5 text-[12px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+            </>
+          )}
           <Link
             to="/tags"
             className="ml-auto hidden h-9 items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
           >
             <Hash className="size-3.5" /> 标签
           </Link>
-        </div>
-      )}
-
-      {homeEntries.length > 0 && (
-        <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-          {homeEntries.map((item) => (
-            <Link
-              key={item.pluginId}
-              to={item.path}
-              className="group inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
-            >
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-secondary/60 text-muted-foreground transition-colors group-hover:text-foreground">
-                {/^https?:\/\//.test(item.icon || "") ? (
-                  <img src={item.icon} alt="" className="size-3.5 object-contain" />
-                ) : item.icon ? (
-                  <span className="text-[12px] leading-none">{item.icon}</span>
-                ) : (
-                  <Sparkles className="size-3" strokeWidth={1.8} />
-                )}
-              </span>
-              <span className="font-medium text-foreground">{item.label}</span>
-            </Link>
-          ))}
         </div>
       )}
 

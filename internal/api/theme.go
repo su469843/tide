@@ -35,7 +35,7 @@ func defaultTheme() themeSettings {
 	return themeSettings{
 		FabItems:       append([]string{}, fabAllowed...),
 		FabLayout:      "vertical",
-		FeedImages:     "right",
+		FeedImages:     "none",
 		DarkTransition: true,
 		ExternalLink:   true,
 	}
@@ -55,9 +55,9 @@ func readTheme(db *gorm.DB) themeSettings {
 			}
 		}
 	}
-	switch store.GetSetting(db, "theme.feed_images", "right") {
+	switch store.GetSetting(db, "theme.feed_images", "none") {
 	case "none", "right":
-		out.FeedImages = store.GetSetting(db, "theme.feed_images", "right")
+		out.FeedImages = store.GetSetting(db, "theme.feed_images", "none")
 	}
 	switch store.GetSetting(db, "theme.fab_layout", "vertical") {
 	case "vertical", "horizontal":
