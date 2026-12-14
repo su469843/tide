@@ -49,16 +49,17 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
         </span>
       )}
       {cover && (
-        <span aria-hidden className="feed-immersive-thumb">
+        <>
           <img
             src={thumbUrl(cover, 640)}
             alt=""
             loading="lazy"
             decoding="async"
-            className="feed-immersive-bg pointer-events-none size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+            aria-hidden
+            className="feed-immersive-bg pointer-events-none absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
           />
-          <span className="feed-immersive-mask pointer-events-none absolute inset-0" />
-        </span>
+          <span aria-hidden className="feed-immersive-mask pointer-events-none absolute inset-0" />
+        </>
       )}
       <div className={cn("relative z-10 min-w-0", cover && "px-4 sm:px-5")}>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">

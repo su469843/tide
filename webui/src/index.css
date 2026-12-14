@@ -152,46 +152,27 @@
   }
 
   .feed-immersive {
-    min-height: 156px;
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-border) 70%, transparent);
+    isolation: isolate;
   }
-  /* 缩略图：右侧柔和淡出，不露硬边与圆角 */
-  .feed-immersive-thumb {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 0;
-    width: 44%;
-    overflow: hidden;
-    border-radius: 0;
-    box-shadow: none;
-    opacity: 0.88;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 88%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 88%, transparent 100%);
+  .feed-immersive:hover {
+    background: transparent;
   }
+  /* 保留全幅背景图，只把图片边缘柔化，不露出硬角 */
   .feed-immersive-bg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    opacity: 1;
-    object-position: center;
-    filter: saturate(0.92) contrast(0.98);
+    z-index: 0;
+    opacity: 0.55;
+    -webkit-mask-image: radial-gradient(ellipse 135% 125% at 100% 50%, #000 42%, transparent 100%);
+    mask-image: radial-gradient(ellipse 135% 125% at 100% 50%, #000 42%, transparent 100%);
   }
   .feed-immersive-mask {
-    background: linear-gradient(90deg, var(--color-background) 0%, color-mix(in oklab, var(--color-background) 55%, transparent) 22%, transparent 52%);
-  }
-  .feed-immersive > div {
-    padding-right: 46%;
-  }
-  @media (max-width: 640px) {
-    .feed-immersive-thumb {
-      width: 40%;
-      opacity: 0.82;
-    }
-    .feed-immersive > div {
-      padding-right: 42%;
-    }
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      var(--color-background) 0%,
+      color-mix(in oklab, var(--color-background) 92%, transparent) 48%,
+      color-mix(in oklab, var(--color-background) 42%, transparent) 78%,
+      color-mix(in oklab, var(--color-background) 6%, transparent) 100%
+    );
   }
 
   .markdown-body {
