@@ -1,6 +1,6 @@
 services:
   tide:
-    image: docker.io/xkd/tide:0.40.4
+    image: docker.io/xkd/tide:0.40.5
     # Build locally instead of pulling:
     # build: .
     container_name: tide
