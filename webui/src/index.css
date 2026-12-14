@@ -159,6 +159,11 @@
   }
   /* 保留全幅背景图，只把图片边缘柔化，不露出硬角 */
   .feed-immersive-bg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
     z-index: 0;
     bottom: 12px;
     height: calc(100% - 12px);
