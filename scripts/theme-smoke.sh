@@ -46,6 +46,23 @@ const fail = (msg) => { console.error("FAIL " + msg); process.exit(1) }
   await page.screenshot({ path: `${out}/home.png` })
 
   const before = await page.$$eval(".wallflow-feed .image-card", (els) => els.length)
+  // 筛选必须无刷新：页面标记仍在，URL 变化，卡片重建。
+  await page.evaluate(() => { window.__smokeMarker = 1 })
+  const chip = await page.$(".wallflow-chip[data-tag='横屏']")
+  if (chip) {
+    await chip.click()
+    await page.waitForTimeout(1500)
+    const marker = await page.evaluate(() => window.__smokeMarker)
+    const search = await page.evaluate(() => location.search)
+    if (marker !== 1) fail("筛选触发了整页刷新")
+    if (!search.includes("tag=")) fail("筛选未写入 URL")
+    const filtered = await page.$$eval(".wallflow-feed .image-card", (els) => els.length)
+    if (filtered === 0) fail("筛选后没有卡片")
+    const reset = await page.$(".wallflow-chip[data-tag='']")
+    await reset?.click()
+    await page.waitForTimeout(1200)
+  }
+
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await page.waitForTimeout(2000)
   const after = await page.$$eval(".wallflow-feed .image-card", (els) => els.length)

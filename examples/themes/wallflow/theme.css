@@ -1153,3 +1153,17 @@ html[data-theme="wallflow"] .wallflow-feed .wallflow-column {
 html[data-theme="wallflow"] .wallflow-source {
   display: none !important;
 }
+
+/* 0.19.0：筛选无刷新与追加稳定 */
+html[data-theme="wallflow"] .wallflow-feed {
+  transition: opacity 140ms ease;
+}
+
+html[data-theme="wallflow"] body.wallflow-filtering .wallflow-feed {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+html[data-theme="wallflow"] .wallflow-column {
+  contain: layout paint;
+}

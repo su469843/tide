@@ -24,6 +24,9 @@
   let cloneFeed = null
   let searchSnapshot = ""
   let resizeHandler = null
+  let filterBusy = false
+  let filterAbort = null
+  let popHandler = null
   let themeConfig = {}
   const seen = new Set()
 
@@ -278,17 +281,33 @@
       total = Number(data.total || total)
       page = next
       let appended = 0
+      const columns = Array.from(feed.querySelectorAll(":scope > .wallflow-column"))
+      const groups = new Map()
+      const counts = new Map(columns.map((col) => [col, col.children.length]))
       for (const topic of items) {
         const id = String(topic.id)
         if (seen.has(id)) continue
         seen.add(id)
-        const target = shortestColumn(feed) || feed
         const node = card(topic)
         applyCardDisplay(node, themeConfig)
         bindHoverInfo(node)
-        target.appendChild(node)
+        ensureQuickDownload(node)
+        // 选当前卡片数最少的列，先记账再统一插入。
+        let target = columns[0] || feed
+        for (const col of columns) {
+          if ((counts.get(col) || 0) < (counts.get(target) || 0)) target = col
+        }
+        counts.set(target, (counts.get(target) || 0) + 1)
+        if (!groups.has(target)) groups.set(target, [])
+        groups.get(target).push(node)
         appended++
       }
+      // 每列一次性插入，减少追加时的整页重排与闪烁。
+      groups.forEach((nodes, col) => {
+        const fragment = document.createDocumentFragment()
+        nodes.forEach((node) => fragment.appendChild(node))
+        col.appendChild(fragment)
+      })
       loaded += appended
       hidePager()
       prepareAllImages(feed)
@@ -981,6 +1000,92 @@
     if (main) main.style.display = ""
   }
 
+  function syncFilterUI() {
+    const qs = new URLSearchParams(window.location.search)
+    const sort = qs.get("sort") || "latest"
+    const tag = qs.get("tag") || ""
+    document.querySelectorAll(".wallflow-sort-button").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.sort === sort)
+    })
+    document.querySelectorAll(".wallflow-chip").forEach((chip) => {
+      chip.classList.toggle("is-active", (chip.dataset.tag || "") === tag)
+    })
+  }
+
+  function resetFeed(items) {
+    const source = document.querySelector(".image-feed")
+    if (!source) return
+    const count = readColumnCount(source)
+    columnCount = count
+    cloneFeed?.remove()
+    source.style.display = "none"
+    source.classList.add("wallflow-source")
+    const feed = document.createElement("div")
+    feed.className = "wallflow-feed is-masonry"
+    feed.style.setProperty("--wallflow-columns", String(count))
+    source.parentElement.insertBefore(feed, source.nextSibling)
+    cloneFeed = feed
+    const columns = []
+    for (let i = 0; i < count; i++) {
+      const col = document.createElement("div")
+      col.className = "wallflow-column"
+      feed.appendChild(col)
+      columns.push(col)
+    }
+    items.forEach((topic, index) => {
+      const node = card(topic)
+      applyCardDisplay(node, themeConfig)
+      bindHoverInfo(node)
+      ensureQuickDownload(node)
+      columns[index % count].appendChild(node)
+    })
+    prepareAllImages(feed)
+  }
+
+  async function applyFeedFilter({ sort, tag, push = true }) {
+    const url = new URL(window.location.href)
+    if (sort !== undefined) {
+      if (sort) url.searchParams.set("sort", sort)
+      else url.searchParams.delete("sort")
+    }
+    if (tag !== undefined) {
+      if (tag) url.searchParams.set("tag", tag)
+      else url.searchParams.delete("tag")
+    }
+    url.searchParams.delete("page")
+    if (push) {
+      history.pushState({ ...(history.state || {}) }, "", url.toString())
+    }
+    syncFilterUI()
+    filterAbort?.abort()
+    filterAbort = new AbortController()
+    filterBusy = true
+    const feed = activeFeed()
+    feed?.classList.add("is-filtering")
+    try {
+      const res = await fetch(`/api/topics?${params(1)}`, { credentials: "same-origin", signal: filterAbort.signal })
+      if (!res.ok) throw new Error("filter failed")
+      const data = (await res.json()).data || {}
+      const items = data.items || []
+      page = 1
+      total = Number(data.total || items.length)
+      loaded = items.length
+      done = items.length < 15 || loaded >= total
+      seen.clear()
+      items.forEach((topic) => seen.add(String(topic.id)))
+      resetFeed(items)
+      sentinel?.classList.toggle("is-done", done)
+      if (sentinel) sentinel.textContent = done ? "已经到底了" : "继续下滑加载更多"
+      feed?.classList.remove("is-filtering")
+      const target = document.querySelector(".wallflow-feed")
+      target?.scrollIntoView({ block: "start", behavior: "smooth" })
+    } catch (err) {
+      if (err.name !== "AbortError") notice("筛选加载失败，请重试")
+    } finally {
+      filterBusy = false
+    }
+  }
+
   function ensureHomeTools() {
     const feed = document.querySelector(".image-feed")
     if (!feed || feed.parentElement.querySelector(".wallflow-home-tools")) return
@@ -990,12 +1095,8 @@
     ;[["latest", "最新"], ["hot", "热门"]].forEach(([key, label]) => {
       const btn = el("button", `wallflow-sort-button${current === key ? " is-active" : ""}`, label)
       btn.type = "button"
-      btn.addEventListener("click", () => {
-        const url = new URL(window.location.href)
-        url.searchParams.set("sort", key)
-        url.searchParams.delete("page")
-        window.location.href = url.toString()
-      })
+      btn.dataset.sort = key
+      btn.addEventListener("click", () => void applyFeedFilter({ sort: key }))
       sort.appendChild(btn)
     })
     const chipRow = el("div", "wallflow-chips")
@@ -1005,15 +1106,10 @@
       const makeChip = (slug, label, count) => {
         const chip = el("button", `wallflow-chip${activeTag === slug ? " is-active" : ""}`)
         chip.type = "button"
+        chip.dataset.tag = slug
         chip.appendChild(el("span", "", label))
         if (count) chip.appendChild(el("span", "wallflow-chip-count", String(count)))
-        chip.addEventListener("click", () => {
-          const url = new URL(window.location.href)
-          if (slug) url.searchParams.set("tag", slug)
-          else url.searchParams.delete("tag")
-          url.searchParams.delete("page")
-          window.location.href = url.toString()
-        })
+        chip.addEventListener("click", () => void applyFeedFilter({ tag: slug }))
         return chip
       }
       chipRow.appendChild(makeChip("", "全部", 0))
@@ -1178,6 +1274,13 @@
       window.removeEventListener("resize", resizeHandler)
       resizeHandler = null
     }
+    if (popHandler) {
+      window.removeEventListener("popstate", popHandler)
+      popHandler = null
+    }
+    filterAbort?.abort()
+    filterAbort = null
+    filterBusy = false
     observer?.disconnect()
     observer = null
     controller?.abort()
