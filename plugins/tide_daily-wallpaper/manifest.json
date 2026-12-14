@@ -1,0 +1,32 @@
+{
+  "id": "tide_daily-wallpaper",
+  "name": "每日壁纸",
+  "version": "1.0.0",
+  "description": "按站点自己的壁纸 API 每日选一张图，提供同源图片代理、历史归档与打开计数；不改内核，任意主题可用。",
+  "entry": "main.js",
+  "permissions": [
+    "config.read",
+    "config.write",
+    "kv",
+    "http.request",
+    "http.proxy",
+    "user.read"
+  ],
+  "limits": {
+    "timeoutMs": 12000,
+    "maxRequestBytes": 65536,
+    "maxResponseBytes": 262144,
+    "concurrency": 8
+  },
+  "schedule": {
+    "everyMinutes": 60
+  },
+  "navigation": {
+    "label": "每日壁纸",
+    "path": "/p/tide_daily-wallpaper",
+    "slot": "more"
+  },
+  "panels": [
+    "profile"
+  ]
+}
