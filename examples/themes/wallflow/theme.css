@@ -1167,3 +1167,20 @@ html[data-theme="wallflow"] body.wallflow-filtering .wallflow-feed {
 html[data-theme="wallflow"] .wallflow-column {
   contain: layout paint;
 }
+
+/* 0.20.0：放大后原生滚动与双指缩放 */
+html[data-theme="wallflow"] .wallpaper-lightbox-stage.is-zoomed {
+  place-items: start;
+  touch-action: none;
+  cursor: grab;
+}
+
+html[data-theme="wallflow"] .wallpaper-lightbox-stage.is-zoomed:active {
+  cursor: grabbing;
+}
+
+/* 去掉固定占位，避免竖横混排时滚动位置跳动 */
+html[data-theme="wallflow"] .image-card {
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+}

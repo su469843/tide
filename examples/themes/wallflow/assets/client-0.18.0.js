@@ -57,8 +57,19 @@
     root.querySelectorAll("img.image-card-cover").forEach(prepareImage)
   }
 
-  function params(nextPage) {
+  function homeSearch() {
     const qs = new URLSearchParams(window.location.search)
+    // 筛选放 hash，避免触发 React 首页按 query 重新加载。
+    const hash = window.location.hash.replace(/^#/, "")
+    if (hash) {
+      const extra = new URLSearchParams(hash)
+      extra.forEach((value, key) => qs.set(key, value))
+    }
+    return qs
+  }
+
+  function params(nextPage) {
+    const qs = homeSearch()
     qs.set("page", String(nextPage))
     qs.set("size", "15")
     // 预览参数不参与数据请求，避免污染缓存与筛选。
@@ -409,7 +420,20 @@
   function setLightboxZoom(next) {
     lightboxZoom = Math.min(3, Math.max(0.5, next))
     const image = lightbox?.querySelector(".wallpaper-lightbox-image")
-    if (image) image.style.transform = `scale(${lightboxZoom})`
+    if (image) {
+      // 用真实尺寸放大，让舞台可以原生滚动/拖拽，而不是只做 transform。
+      if (lightboxZoom <= 1) {
+        image.style.width = ""
+        image.style.maxWidth = ""
+        image.style.maxHeight = ""
+        image.style.transform = ""
+      } else {
+        image.style.width = `${lightboxZoom * 100}%`
+        image.style.maxWidth = "none"
+        image.style.maxHeight = "none"
+        image.style.transform = ""
+      }
+    }
     const value = lightbox?.querySelector(".wallpaper-lightbox-zoom")
     if (value) value.textContent = `${Math.round(lightboxZoom * 100)}%`
     const stage = lightbox?.querySelector(".wallpaper-lightbox-stage")
@@ -494,11 +518,42 @@
     stage.appendChild(image)
     let touchX = 0
     let touchY = 0
+    let pinchDistance = 0
+    let pinchZoom = 1
+    let startScrollLeft = 0
+    let startScrollTop = 0
+    const distance = (touches) => Math.hypot(
+      (touches[0]?.clientX || 0) - (touches[1]?.clientX || 0),
+      (touches[0]?.clientY || 0) - (touches[1]?.clientY || 0),
+    )
     stage.addEventListener("touchstart", (event) => {
+      if (event.touches.length === 2) {
+        pinchDistance = distance(event.touches)
+        pinchZoom = lightboxZoom
+        return
+      }
       touchX = event.changedTouches[0]?.clientX || 0
       touchY = event.changedTouches[0]?.clientY || 0
+      startScrollLeft = stage.scrollLeft
+      startScrollTop = stage.scrollTop
     }, { passive: true })
+    stage.addEventListener("touchmove", (event) => {
+      if (event.touches.length === 2) {
+        if (!pinchDistance) return
+        event.preventDefault()
+        setLightboxZoom(pinchZoom * (distance(event.touches) / pinchDistance))
+        return
+      }
+      if (lightboxZoom <= 1 || event.touches.length !== 1) return
+      // 放大后用单指拖动画布，相当于原生滚动。
+      event.preventDefault()
+      const touch = event.touches[0]
+      stage.scrollLeft = startScrollLeft - (touch.clientX - touchX)
+      stage.scrollTop = startScrollTop - (touch.clientY - touchY)
+    }, { passive: false })
     stage.addEventListener("touchend", (event) => {
+      if (event.touches.length < 2) pinchDistance = 0
+      if (lightboxZoom > 1) return
       const dx = (event.changedTouches[0]?.clientX || 0) - touchX
       const dy = (event.changedTouches[0]?.clientY || 0) - touchY
       // 仅在明显横向滑动时翻页，避免纵向滚动误触。
@@ -793,10 +848,45 @@
     renderComments()
   }
 
+  function buildNoticeDetail(topic, main, message, actionLabel, actionHref) {
+    detailRoot = el("div", "wallpaper-detail")
+    const panel = el("aside", "wallpaper-panel is-notice")
+    panel.appendChild(el("span", "wallpaper-panel-cat", topic.category?.name || "壁纸"))
+    panel.appendChild(el("h1", "wallpaper-panel-title", topic.title || "壁纸"))
+    const author = topic.user?.nickname || topic.user?.username || "匿名"
+    panel.appendChild(el("p", "wallpaper-panel-author", `作者：${author}`))
+    panel.appendChild(el("p", "wallpaper-notice-text", message))
+    if (actionLabel && actionHref) {
+      const action = el("a", "wallpaper-download", actionLabel)
+      action.href = actionHref
+      panel.appendChild(action)
+    }
+    const back = el("a", "wallpaper-back", "返回壁纸首页")
+    back.href = "/"
+    panel.appendChild(back)
+    detailRoot.appendChild(panel)
+    main.style.display = "none"
+    main.parentElement.appendChild(detailRoot)
+  }
+
+  function gatedMessage(topic) {
+    if (topic.visibility === "reply") return "该壁纸需要回复后查看，请前往原帖回复后再回来。"
+    if (topic.payCoins > 0 && !topic.unlocked) return `该壁纸需要 ${topic.payCoins} 金币解锁，请前往原帖处理。`
+    return "该壁纸需要登录后查看，请登录后再回来。"
+  }
+
   async function buildDetail(topic) {
     const image = topic.cover || firstImage(topic.rawBody)
     const main = document.querySelector("main > div")
-    if (!main || !image) return
+    if (!main) return
+    if (topic.gated) {
+      buildNoticeDetail(topic, main, gatedMessage(topic), "前往原帖处理", `/t/${topic.id}?theme=tide`)
+      return
+    }
+    if (!image) {
+      buildNoticeDetail(topic, main, "该主题没有可预览的图片，可能仍在编辑或已被移除。", "打开原帖", `/t/${topic.id}?theme=tide`)
+      return
+    }
 
     detailRoot = el("div", "wallpaper-detail")
     const layout = el("div", "wallpaper-detail-layout")
@@ -1001,7 +1091,7 @@
   }
 
   function syncFilterUI() {
-    const qs = new URLSearchParams(window.location.search)
+    const qs = homeSearch()
     const sort = qs.get("sort") || "latest"
     const tag = qs.get("tag") || ""
     document.querySelectorAll(".wallflow-sort-button").forEach((btn) => {
@@ -1044,15 +1134,19 @@
 
   async function applyFeedFilter({ sort, tag, push = true }) {
     const url = new URL(window.location.href)
+    const hash = new URLSearchParams(url.hash.replace(/^#/, ""))
     if (sort !== undefined) {
-      if (sort) url.searchParams.set("sort", sort)
-      else url.searchParams.delete("sort")
+      url.searchParams.delete("sort")
+      if (sort) hash.set("sort", sort)
+      else hash.delete("sort")
     }
     if (tag !== undefined) {
-      if (tag) url.searchParams.set("tag", tag)
-      else url.searchParams.delete("tag")
+      url.searchParams.delete("tag")
+      if (tag) hash.set("tag", tag)
+      else hash.delete("tag")
     }
     url.searchParams.delete("page")
+    url.hash = hash.toString()
     if (push) {
       history.pushState({ ...(history.state || {}) }, "", url.toString())
     }
@@ -1061,7 +1155,8 @@
     filterAbort = new AbortController()
     filterBusy = true
     const feed = activeFeed()
-    feed?.classList.add("is-filtering")
+    const scrollY = window.scrollY
+    feed?.setAttribute("aria-busy", "true")
     try {
       const res = await fetch(`/api/topics?${params(1)}`, { credentials: "same-origin", signal: filterAbort.signal })
       if (!res.ok) throw new Error("filter failed")
@@ -1076,12 +1171,12 @@
       resetFeed(items)
       sentinel?.classList.toggle("is-done", done)
       if (sentinel) sentinel.textContent = done ? "已经到底了" : "继续下滑加载更多"
-      feed?.classList.remove("is-filtering")
-      const target = document.querySelector(".wallflow-feed")
-      target?.scrollIntoView({ block: "start", behavior: "smooth" })
+      // 保留当前阅读位置，不滚动、不闪白、不显示整页加载。
+      window.scrollTo({ top: scrollY, behavior: "instant" })
     } catch (err) {
       if (err.name !== "AbortError") notice("筛选加载失败，请重试")
     } finally {
+      feed?.removeAttribute("aria-busy")
       filterBusy = false
     }
   }
@@ -1091,7 +1186,7 @@
     if (!feed || feed.parentElement.querySelector(".wallflow-home-tools")) return
     const tools = el("div", "wallflow-home-tools")
     const sort = el("div", "wallflow-sort")
-    const current = new URLSearchParams(window.location.search).get("sort") || "latest"
+    const current = homeSearch().get("sort") || "latest"
     ;[["latest", "最新"], ["hot", "热门"]].forEach(([key, label]) => {
       const btn = el("button", `wallflow-sort-button${current === key ? " is-active" : ""}`, label)
       btn.type = "button"
@@ -1100,7 +1195,7 @@
       sort.appendChild(btn)
     })
     const chipRow = el("div", "wallflow-chips")
-    const activeTag = new URLSearchParams(window.location.search).get("tag") || ""
+    const activeTag = homeSearch().get("tag") || ""
     const renderChips = (items) => {
       chipRow.textContent = ""
       const makeChip = (slug, label, count) => {
