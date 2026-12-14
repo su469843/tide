@@ -33,9 +33,12 @@ func SetAppVersion(v string) {
 }
 
 // publicPluginNav returns the plugin navigation shown in the public menus.
-// The app center is an administrator-facing surface on self-hosted (client)
-// instances, so its menu entry is only exposed when this instance runs as the
-// official Hub. Admins always reach it from the admin backend instead.
+// home-slot entries are excluded here: they render only as home-feed entry
+// cards via the separate pluginHome field, so they never crowd the top nav or
+// floating menu. The app center is an administrator-facing surface on
+// self-hosted (client) instances, so its menu entry is only exposed when this
+// instance runs as the official Hub. Admins always reach it from the admin
+// backend instead.
 func (s *Server) profilePanels() []plugin.Panel {
 	if s.plugins == nil {
 		return []plugin.Panel{}
@@ -45,19 +48,19 @@ func (s *Server) profilePanels() []plugin.Panel {
 
 func (s *Server) publicPluginNav() []plugin.Navigation {
 	navs := s.plugins.Navigation()
+	out := make([]plugin.Navigation, 0, len(navs))
 	if len(navs) == 0 {
-		return navs
+		return out
 	}
 	hubAppCenter := false
 	if cfg := s.plugins.Config(appcenter.ID); cfg != nil {
 		hubAppCenter = appcenter.HubRuntime(cfg)
 	}
-	if hubAppCenter {
-		return navs
-	}
-	out := make([]plugin.Navigation, 0, len(navs))
 	for _, nav := range navs {
-		if nav.PluginID == appcenter.ID {
+		if plugin.NormalizeNavSlot(nav.Slot) == plugin.NavSlotHome {
+			continue
+		}
+		if nav.PluginID == appcenter.ID && !hubAppCenter {
 			continue
 		}
 		out = append(out, nav)

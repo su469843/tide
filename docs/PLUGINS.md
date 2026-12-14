@@ -197,7 +197,7 @@ function onHook(name, payloadJSON) {
 
 建议第三方插件用 `more`：极简主题的顶部 tab 位置有限，聚合到「更多」比每个插件占一个 tab 更可持续；只有官方或用户明确要高频访问的插件才用 `header`。
 
-`GET /api/site` 对应字段：`pluginNav`（header）、`pluginQuick`（header + quick，给悬浮菜单）、`pluginMore`（more）、`pluginHome`（home）。
+`GET /api/site` 对应字段：`pluginNav`（header，不含 home）、`pluginQuick`（header + quick，给悬浮菜单，不含 home）、`pluginMore`（more）、`pluginHome`（home）。`home` 入口只出现在 `pluginHome`，不会混入顶部导航或悬浮菜单。
 
 ## 个人主页面板
 

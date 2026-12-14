@@ -56,7 +56,7 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
             loading="lazy"
             decoding="async"
             aria-hidden
-            className="feed-immersive-bg pointer-events-none absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+            className="feed-immersive-bg pointer-events-none object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
           />
           <span aria-hidden className="feed-immersive-mask pointer-events-none absolute inset-0" />
         </>

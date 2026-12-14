@@ -324,6 +324,10 @@ func TestSiteInfoPluginHomeSlot(t *testing.T) {
 				Path     string `json:"path"`
 				Slot     string `json:"slot"`
 			} `json:"pluginHome"`
+			PluginNav []struct {
+				PluginID string `json:"pluginId"`
+				Slot     string `json:"slot"`
+			} `json:"pluginNav"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
@@ -338,6 +342,12 @@ func TestSiteInfoPluginHomeSlot(t *testing.T) {
 	for _, nav := range body.Data.PluginHome {
 		if nav.Slot != plugin.NavSlotHome {
 			t.Fatalf("pluginHome slot = %q, want home", nav.Slot)
+		}
+	}
+	// home 槽入口不能混进顶部导航 / 悬浮菜单（pluginNav），否则既占 tab 又重复。
+	for _, nav := range body.Data.PluginNav {
+		if nav.PluginID == "home-one" || nav.PluginID == "home-two" {
+			t.Fatalf("pluginNav must exclude home slot plugin %q", nav.PluginID)
 		}
 	}
 }
