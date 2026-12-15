@@ -269,8 +269,8 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
             },
             {
               key: "aura" as const,
-              title: "氛围边缘",
-              desc: "只留一条柔和的封面色边；桌面悬停浮出预览，手机不展开。",
+              title: "羽化侧图",
+              desc: "条目右侧一张与行同高的窄图，左缘羽化融入正文；不弹层、不加边框。",
               icon: Image,
             },
           ].map((opt) => {

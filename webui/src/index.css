@@ -172,59 +172,42 @@
     mask-image: radial-gradient(ellipse 135% 125% at 100% 50%, #000 42%, transparent 100%);
   }
   /* 可选的小缩略图模式：只占右侧一小块，保持文字列表原有节奏 */
-  /* 氛围边缘：文字列表不变，只多一条柔和色边；桌面悬停浮出预览 */
-  .feed-aura-card {
+  /* 羽化侧图：文字列表不变，条目右侧一张与行同高的窄图，左缘羽化融入正文 */
+  .feed-feather-card {
     overflow: visible !important;
-    padding-right: 14px;
+    padding-right: 96px;
   }
-  .feed-aura {
+  .feed-feather {
     position: absolute;
-    top: 10px;
-    right: 2px;
-    bottom: 10px;
+    top: 12px;
+    right: 4px;
+    bottom: 12px;
     z-index: 0;
-    width: 6px;
+    width: 80px;
     pointer-events: none;
   }
-  .feed-aura-strip {
+  .feed-feather-img {
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 999px;
     object-fit: cover;
-    opacity: 0.55;
-    filter: blur(3px) saturate(1.15);
-  }
-  .feed-aura-preview {
-    position: absolute;
-    top: 50%;
-    right: -150px;
-    z-index: 20;
-    width: 132px;
-    height: 88px;
-    border-radius: 10px;
-    object-fit: cover;
-    opacity: 0;
-    transform: translateY(-50%) scale(0.96);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
-    transition: opacity 180ms ease, transform 180ms ease;
-    pointer-events: none;
-  }
-  .feed-aura-card:hover .feed-aura-preview,
-  .feed-aura-card:focus-visible .feed-aura-preview {
-    opacity: 1;
-    transform: translateY(-50%) scale(1);
+    border-radius: 0;
+    opacity: 0.86;
+    filter: saturate(0.92) contrast(0.98);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%, #000 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 38%, #000 100%);
   }
   @media (max-width: 640px) {
-    .feed-aura-preview {
-      display: none;
+    .feed-feather-card {
+      padding-right: 72px;
     }
-    .feed-aura-card {
-      padding-right: 8px;
+    .feed-feather {
+      width: 56px;
+      top: 10px;
+      bottom: 10px;
     }
-    .feed-aura {
-      right: 2px;
-      width: 4px;
+    .feed-feather-img {
+      opacity: 0.82;
     }
   }
   .feed-thumb {

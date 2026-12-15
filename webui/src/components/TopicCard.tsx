@@ -36,7 +36,7 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
         "feed-card feed-item group relative block overflow-hidden py-5",
         cover
           ? aura
-            ? "feed-aura-card py-5"
+            ? "feed-feather-card py-5"
             : smallThumb
               ? "feed-thumb min-h-[104px] rounded-[var(--radius)] py-4"
               : "feed-immersive min-h-[132px] rounded-[var(--radius)] py-5 sm:min-h-[148px]"
@@ -56,9 +56,8 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
         </span>
       )}
       {cover && (aura ? (
-        <span aria-hidden className="feed-aura">
-          <img src={thumbUrl(cover, 640)} alt="" loading="lazy" decoding="async" className="feed-aura-strip" />
-          <img src={thumbUrl(cover, 640)} alt="" loading="lazy" decoding="async" className="feed-aura-preview" />
+        <span aria-hidden className="feed-feather">
+          <img src={thumbUrl(cover, 640)} alt="" loading="lazy" decoding="async" className="feed-feather-img" />
         </span>
       ) : (
         <span aria-hidden className="feed-immersive-thumb">
