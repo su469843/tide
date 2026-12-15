@@ -58,7 +58,9 @@ func (s *Server) publicPluginNav() []plugin.Navigation {
 		hubAppCenter = appcenter.HubRuntime(cfg)
 	}
 	for _, nav := range navs {
-		if plugin.NormalizeNavSlot(nav.Slot) == plugin.NavSlotHome {
+		// 顶部导航只收 header 槽；home / quick / more / none 各有自己的位置，
+		// 不能同时出现在顶部导航或悬浮菜单里。
+		if plugin.NormalizeNavSlot(nav.Slot) != plugin.NavSlotHeader {
 			continue
 		}
 		if nav.PluginID == appcenter.ID && !hubAppCenter {
@@ -130,7 +132,7 @@ func (s *Server) siteInfo(w http.ResponseWriter, r *http.Request) {
 		"theme":            readTheme(db),
 		"activeTheme":      readActiveTheme(db),
 		"pluginNav":        s.publicPluginNav(),
-		"pluginQuick":      append(s.publicPluginNav(), s.plugins.NavigationBySlot(plugin.NavSlotQuick)...),
+		"pluginQuick":      s.plugins.NavigationBySlot(plugin.NavSlotQuick),
 		"pluginMore":       s.plugins.NavigationBySlot(plugin.NavSlotMore),
 		"pluginHome":       s.plugins.NavigationBySlot(plugin.NavSlotHome),
 		"profilePanels":    s.profilePanels(),
