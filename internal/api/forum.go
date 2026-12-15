@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
@@ -201,7 +202,13 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page, size := pageParams(r)
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	rawQ := strings.TrimSpace(r.URL.Query().Get("q"))
+	q := normalizeSearchQuery(rawQ)
+	if rawQ != "" && utf8.RuneCountInString(q) < minSearchRunes {
+		ok(w, map[string]any{"items": []store.Topic{}, "total": 0, "page": page, "size": size})
+		return
+	}
+	searchStarted := time.Now()
 	category := strings.TrimSpace(r.URL.Query().Get("category"))
 	author := strings.TrimSpace(r.URL.Query().Get("author"))
 	authorID := strings.TrimSpace(r.URL.Query().Get("authorId"))
@@ -235,7 +242,7 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 			Where("tags.slug = ?", tag)
 	}
 	if q != "" {
-		if ids := ftsSearchIDs(db, q); ids != nil {
+		if ids := s.cachedSearchIDs(r.Context(), db, q); ids != nil {
 			if len(ids) == 0 {
 				// FTS 命中为空，直接返回空结果
 				tx = tx.Where("1 = 0")
@@ -274,6 +281,11 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	trimBody := u == nil || !u.HasPermission(store.PermContent)
 	for i := range topics {
 		trimTopicForList(&topics[i], trimBody)
+	}
+	if rawQ != "" {
+		if passed := time.Since(searchStarted); passed > 300*time.Millisecond {
+			log.Printf("slow search: q=%q ms=%d", rawQ, passed.Milliseconds())
+		}
 	}
 
 	ok(w, map[string]any{"items": topics, "total": total, "page": page, "size": size})

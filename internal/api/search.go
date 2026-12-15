@@ -1,8 +1,13 @@
 package api
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"log"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
 
@@ -96,6 +101,42 @@ func ftsSearchIDs(db *gorm.DB, q string) []uint {
 	err := db.Raw("SELECT rowid FROM "+ftsTable+" WHERE title LIKE ? OR body LIKE ? LIMIT 200", like, like).Scan(&ids).Error
 	if err != nil {
 		return nil
+	}
+	return ids
+}
+
+const (
+	// 与 Typecho 的短词保护思路一致：过短查询不扫描索引。
+	minSearchRunes    = 2
+	maxSearchRunes    = 100
+	searchIDsCacheTTL = 60 * time.Second
+)
+
+// normalizeSearchQuery 压缩空白并限制长度，避免噪声查询打到 FTS。
+func normalizeSearchQuery(raw string) string {
+	q := strings.Join(strings.Fields(raw), " ")
+	if utf8.RuneCountInString(q) > maxSearchRunes {
+		q = string([]rune(q)[:maxSearchRunes])
+	}
+	return q
+}
+
+func searchCacheKey(q string) string {
+	sum := sha256.Sum256([]byte(q))
+	return "search:ids:" + hex.EncodeToString(sum[:])
+}
+
+// cachedSearchIDs 缓存 FTS 命中的主题 ID；缓存不可用或 FTS 不可用时照常返回。
+// 返回 nil 表示未命中缓存且 FTS 不可用。
+func (s *Server) cachedSearchIDs(ctx context.Context, db *gorm.DB, q string) []uint {
+	key := searchCacheKey(q)
+	var ids []uint
+	if s.cacheGetJSON(ctx, key, &ids) {
+		return ids
+	}
+	ids = ftsSearchIDs(db, q)
+	if ids != nil {
+		s.cacheSetJSON(ctx, key, ids, searchIDsCacheTTL)
 	}
 	return ids
 }
