@@ -43,7 +43,7 @@ export function CheckinCard() {
   const [status, setStatus] = useState<Status | null>(null)
   const [loading, setLoading] = useState(false)
   const [captchaOpen, setCaptchaOpen] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.location.hash === "#checkin")
   const pendingRef = useRef(false)
 
   const load = () => {
