@@ -85,41 +85,34 @@ function ScrollToTop() {
   useEffect(() => {
     const key = scrollKeyOf(location)
     if (lastKey.current === key) return
+    const previousKey = lastKey.current
     lastKey.current = key
     const store = readScrollStore()
+    // 离开上一页时先把位置落盘，再用新页面位置覆盖（否则一会儿又被写成 0）。
+    if (previousKey) {
+      const y = window.scrollY
+      if (y > 0) store[previousKey] = y
+    }
+    try {
+      sessionStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(store))
+    } catch {
+      // 忽略写入失败
+    }
     const saved = store[key]
-    if (navigationType === "POP" && typeof saved === "number") {
+    if (navigationType === "POP" && typeof saved === "number" && saved > 0) {
       pending.current = saved
+      const apply = () => window.scrollTo({ top: saved, behavior: "instant" as ScrollBehavior })
       window.requestAnimationFrame(() => {
-        if (pending.current === null) return
-        window.scrollTo({ top: saved, behavior: "instant" as ScrollBehavior })
-        const timer = window.setTimeout(() => {
-          if (pending.current !== null && Math.abs(window.scrollY - saved) > 2) {
-            window.scrollTo({ top: saved, behavior: "instant" as ScrollBehavior })
-          }
+        apply()
+        window.setTimeout(() => {
+          apply()
           pending.current = null
         }, 120)
-        return () => window.clearTimeout(timer)
       })
       return
     }
     window.scrollTo(0, 0)
   }, [location, navigationType])
-
-  // 记住上一页的位置：离开时 distance 不会再有 scroll 事件，必须在路由变化时落盘。
-  useEffect(() => {
-    const key = scrollKeyOf(location)
-    return () => {
-      const store = readScrollStore()
-      const y = window.scrollY
-      if (y > 0) store[key] = y
-      try {
-        sessionStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(store))
-      } catch {
-        // 忽略写入失败
-      }
-    }
-  }, [location])
 
   useEffect(() => {
     let frame = 0
