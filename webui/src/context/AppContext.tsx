@@ -19,9 +19,11 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null)
 
-type FeedImages = "none" | "right" | "aura" | "aura"
+type FeedImages = "none" | "right" | "aura"
+type FeedDensity = "compact" | "standard" | "relaxed"
 
-const FeedImagesContext = createContext<FeedImages>("right")
+const FeedImagesContext = createContext<FeedImages>("none")
+const FeedDensityContext = createContext<FeedDensity>("standard")
 
 function applyDark(dark: boolean) {
   document.documentElement.classList.toggle("dark", dark)
@@ -242,10 +244,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const feedImages = site?.theme?.feedImages ?? "none"
+  const feedDensity: FeedDensity = (site?.theme?.feedDensity as FeedDensity) ?? "standard"
 
   return (
     <AppContext.Provider value={value}>
-      <FeedImagesContext.Provider value={feedImages}>{children}</FeedImagesContext.Provider>
+      <FeedImagesContext.Provider value={feedImages}>
+        <FeedDensityContext.Provider value={feedDensity}>{children}</FeedDensityContext.Provider>
+      </FeedImagesContext.Provider>
     </AppContext.Provider>
   )
 }
@@ -254,6 +259,10 @@ export function useApp() {
   const ctx = useContext(AppContext)
   if (!ctx) throw new Error("useApp must be used within AppProvider")
   return ctx
+}
+
+export function useFeedDensity() {
+  return useContext(FeedDensityContext)
 }
 
 export function useFeedImages() {

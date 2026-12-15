@@ -2,7 +2,7 @@ import { memo, type CSSProperties } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Eye, Heart, Lock, MessageSquare, Pin } from "lucide-react"
 import { CategoryBadge } from "@/components/CategoryBadge"
-import { useFeedImages } from "@/context/AppContext"
+import { useFeedDensity, useFeedImages } from "@/context/AppContext"
 import { UserAvatar } from "@/components/UserAvatar"
 import { displayName, numberShort, thumbUrl, timeAgo } from "@/lib/format"
 import type { Topic } from "@/lib/types"
@@ -16,6 +16,7 @@ const feedItemStyle: CSSProperties = {
 
 export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
   const feedImages = useFeedImages()
+  const feedDensity = useFeedDensity()
   const navigate = useNavigate()
   const showCover = feedImages !== "none"
   const smallThumb = feedImages === "right"
@@ -37,7 +38,8 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
       to={topicPath(topic.id)}
       style={feedItemStyle}
       className={cn(
-        "feed-card feed-item group relative block overflow-hidden py-5",
+        "feed-card feed-item group relative block overflow-hidden",
+        feedDensity === "compact" ? "py-3.5" : feedDensity === "relaxed" ? "py-7" : "py-5",
         cover
           ? aura
             ? "feed-feather-card py-5"

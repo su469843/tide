@@ -21,7 +21,8 @@ const FAB_OPTIONS = [
 const DEFAULT_THEME: ThemeSettings = {
   fabItems: FAB_OPTIONS.map((x) => x.key),
   fabLayout: "vertical",
-  feedImages: "right",
+  feedImages: "none",
+  feedDensity: "standard",
   darkTransition: true,
   externalLink: true,
   logo: "",
@@ -291,6 +292,36 @@ export function ThemeSection({ onBack }: { onBack?: () => void }) {
                   <span className="block text-[13px] font-medium">{opt.title}</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">{opt.desc}</span>
                 </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-medium">列表密度</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">控制信息流条目的上下留白，默认标准。</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {[
+            { key: "compact" as const, title: "紧凑", desc: "条目更密，一屏看更多。" },
+            { key: "standard" as const, title: "标准", desc: "默认节奏。" },
+            { key: "relaxed" as const, title: "宽松", desc: "留白更多，阅读更松。" },
+          ].map((opt) => {
+            const on = theme.feedDensity === opt.key
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setTheme({ ...theme, feedDensity: opt.key })}
+                className={cn(
+                  "rounded-xl border p-3.5 text-left transition-colors",
+                  on ? "border-foreground/30 bg-secondary/60" : "border-border hover:bg-secondary/40",
+                )}
+              >
+                <span className="block text-[13px] font-medium">{opt.title}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{opt.desc}</span>
               </button>
             )
           })}

@@ -164,13 +164,13 @@ type Topic struct {
 	Unlocked       bool      `gorm:"-" json:"unlocked,omitempty"`
 	Gated          bool      `gorm:"-" json:"gated,omitempty"`
 	GatedReason    string    `gorm:"-" json:"gatedReason,omitempty"`
-	Deleted        bool      `gorm:"index;index:idx_topics_cat_feed,priority:2" json:"-"`
+	Deleted        bool      `gorm:"index;index:idx_topics_cat_feed,priority:2;index:idx_topics_feed,priority:1" json:"-"`
 	Views          int       `json:"views"`
 	ReplyCount     int       `json:"replyCount"`
 	LikeCount      int       `json:"likeCount"`
-	LastPostAt     time.Time `gorm:"index;index:idx_topics_cat_feed,priority:3" json:"lastPostAt"`
+	LastPostAt     time.Time `gorm:"index;index:idx_topics_cat_feed,priority:3;index:idx_topics_feed,priority:2" json:"lastPostAt"`
 	LastPostUserID uint      `json:"lastPostUserId"`
-	CreatedAt      time.Time `json:"createdAt"`
+	CreatedAt      time.Time `gorm:"index" json:"createdAt"`
 	UpdatedAt      time.Time `json:"updatedAt"`
 	Category       *Category `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
 	User           *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`

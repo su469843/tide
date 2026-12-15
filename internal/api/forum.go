@@ -189,6 +189,11 @@ func (s *Server) listCategories(w http.ResponseWriter, r *http.Request) {
 	ok(w, resp)
 }
 
+// 列表页只需要展示用的关联字段，避免读取 users 的敏感宽列。
+const topicListUserColumns = "`User`.`id` AS `User__id`,`User`.`username` AS `User__username`,`User`.`nickname` AS `User__nickname`,`User`.`avatar` AS `User__avatar`,`User`.`role` AS `User__role`,`User`.`group_id` AS `User__group_id`"
+
+const topicListCategoryColumns = "`Category`.`id` AS `Category__id`,`Category`.`slug` AS `Category__slug`,`Category`.`name` AS `Category__name`,`Category`.`description` AS `Category__description`,`Category`.`color` AS `Category__color`,`Category`.`icon` AS `Category__icon`,`Category`.`position` AS `Category__position`"
+
 func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	db := s.DB()
 	if db == nil {
@@ -257,8 +262,10 @@ func (s *Server) listTopics(w http.ResponseWriter, r *http.Request) {
 	} else if sortBy == "new" {
 		order = pinOrder + " desc, topics.created_at desc"
 	}
+	// 只取列表展示需要的关联列：Joins 默认会把 users 整行（含 email、password_hash）
+	// 全部 SELECT 出来，既慢又没必要。
 	tx.Joins("User").Joins("Category").
-		Select("topics.id, topics.category_id, topics.user_id, topics.title, topics.raw_body, topics.pinned, topics.pin_scope, topics.locked, topics.visibility, topics.views, topics.reply_count, topics.like_count, topics.last_post_at, topics.last_post_user_id, topics.created_at, topics.updated_at").
+		Select("topics.id, topics.category_id, topics.user_id, topics.title, topics.raw_body, topics.pinned, topics.pin_scope, topics.locked, topics.visibility, topics.views, topics.reply_count, topics.like_count, topics.last_post_at, topics.last_post_user_id, topics.created_at, topics.updated_at, " + topicListUserColumns + ", " + topicListCategoryColumns).
 		Preload("Tags").
 		Order(order).
 		Offset((page - 1) * size).Limit(size).

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from "react"
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom"
 import { AppProvider, useApp } from "@/context/AppContext"
 import { ToastProvider } from "@/components/Toast"
 import { RouteMetadataProvider } from "@/components/RouteMetadata"
@@ -60,11 +60,60 @@ function ThemePreviewBadge() {
   )
 }
 
+const SCROLL_STORE_KEY = "tide:feed-scroll"
+
+// 前进到新页面回顶；浏览器后退/前进恢复离开时的位置，避免长列表丢失阅读点。
 function ScrollToTop() {
-  const { pathname } = useLocation()
+  const { pathname, search, key } = useLocation()
+  const navigationType = useNavigationType()
+
   useEffect(() => {
+    if (navigationType === "POP") {
+      let store: Record<string, number> = {}
+      try {
+        store = JSON.parse(sessionStorage.getItem(SCROLL_STORE_KEY) || "{}") || {}
+      } catch {
+        store = {}
+      }
+      const saved = store[key]
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: typeof saved === "number" ? saved : 0, behavior: "instant" as ScrollBehavior })
+      })
+      return
+    }
     window.scrollTo(0, 0)
-  }, [pathname])
+  }, [pathname, search, key, navigationType])
+
+  useEffect(() => {
+    let frame = 0
+    const save = () => {
+      frame = 0
+      let store: Record<string, number> = {}
+      try {
+        store = JSON.parse(sessionStorage.getItem(SCROLL_STORE_KEY) || "{}") || {}
+      } catch {
+        store = {}
+      }
+      store[key] = window.scrollY
+      const keys = Object.keys(store)
+      if (keys.length > 20) delete store[keys[0]]
+      try {
+        sessionStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(store))
+      } catch {
+        // 隐私模式写入失败时忽略
+      }
+    }
+    const onScroll = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(save)
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [key])
+
   return null
 }
 

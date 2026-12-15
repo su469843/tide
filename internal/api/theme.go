@@ -23,6 +23,7 @@ type themeSettings struct {
 	FabItems       []string `json:"fabItems"`
 	FabLayout      string   `json:"fabLayout"`
 	FeedImages     string   `json:"feedImages"`
+	FeedDensity    string   `json:"feedDensity"`
 	DarkTransition bool     `json:"darkTransition"`
 	ExternalLink   bool     `json:"externalLink"`
 	Logo           string   `json:"logo"`
@@ -36,6 +37,7 @@ func defaultTheme() themeSettings {
 		FabItems:       append([]string{}, fabAllowed...),
 		FabLayout:      "vertical",
 		FeedImages:     "none",
+		FeedDensity:    "standard",
 		DarkTransition: true,
 		ExternalLink:   true,
 	}
@@ -58,6 +60,10 @@ func readTheme(db *gorm.DB) themeSettings {
 	switch store.GetSetting(db, "theme.feed_images", "none") {
 	case "none", "right", "aura":
 		out.FeedImages = store.GetSetting(db, "theme.feed_images", "none")
+	}
+	switch store.GetSetting(db, "theme.feed_density", "standard") {
+	case "compact", "standard", "relaxed":
+		out.FeedDensity = store.GetSetting(db, "theme.feed_density", "standard")
 	}
 	switch store.GetSetting(db, "theme.fab_layout", "vertical") {
 	case "vertical", "horizontal":
@@ -100,6 +106,7 @@ type themeReq struct {
 	FabItems       []string `json:"fabItems"`
 	FabLayout      string   `json:"fabLayout"`
 	FeedImages     string   `json:"feedImages"`
+	FeedDensity    string   `json:"feedDensity"`
 	DarkTransition bool     `json:"darkTransition"`
 	ExternalLink   bool     `json:"externalLink"`
 	Logo           string   `json:"logo"`
@@ -131,6 +138,14 @@ func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "无效的信息流配图模式")
 		return
 	}
+	density := strings.TrimSpace(req.FeedDensity)
+	if density == "" {
+		density = "standard"
+	}
+	if density != "compact" && density != "standard" && density != "relaxed" {
+		fail(w, http.StatusBadRequest, "无效的列表密度")
+		return
+	}
 	logo := strings.TrimSpace(req.Logo)
 	icon := strings.TrimSpace(req.Icon)
 	if logo != "" && !validAvatarURL(logo) {
@@ -152,6 +167,7 @@ func (s *Server) updateTheme(w http.ResponseWriter, r *http.Request) {
 	store.SetSetting(db, "theme.fab_items", string(raw))
 	store.SetSetting(db, "theme.fab_layout", layout)
 	store.SetSetting(db, "theme.feed_images", req.FeedImages)
+	store.SetSetting(db, "theme.feed_density", density)
 	store.SetSetting(db, "theme.dark_transition", boolStr(req.DarkTransition))
 	store.SetSetting(db, "theme.external_link", boolStr(req.ExternalLink))
 	store.SetSetting(db, "theme.logo", logo)

@@ -115,7 +115,8 @@ export interface Post {
 export interface ThemeSettings {
   fabItems: string[]
   fabLayout: "vertical" | "horizontal"
-  feedImages: "none" | "right" | "aura" | "aura"
+  feedImages: "none" | "right" | "aura"
+  feedDensity: "compact" | "standard" | "relaxed" | "aura"
   darkTransition: boolean
   externalLink: boolean
   logo: string
