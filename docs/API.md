@@ -35,7 +35,7 @@
 | GET | `/api/install/status` | `{"installed":bool}` |
 | POST | `/api/install/test` | 测试数据库连接 |
 | POST | `/api/install/run` | 执行安装 |
-| GET | `/api/site` | 站点信息、统计、友情链接、安全策略、活动主题、插件导航与 SEO 默认值 |
+| GET | `/api/site` | 站点信息、统计、友情链接、安全策略、活动主题、插件导航与 SEO 默认值；`?theme=<id>` 可预览指定外部主题 |
 | GET | `/api/links` | 已启用的友情链接（`{items}`，最多 24 条） |
 
 `POST /api/install/run` 示例：
@@ -61,9 +61,15 @@ MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`�
 | `pluginNav` | 顶部导航：已启用插件的 `slot=header` 入口 `{pluginId,label,path,icon,slot}` |
 | `pluginQuick` | 悬浮菜单入口：header + `slot=quick` |
 | `pluginMore` | 「更多」聚合页入口：`slot=more` |
+| `pluginHome` | 首页信息流顶部入口卡：`slot=home` 的入口，不混入 `pluginNav` / `pluginQuick` |
+| `profilePanels` | 「我的」页面嵌板：声明 `panels: ["profile"]` 的插件 `{pluginId,label}` |
 | `security` | `enabled` 与 `login/register/topic/post` 场景开关；`enabled=false` 时服务端完全跳过验证 |
 | `seo` | 默认标题、描述、关键词、分享图、Twitter 账号与全局 noindex |
 | `permalink` | 主题链接模式：`default`、`archives`、`thread`、`topic` |
+
+主题预览：`GET /api/site?theme=<id>` 会用 `data/themes/<id>` 里的主题包替换响应中的 `activeTheme`，并额外返回 `themePreview: "<id>"`；该主题必须是外部主题（内置 `tide` 不接受预览），不存在的 ID 忽略并回落到当前活动主题。预览配置取主题包默认值，不改写 `site.active_theme`，也不读取生产配置；带预览的响应为 `Cache-Control: no-store`，且不写入 `site:info` 缓存（缓存键为 `site:info`，额外校验响应里的 `version` 与当前进程版本一致）。
+
+主题资源：`GET /api/themes/{id}/asset/*` 分发外部主题包 `assets/` 下的文件，扩展名白名单 `.png/.jpg/.jpeg/.webp/.svg/.woff2/.woff/.ttf/.js`，单文件上限 8MB，拒绝目录穿越，成功响应 `Cache-Control: public, max-age=31536000, immutable`。
 
 ## 公开接口
 
@@ -80,11 +86,20 @@ MySQL/PostgreSQL 使用 `host`、`port`、`database`、`username`、`password`�
 
 | 参数 | 说明 |
 | --- | --- |
-| `category` | 版块 slug |
+| `category` | 单个版块 slug；同时传 `category` 与 `categories` 时以 `category` 为准 |
+| `categories` | 多版块，逗号分隔的 slug 列表（`categories=a,b`），空项忽略 |
 | `author` | 用户名 |
-| `q` | 标题或正文模糊匹配 |
-| `sort` | `latest`（默认）、`hot`、`new` |
+| `authorId` | 用户 ID；同时传 `author` 与 `authorId` 时以 `authorId` 为准 |
+| `tag` | 标签 slug，按标签精确匹配 |
+| `q` | 搜索标题与正文；空白会被压缩，超过 100 字截断 |
+| `sort` | `latest`（默认，按最后回复）、`hot`（回复×3 + 浏览 + 点赞×2）、`new`（按发帖时间） |
 | `page` / `size` | 分页 |
+
+搜索细节：
+
+- 规范化后少于 2 个字符（按 rune 计）时直接返回空结果 `{items:[],total:0}`，不扫描索引；上限 100 字符。
+- SQLite 下走 FTS5（trigram）索引，命中的主题 ID 缓存 60 秒（缓存不可用时跳过）；其他数据库或 FTS 表不可用时回退 `title` / `raw_body` 的 LIKE 查询。
+- 单次搜索耗时超过 300ms 会写入慢查询日志。
 
 主题字段新增 `visibility`（`public` / `login` / `reply`）。当服务端判定当前用户无权查看正文时，主题会返回 `gated: true` 与 `gatedReason`，`bodyHtml` 替换为提示卡片，`rawBody` 为空。
 
@@ -234,9 +249,17 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/plugins/app-center/meta` | 构建类型（`edition`）、模式、Hub 地址、当前用户能力与分类 |
-| GET | `/api/plugins/app-center/catalog` | 应用目录，支持 `kind`、`q`、`page`、`size` |
+| GET | `/api/plugins/app-center/catalog` | 应用目录，支持 `kind`、`q`、`featured`、`channel`、`page`、`size` |
 | GET | `/api/plugins/app-center/apps/{slug}` | 应用详情与已发布版本 |
 | GET | `/api/plugins/app-center/apps/{slug}/download` | 下载应用包并累加下载数，可带 `version` 与 `channel`；应用一律免费 |
+
+版本通道与下载：
+
+- 版本带 `channel`：`stable`（默认）或 `beta`；同一应用同一通道内版本号唯一，两个通道可共用版本号。
+- 目录与详情响应保留通道字段：目录项 `channel`、`latestVersion`、`latestBetaVersion`；详情 `latestVersion`、`latestBetaVersion`、`latestDownloadUrl`、`latestBetaDownloadUrl`，以及每个版本的 `channel`。`channel=beta` 或 `beta=1` 选择测试通道，非法通道值返回 400。
+- 下载查询参数：`channel`（`stable`/`beta`，缺省 stable）与 `version`（本通道内精确匹配）；`beta=1` 是 `channel=beta` 的别名。未显式带通道的旧请求，在 stable 找不到同号版本时回退到 beta 的同号版本；显式带通道时严格匹配。只读（client）构建会把 `version`、`channel`、`beta` 原样转发给 Hub。
+- 通道字段本身在 API 中保留，前端界面已不暴露稳定/测试切换入口。
+- 已移除价格与付费相关能力：响应中不含 `priceCoins`、`purchased`、抽成字段，也不存在购买路由；下载不再校验购买，一律免费。旧库遗留的价格列与 `appcenter_purchases` 表保留但不再读写，历史付费记录按免费处理。
 
 登录用户接口：`GET /me`、`POST /developers/apply`、`POST /apps`、`PUT /apps/{id}`、`POST /apps/{id}/versions`、`POST /apps/{id}/submit`、`POST /apps/{id}/archive`。
 

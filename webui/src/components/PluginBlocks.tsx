@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 import type { PluginPageBlock } from "@/lib/types"
 import { Button } from "@/components/ui/button"
+import { Markdown } from "@/components/Markdown"
 
 const MAX_BLOCKS = 30
 const MAX_ITEMS = 100
@@ -172,6 +173,13 @@ function Block({ block }: { block: PluginPageBlock }) {
           ))}
         </div>
       )
+    case "markdown": {
+      const html = safeText((block as { html?: string }).html, 200000)
+      if (!html) {
+        return <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{safeText(block.text, 50000)}</p>
+      }
+      return <Markdown html={html} className="mt-3 text-sm" />
+    }
     case "image": {
       const src = safeText(block.src, 500)
       if (!safeImageSrc(src)) return null

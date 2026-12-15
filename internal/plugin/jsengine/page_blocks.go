@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
+
+	"github.com/hk0/tide/internal/render"
 )
 
 // pageBlockPath 是插件页面容器的固定路由；只对这条路由做图片地址过滤。
@@ -30,7 +32,20 @@ func sanitizePageImageBlocks(path, body string) string {
 	changed := false
 	for _, raw := range blocks {
 		block, ok := raw.(map[string]any)
-		if !ok || block["type"] != "image" {
+		if !ok {
+			continue
+		}
+		// markdown 块由宿主统一渲染并做 HTML 过滤，插件不直接下发展示 HTML。
+		if block["type"] == "markdown" {
+			text, _ := block["text"].(string)
+			if len(text) > 50000 {
+				text = text[:50000]
+			}
+			block["html"] = render.New().Render(text, render.Options{LoggedIn: true, CanViewReply: true})
+			changed = true
+			continue
+		}
+		if block["type"] != "image" {
 			continue
 		}
 		src, _ := block["src"].(string)

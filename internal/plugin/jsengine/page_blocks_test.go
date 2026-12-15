@@ -31,3 +31,14 @@ func TestSanitizeSkipsNonPageRoutes(t *testing.T) {
 		t.Fatalf("non-page route should be untouched")
 	}
 }
+
+func TestSanitizeRendersMarkdownBlock(t *testing.T) {
+	body := `{"data":{"blocks":[{"type":"markdown","text":"# 标题\n\n<script>alert(1)</script>\n\n**加粗**"}]}}`
+	out := sanitizePageImageBlocks("/page", body)
+	if strings.Contains(out, "<script") {
+		t.Fatalf("script should be stripped: %s", out)
+	}
+	if !strings.Contains(out, "html") || !strings.Contains(out, "加粗") {
+		t.Fatalf("markdown should be rendered to html: %s", out)
+	}
+}
