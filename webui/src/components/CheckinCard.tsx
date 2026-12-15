@@ -53,6 +53,16 @@ export function CheckinCard() {
   }
   useEffect(load, [])
 
+  // 从菜单点「每日签到」跳转 /u/<id>#checkin 时自动展开，不用再点一次。
+  useEffect(() => {
+    const sync = () => {
+      if (window.location.hash === "#checkin") setOpen(true)
+    }
+    sync()
+    window.addEventListener("hashchange", sync)
+    return () => window.removeEventListener("hashchange", sync)
+  }, [])
+
   async function perform(token: string) {
     setLoading(true)
     try {
