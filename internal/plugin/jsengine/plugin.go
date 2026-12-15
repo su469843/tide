@@ -147,6 +147,8 @@ func (p *Plugin) serveHTTP(w http.ResponseWriter, r *http.Request, rt *plugin.Co
 		failCall(http.StatusBadGateway, "插件响应过大")
 		return
 	}
+	// 页面块里的图片地址在出站前统一过滤，避免插件把任意地址塞进 <img>。
+	bodyStr = sanitizePageImageBlocks(r.URL.Path, bodyStr)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)

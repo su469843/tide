@@ -171,6 +171,7 @@ function onHook(name, payloadJSON) {
 | `progress` | `label`、`value`、`max`、可选 `caption` |
 | `list` | `items[]`：`title`、可选 `subtitle` / `value` / `href` |
 | `table` | `columns[]`、`rows[][]`，列最多 8 |
+| `image` | `{src, alt?, href?, caption?}`：`src` 仅允许 `/uploads/`、`/api/plugins/` 前缀或 https 公网地址；`href` 同规则 | 单张图片卡片 |
 | `actions` | `items[]`：`label`、`href`、可选 `variant: "default" / "outline"` |
 
 约束：

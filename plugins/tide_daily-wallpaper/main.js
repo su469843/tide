@@ -272,6 +272,7 @@ function pageData(cfg) {
     { label: "累计打开", value: readCounter("count:total").img }
   ] });
   if (rec) {
+    blocks.push({ type: "image", src: "/api/plugins/" + PLUGIN_ID + "/img", alt: rec.title, caption: rec.title + (rec.stale ? "（缓存）" : "") });
     blocks.push({ type: "text", text: "今日壁纸：" + rec.title + (rec.stale ? "（缓存）" : "") });
     blocks.push({ type: "actions", items: [
       { label: "查看今日图片", href: "/api/plugins/" + PLUGIN_ID + "/img" },
@@ -294,7 +295,7 @@ function pageData(cfg) {
     }
     blocks.push({ type: "list", items: items });
   }
-  return { title: "每日壁纸", description: "Bing 每日壁纸，同源代理与历史归档。", blocks: blocks.slice(0, 30) };
+  return { title: "每日壁纸", description: "Bing 每日壁纸，同源代理与历史归档。", blocks: blocks.slice(0, 29) };
 }
 
 function profileData(cfg) {

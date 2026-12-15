@@ -716,6 +716,7 @@ export type PluginPageBlock =
   | { type: "list"; items: { title: string; subtitle?: string; value?: string; href?: string }[] }
   | { type: "table"; columns: string[]; rows: (string | number)[][] }
   | { type: "actions"; items: { label: string; href: string; variant?: "default" | "outline" }[] }
+  | { type: "image"; src: string; alt?: string; href?: string; caption?: string }
 
 export interface PluginPage {
   title: string

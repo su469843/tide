@@ -29,6 +29,27 @@ function ActionLink({ href, label, variant = "outline" }: { href: string; label:
   )
 }
 
+// 只允许站内上传、插件自身前缀与 https 公网地址，防止插件塞进内网或脚本地址。
+function safeImageSrc(src: string): boolean {
+  if (!src) return false
+  if (src.startsWith("/uploads/") || src.startsWith("/api/plugins/")) return true
+  try {
+    const parsed = new URL(src)
+    return parsed.protocol === "https:" && Boolean(parsed.hostname) && !parsed.hostname.endsWith(".local")
+  } catch {
+    return false
+  }
+}
+
+function isSafeViewerHref(href: string): boolean {
+  if (href.startsWith("/") && !href.startsWith("//")) return true
+  try {
+    return new URL(href).protocol === "https:"
+  } catch {
+    return false
+  }
+}
+
 function Block({ block }: { block: PluginPageBlock }) {
   switch (block.type) {
     case "heading":
@@ -151,6 +172,33 @@ function Block({ block }: { block: PluginPageBlock }) {
           ))}
         </div>
       )
+    case "image": {
+      const src = safeText(block.src, 500)
+      if (!safeImageSrc(src)) return null
+      const caption = safeText(block.caption, 160)
+      const href = safeText(block.href, 500)
+      const image = (
+        <img
+          src={src}
+          alt={safeText(block.alt, 120)}
+          loading="lazy"
+          decoding="async"
+          className="block w-full rounded-xl border border-border object-cover"
+        />
+      )
+      return (
+        <figure className="mt-5">
+          {href && isSafeViewerHref(href) ? (
+            <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+              {image}
+            </a>
+          ) : (
+            image
+          )}
+          {caption ? <figcaption className="mt-2 text-[11px] text-muted-foreground">{caption}</figcaption> : null}
+        </figure>
+      )
+    }
     default:
       return null
   }
