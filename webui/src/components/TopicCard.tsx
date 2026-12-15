@@ -1,5 +1,5 @@
 import { memo, type CSSProperties } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Eye, Heart, Lock, MessageSquare, Pin } from "lucide-react"
 import { CategoryBadge } from "@/components/CategoryBadge"
 import { useFeedImages } from "@/context/AppContext"
@@ -16,18 +16,22 @@ const feedItemStyle: CSSProperties = {
 
 export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topic; index?: number }) {
   const feedImages = useFeedImages()
-  const excerpt = (topic.rawBody || "")
-    .replace(/\[toc\]/gi, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/[#>*`_\-\[\]\(\)]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
+  const navigate = useNavigate()
   const showCover = feedImages !== "none"
   const smallThumb = feedImages === "right"
   const aura = feedImages === "aura"
   const cover = showCover ? topic.cover : ""
+  // 有图卡片不再计算摘要，省掉每张卡的正则开销；无图卡片保留摘要。
+  const excerpt = cover
+    ? ""
+    : (topic.rawBody || "")
+        .replace(/\[toc\]/gi, " ")
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/https?:\/\/\S+/g, " ")
+        .replace(/[#>*`_\-\[\]\(\)]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
   return (
     <Link
       to={topicPath(topic.id)}
@@ -57,12 +61,12 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
       )}
       {cover && (aura ? (
         <span aria-hidden className="feed-feather">
-          <img src={thumbUrl(cover, 640)} alt="" loading="lazy" decoding="async" className="feed-feather-img" />
+          <img src={thumbUrl(cover, 240)} alt="" loading="lazy" decoding="async" className="feed-feather-img" />
         </span>
       ) : (
         <span aria-hidden className="feed-immersive-thumb">
           <img
-            src={thumbUrl(cover, 640)}
+            src={thumbUrl(cover, smallThumb ? 240 : 640)}
             alt=""
             loading="lazy"
             decoding="async"
@@ -93,7 +97,24 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
         {topic.tags && topic.tags.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {topic.tags.slice(0, 4).map((t) => (
-              <span key={t.id} className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span
+                key={t.id}
+                role="link"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  navigate(`/?tag=${encodeURIComponent(t.slug)}`)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    navigate(`/?tag=${encodeURIComponent(t.slug)}`)
+                  }
+                }}
+                className="cursor-pointer rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+              >
                 #{t.name}
               </span>
             ))}
@@ -101,13 +122,13 @@ export const TopicCard = memo(function TopicCard({ topic, index }: { topic: Topi
         )}
         <div className="mt-3 flex items-center gap-4 text-xs tabular-nums text-muted-foreground">
           <span className="inline-flex items-center gap-1">
-            <MessageSquare className="size-3.5" /> {numberShort(topic.replyCount)}
+            <MessageSquare className="size-3.5" /> <span className="feed-metric">{numberShort(topic.replyCount)}</span>
           </span>
           <span className="inline-flex items-center gap-1">
-            <Heart className="size-3.5" /> {numberShort(topic.likeCount)}
+            <Heart className="size-3.5" /> <span className="feed-metric">{numberShort(topic.likeCount)}</span>
           </span>
           <span className="inline-flex items-center gap-1">
-            <Eye className="size-3.5" /> {numberShort(topic.views)}
+            <Eye className="size-3.5" /> <span className="feed-metric">{numberShort(topic.views)}</span>
           </span>
         </div>
       </div>

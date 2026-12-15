@@ -210,6 +210,22 @@
       opacity: 0.82;
     }
   }
+  /* 桌面端互动数字默认收起，悬停或键盘聚焦显示；手机保留 */
+  @media (min-width: 641px) {
+    .feed-card .feed-metric {
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+    .feed-card:hover .feed-metric,
+    .feed-card:focus-visible .feed-metric {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .feed-card .feed-metric {
+      transition: none;
+    }
+  }
   .feed-thumb {
     isolation: isolate;
   }

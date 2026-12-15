@@ -7,12 +7,34 @@ import type { Category, Paged, Topic } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { TopicCard } from "@/components/TopicCard"
 import { ImageFeed } from "@/components/ImageFeed"
-import { Spinner } from "@/components/Spinner"
 import { Empty } from "@/components/Empty"
 import { Pagination } from "@/components/Pagination"
 import { cn } from "@/lib/utils"
 
 const SIZE = 15
+
+function FeedSkeleton() {
+  return (
+    <div className="feed-list divide-y divide-border" aria-hidden="true">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-4 py-5" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 140px" }}>
+          <div className="hidden h-3 w-4 shrink-0 rounded bg-muted animate-pulse sm:block" />
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <div className="h-5 w-5 rounded-full bg-muted animate-pulse" />
+              <div className="h-2.5 w-24 rounded-full bg-muted animate-pulse" />
+              <div className="h-2.5 w-12 rounded-full bg-muted animate-pulse" />
+            </div>
+            <div className="h-4 w-3/4 rounded bg-muted animate-pulse" />
+            <div className="h-3 w-full rounded bg-muted animate-pulse" />
+            <div className="h-3 w-2/3 rounded bg-muted animate-pulse" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 
 function topicPath(q: string, tag: string, category: string, sort: string, page: number, categories = "") {
   const qs = new URLSearchParams({ sort, page: String(page), size: String(SIZE) })
@@ -241,7 +263,7 @@ export function HomePage() {
 
       <div className={cn("border-t border-border", q || tag ? "mt-4" : "mt-0")}>
         {loading ? (
-          <Spinner />
+          <FeedSkeleton />
         ) : data.items.length === 0 ? (
           <Empty
             title={q || tag || category ? "没有找到相关主题" : "这里还很安静"}
