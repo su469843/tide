@@ -106,6 +106,21 @@ function ScrollToTop() {
     window.scrollTo(0, 0)
   }, [location, navigationType])
 
+  // 记住上一页的位置：离开时 distance 不会再有 scroll 事件，必须在路由变化时落盘。
+  useEffect(() => {
+    const key = scrollKeyOf(location)
+    return () => {
+      const store = readScrollStore()
+      const y = window.scrollY
+      if (y > 0) store[key] = y
+      try {
+        sessionStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(store))
+      } catch {
+        // 忽略写入失败
+      }
+    }
+  }, [location])
+
   useEffect(() => {
     let frame = 0
     const onScroll = () => {
