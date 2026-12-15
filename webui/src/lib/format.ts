@@ -30,8 +30,20 @@ export function displayName(u?: { nickname?: string } | null): string {
 // thumbUrl 给站内上传图片加按需缩略图参数；外链原样返回。
 export function thumbUrl(url?: string | null, width = 640): string {
   if (!url) return ""
-  if (!url.startsWith("/uploads/")) return url
-  return url + (url.includes("?") ? "&" : "?") + `w=${width}`
+  let target = url
+  // 旧帖子封面常是绝对地址：同源 /uploads/ 也转成相对路径，才能带上缩略参数。
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url)
+      if (typeof window !== "undefined" && parsed.origin === window.location.origin && parsed.pathname.startsWith("/uploads/")) {
+        target = parsed.pathname + parsed.search
+      }
+    } catch {
+      // 无效地址保持原样
+    }
+  }
+  if (!target.startsWith("/uploads/")) return url
+  return target + (target.includes("?") ? "&" : "?") + `w=${width}`
 }
 
 export function initials(name?: string): string {
