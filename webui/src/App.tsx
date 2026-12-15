@@ -64,7 +64,8 @@ function ThemePreviewBadge() {
 const SCROLL_STORE_KEY = "tide:feed-scroll"
 
 function scrollKeyOf(location: { key: string; pathname: string; search: string }) {
-  return location.key || `${location.pathname}${location.search}`
+  // BrowserRouter 的首条记录 key 是 "default"，不能直接当键用，会覆盖同一个位置。
+  return `${location.pathname}${location.search}`
 }
 
 function readScrollStore(): Record<string, number> {
