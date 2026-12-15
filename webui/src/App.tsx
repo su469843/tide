@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react"
+import { lazy, Suspense, useEffect, useRef } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom"
 import { AppProvider, useApp } from "@/context/AppContext"
 import { ToastProvider } from "@/components/Toast"
@@ -60,59 +60,77 @@ function ThemePreviewBadge() {
   )
 }
 
+// 前进到新页面回顶；浏览器后退/前进恢复离开时的位置，避免长列表丢失阅读点。
 const SCROLL_STORE_KEY = "tide:feed-scroll"
 
-// 前进到新页面回顶；浏览器后退/前进恢复离开时的位置，避免长列表丢失阅读点。
+function scrollKeyOf(location: { key: string; pathname: string; search: string }) {
+  return location.key || `${location.pathname}${location.search}`
+}
+
+function readScrollStore(): Record<string, number> {
+  try {
+    return JSON.parse(sessionStorage.getItem(SCROLL_STORE_KEY) || "{}") || {}
+  } catch {
+    return {}
+  }
+}
+
 function ScrollToTop() {
-  const { pathname, search, key } = useLocation()
+  const location = useLocation()
   const navigationType = useNavigationType()
+  const lastKey = useRef("")
+  const pending = useRef<number | null>(null)
 
   useEffect(() => {
-    if (navigationType === "POP") {
-      let store: Record<string, number> = {}
-      try {
-        store = JSON.parse(sessionStorage.getItem(SCROLL_STORE_KEY) || "{}") || {}
-      } catch {
-        store = {}
-      }
-      const saved = store[key]
+    const key = scrollKeyOf(location)
+    if (lastKey.current === key) return
+    lastKey.current = key
+    const store = readScrollStore()
+    const saved = store[key]
+    if (navigationType === "POP" && typeof saved === "number") {
+      pending.current = saved
       window.requestAnimationFrame(() => {
-        window.scrollTo({ top: typeof saved === "number" ? saved : 0, behavior: "instant" as ScrollBehavior })
+        if (pending.current === null) return
+        window.scrollTo({ top: saved, behavior: "instant" as ScrollBehavior })
+        const timer = window.setTimeout(() => {
+          if (pending.current !== null && Math.abs(window.scrollY - saved) > 2) {
+            window.scrollTo({ top: saved, behavior: "instant" as ScrollBehavior })
+          }
+          pending.current = null
+        }, 120)
+        return () => window.clearTimeout(timer)
       })
       return
     }
     window.scrollTo(0, 0)
-  }, [pathname, search, key, navigationType])
+  }, [location, navigationType])
 
   useEffect(() => {
     let frame = 0
-    const save = () => {
-      frame = 0
-      let store: Record<string, number> = {}
-      try {
-        store = JSON.parse(sessionStorage.getItem(SCROLL_STORE_KEY) || "{}") || {}
-      } catch {
-        store = {}
-      }
-      store[key] = window.scrollY
-      const keys = Object.keys(store)
-      if (keys.length > 20) delete store[keys[0]]
-      try {
-        sessionStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(store))
-      } catch {
-        // 隐私模式写入失败时忽略
-      }
-    }
     const onScroll = () => {
       if (frame) return
-      frame = window.requestAnimationFrame(save)
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        const key = scrollKeyOf(location)
+        if (pending.current !== null && Math.abs(window.scrollY - pending.current) <= 2) return
+        pending.current = null
+        const store = readScrollStore()
+        store[key] = window.scrollY
+        const keys = Object.keys(store)
+        if (keys.length > 30) store[keys[0]] = undefined as unknown as number
+        try {
+          sessionStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(store))
+        } catch {
+          // 隐私模式写入失败时忽略
+        }
+      })
     }
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => {
       window.removeEventListener("scroll", onScroll)
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [key])
+  }, [location])
 
   return null
 }
