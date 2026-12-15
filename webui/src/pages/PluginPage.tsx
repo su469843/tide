@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useLocation } from "react-router-dom"
 import { Link, useParams } from "react-router-dom"
 import { api } from "@/lib/api"
 import type { PluginPage as PluginPageData } from "@/lib/types"
@@ -18,6 +19,7 @@ function safeText(value: unknown, max = 80): string {
 // 这里只认白名单块类型，永远不直接渲染插件 HTML。
 export function PluginPage() {
   const { id = "" } = useParams()
+  const location = useLocation()
   const [data, setData] = useState<PluginPageData | null>(null)
   const [error, setError] = useState("")
 
@@ -25,13 +27,13 @@ export function PluginPage() {
     let alive = true
     setData(null)
     setError("")
-    api<PluginPageData>(`/plugins/${encodeURIComponent(id)}/page`)
+    api<PluginPageData>(`/plugins/${encodeURIComponent(id)}/page${location.search}`)
       .then((page) => alive && setData(page))
       .catch((reason) => alive && setError(reason?.message || "页面暂不可用"))
     return () => {
       alive = false
     }
-  }, [id])
+  }, [id, location.search])
 
   usePageSEO(data ? { title: data.title, description: data.description } : null)
 

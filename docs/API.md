@@ -156,6 +156,17 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 上传：`POST /api/uploads`（multipart `file`，可选 `kind=post|reply`），返回 `url`、`name`、`isImage` 与 `kind`（`image` / `audio` / `video` / `file`）。音频、视频需在后台启用对应扩展名。
 
+## 通知（需登录）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/notifications` | 当前用户通知列表，支持 `unread=true` 只看未读；返回 `items`、`total`、`unread`、`page`、`size` |
+| GET | `/api/notifications/unread` | 未读条数，返回 `{unread}` |
+| POST | `/api/notifications/read` | 标记已读，body：`ids`（数组）或 `all: true`；返回 `{updated}` |
+| DELETE | `/api/notifications` | 清空当前用户的全部通知，返回 `{deleted}` |
+
+通知均按 `user_id` 限定为当前用户私域数据，`DELETE /api/notifications` 不会删除其他用户的记录；该删除是物理删除（`notifications` 表无软删字段），返回的 `deleted` 为受影响行数。
+
 ## 账号安全（需登录）
 
 | 方法 | 路径 | 说明 |
@@ -275,6 +286,8 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 - 插件只接受管理员上传的本地包，不提供按 URL 安装：服务端不代为访问外部地址，包从哪来、摘要是否可信由管理员在本机核对。
 - `GET /api/site` 返回的 `plugins` 字段列出已启用的运行时插件 ID，供前端按需展示扩展入口。
 - 插件页面：插件实现 `GET /api/plugins/{id}/page` 返回 `{title, description, blocks}`，前端 `/p/{id}` 按白名单区块渲染；`pluginNav` 里的 `path` 约定为 `/p/{id}`。区块类型与字段见 `docs/PLUGINS.md` 的「插件页面容器」。
+- 页面区块新增 `image`：`{src, alt?, href?, caption?}`。宿主在出站前过滤 `/page` 响应：`src` 仅允许 `/uploads/`、`/api/plugins/` 前缀或 https 公网地址；不合法时删除该区块的 `src`（`href` 仅允许站内绝对路径或 https，不合法时删除 `href`）。内网主机（`localhost`、`*.local`、`10.0.0.0/8`、`127.0.0.0/8`、`192.168.0.0/16`、`169.254.0.0/16`、`172.16.0.0/12`）与脚本地址被剔除，只有 `/page` 路由生效。
+- 导航槽位 `navigation.slot` 支持 `header`（默认）、`quick`、`more`、`home`、`none`；`home` 只进入 `/api/site` 的 `pluginHome`，不进入顶部导航与悬浮菜单。
 - 个人主页面板：插件实现 `GET /api/plugins/{id}/profile` 返回 `{blocks}`，声明 `panels: ["profile"]` 后由前端嵌在「我的」页面；`GET /api/site` 的 `profilePanels` 给出 `[{pluginId,label}]`。
 - 示例「社区脉搏」提供 `GET /api/plugins/community-pulse/summary`，并在启停后动态加入 `pluginNav`。
 
