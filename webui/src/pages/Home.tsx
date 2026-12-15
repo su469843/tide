@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Hash, Sparkles } from "lucide-react"
+import { Ellipsis, Hash } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { api, isAbortError } from "@/lib/api"
 import type { Category, Paged, Topic } from "@/lib/types"
@@ -209,10 +209,14 @@ export function HomePage() {
                 type="button"
                 onClick={() => setMoreOpen((v) => !v)}
                 aria-expanded={moreOpen}
-                className={cn(tabClass(false), "gap-1")}
+                aria-label="更多插件入口"
+                title="更多"
+                className={cn(
+                  "grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-secondary hover:text-foreground",
+                  moreOpen ? "bg-secondary text-foreground" : "text-muted-foreground",
+                )}
               >
-                更多
-                <Sparkles className="size-3.5" />
+                <Ellipsis className="size-4" />
               </button>
               {moreOpen &&
                 homeEntries.map((item) => (
