@@ -172,6 +172,7 @@ function onHook(name, payloadJSON) {
 | `list` | `items[]`：`title`、可选 `subtitle` / `value` / `href` |
 | `table` | `columns[]`、`rows[][]`，列最多 8 |
 | `image` | `{src, alt?, href?, caption?}`：`src` 仅允许 `/uploads/`、`/api/plugins/` 前缀或 https 公网地址；`href` 同规则 | 单张图片卡片 |
+| `markdown` | `text`（Markdown）；宿主渲染后写入 `html` 字段，前端渲染该 HTML | 文档正文 |
 | `actions` | `items[]`：`label`、`href`、可选 `variant: "default" / "outline"` |
 
 约束：
@@ -311,6 +312,8 @@ Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
 | `tide_mail-template` | 邮件发信模板 | `mail.render` | 欢迎/验证/通知/测试邮件模板；设置 `GET/PUT /api/plugins/tide_mail-template/admin/settings`、预览 `POST /api/plugins/tide_mail-template/admin/preview` |
 | `tide_domain-whois` | 域名 WHOIS | `content.link_actions` | 为正文可注册域名追加 WHOIS 图标，站内弹窗查询 RDAP 注册信息 |
 | `tide_music-search` | 音乐搜索 | `GET /api/plugins/tide_music-search/{search,song,url,lyric,platforms,stream}` | 聚合 QQ/网易云/酷我/酷狗/咪咕/汽水音乐，服务端缓存与限速；帖子通过 `[music](平台:歌曲ID)` 渲染播放器与同步歌词 |
+| `tide_daily-wallpaper` | 每日壁纸 | `GET /api/plugins/tide_daily-wallpaper/{today,img,history,page,status,profile}` | 从 Bing 每日壁纸取图，同源图片代理与历史归档 |
+| `tide_docs` | 文档中心 | `GET /api/plugins/tide_docs/{page,doc,list}` | Markdown 文档发布与目录导航，内容存插件 KV |
 
 重依赖能力由 Go 侧提供，JS 只做编排与读取配置：图片压缩复用 `internal/imageopt`，外链装饰复用 `internal/linkactions`，媒体代理复用宿主的 `http.proxy`（允许 http/https、多跳重定向，浏览器 UA，拨号阶段阻断内网地址）。
 
