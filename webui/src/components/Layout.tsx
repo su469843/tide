@@ -15,7 +15,6 @@ import {
   Hash,
   LayoutGrid,
   CalendarCheck,
-  Activity,
   MessageCircle,
 } from "lucide-react"
 import { useApp } from "@/context/AppContext"
@@ -310,6 +309,8 @@ function MobileNav() {
   ]
   const enabled = site?.theme?.fabItems
   const items = enabled && enabled.length > 0 ? allItems.filter((it) => enabled.includes(it.key)) : allItems
+  // 应用中心是手机悬浮菜单的固定入口，不受主题开关与插件影响。
+  const fabItems = [{ key: "apps", label: "应用中心", icon: LayoutGrid, to: "/apps" }, ...items]
   const horizontalFab = site?.theme?.fabLayout === "horizontal"
 
   const glass =
@@ -334,7 +335,7 @@ function MobileNav() {
             )}
           >
             <div className={cn(horizontalFab ? "flex flex-row gap-0.5" : "flex flex-col gap-0.5")}>
-              {items.map((it) => {
+              {fabItems.map((it) => {
                 const Icon = it.icon
                 const active = it.to === "/" ? pathname === "/" : pathname.startsWith(it.to.split("?")[0])
                 return (
@@ -358,25 +359,6 @@ function MobileNav() {
                   </Link>
                 )
               })}
-              {(site?.pluginQuick ?? site?.pluginNav)?.map((item) => (
-                <Link
-                  key={item.pluginId}
-                  to={item.path}
-                  aria-label={item.label}
-                  title={item.label}
-                  className={cn(
-                    "rounded-[14px] border border-transparent text-muted-foreground transition-colors",
-                    horizontalFab
-                      ? "flex min-w-[58px] flex-col items-center gap-1 px-2 py-2 text-center"
-                      : "flex items-center gap-2.5 px-3 py-2.5",
-                    "hover:border-black/5 hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10",
-                    pathname === item.path && "bg-white/35 text-foreground dark:bg-white/10",
-                  )}
-                >
-                  <Activity className="size-[18px] shrink-0" strokeWidth={1.8} />
-                  <span className={cn("leading-none tracking-wide", horizontalFab ? "text-[11px]" : "text-[13px]")}>{item.label}</span>
-                </Link>
-              ))}
             </div>
           </div>
         )}

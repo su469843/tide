@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Ellipsis, Hash } from "lucide-react"
+import { Ellipsis, Hash, Sparkles } from "lucide-react"
 import { useApp } from "@/context/AppContext"
 import { api, isAbortError } from "@/lib/api"
 import type { Category, Paged, Topic } from "@/lib/types"
@@ -79,6 +79,7 @@ export function HomePage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let alive = true
@@ -148,6 +149,24 @@ export function HomePage() {
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
+  useEffect(() => {
+    if (!moreOpen) return
+    const onDown = (event: MouseEvent | TouchEvent) => {
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("touchstart", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("touchstart", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [moreOpen])
+
   const activeCat = categories.find((c) => c.slug === category)
   // 首页入口卡：只做展示，最多 3 个，不写死任何插件 id。
   const homeEntries = (site?.pluginHome || []).slice(0, 3)
@@ -211,53 +230,67 @@ export function HomePage() {
       )}
 
       {showCategoryTabs && !q && !tag && categories.length > 0 && (
-        <div className="-mx-4 mt-2.5 flex flex-nowrap items-center gap-x-5 overflow-x-auto overflow-y-hidden border-b border-border px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
-          <button onClick={() => setCategory("")} className={tabClass(!category)}>
-            全部
-          </button>
-          {categories.map((c) => (
-            <button key={c.id} onClick={() => setCategory(c.slug)} className={tabClass(category === c.slug)}>
-              {/^https?:\/\//.test(c.icon || "") ? (
-                <img src={c.icon} alt="" className="mr-1 size-3.5 object-contain" />
-              ) : c.icon ? (
-                <span className="mr-1">{c.icon}</span>
-              ) : null}
-              {c.name}
-            </button>
-          ))}
-          {homeEntries.length > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={() => setMoreOpen((v) => !v)}
-                aria-expanded={moreOpen}
-                aria-label="更多插件入口"
-                title="更多"
-                className={cn(
-                  "grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-secondary hover:text-foreground",
-                  moreOpen ? "bg-secondary text-foreground" : "text-muted-foreground",
-                )}
-              >
-                <Ellipsis className="size-4" />
+        <div className="relative mt-2.5 border-b border-border">
+          <div className="flex items-center gap-1">
+            <div className="-mx-4 flex min-w-0 flex-1 flex-nowrap items-center gap-x-5 overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
+              <button onClick={() => setCategory("")} className={tabClass(!category)}>
+                全部
               </button>
-              {moreOpen &&
-                homeEntries.map((item) => (
-                  <Link
-                    key={item.pluginId}
-                    to={item.path}
-                    className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border px-2.5 text-[12px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+              {categories.map((c) => (
+                <button key={c.id} onClick={() => setCategory(c.slug)} className={tabClass(category === c.slug)}>
+                  {/^https?:\/\//.test(c.icon || "") ? (
+                    <img src={c.icon} alt="" className="mr-1 size-3.5 object-contain" />
+                  ) : c.icon ? (
+                    <span className="mr-1">{c.icon}</span>
+                  ) : null}
+                  {c.name}
+                </button>
+              ))}
+            </div>
+            {homeEntries.length > 0 && (
+              <div className="relative shrink-0" ref={moreRef}>
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen((v) => !v)}
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                  aria-label="更多插件入口"
+                  title="更多"
+                  className={cn(
+                    "grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-secondary hover:text-foreground",
+                    moreOpen ? "bg-secondary text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  <Ellipsis className="size-4" />
+                </button>
+                {moreOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full z-30 mt-1 min-w-[150px] overflow-hidden rounded-xl border border-border bg-card p-1 shadow-lg"
                   >
-                    {item.label}
-                  </Link>
-                ))}
-            </>
-          )}
-          <Link
-            to="/tags"
-            className="ml-auto hidden h-9 items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
-          >
-            <Hash className="size-3.5" /> 标签
-          </Link>
+                    {homeEntries.map((item) => (
+                      <Link
+                        key={item.pluginId}
+                        to={item.path}
+                        role="menuitem"
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      >
+                        <Sparkles className="size-3.5 shrink-0" />
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <Link
+              to="/tags"
+              className="ml-auto hidden h-9 items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+            >
+              <Hash className="size-3.5" /> 标签
+            </Link>
+          </div>
         </div>
       )}
 

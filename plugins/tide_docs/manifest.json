@@ -1,7 +1,7 @@
 {
   "id": "tide_docs",
   "name": "文档中心",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "把 Markdown 文档发布成可导航的文档区：目录、正文、更新时间；内容存插件 KV，任何主题都能显示。",
   "entry": "main.js",
   "permissions": [
@@ -19,6 +19,6 @@
   "navigation": {
     "label": "文档",
     "path": "/p/tide_docs",
-    "slot": "more"
+    "slot": "home"
   }
 }

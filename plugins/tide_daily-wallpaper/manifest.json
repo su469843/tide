@@ -1,7 +1,7 @@
 {
   "id": "tide_daily-wallpaper",
   "name": "每日壁纸",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "取 Bing 每日壁纸，提供同源图片代理、历史归档与打开计数；不改内核，任意主题可用。",
   "entry": "main.js",
   "permissions": [
@@ -25,8 +25,5 @@
     "label": "每日壁纸",
     "path": "/p/tide_daily-wallpaper",
     "slot": "home"
-  },
-  "panels": [
-    "profile"
-  ]
+  }
 }
