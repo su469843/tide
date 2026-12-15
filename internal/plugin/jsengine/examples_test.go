@@ -225,3 +225,36 @@ func TestGrantCoinsDailyQuota(t *testing.T) {
 		t.Fatalf("over-quota user coins = %d, want 0", fresh.Coins)
 	}
 }
+
+func TestExampleHello(t *testing.T) {
+	p, err := LoadDir(exampleDir("tide_hello"))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	db := testDB(t)
+	u := testUser(t, db, "hello-user", 10)
+
+	code, out := call(t, p, db, u, "GET", "/ping", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("ping: code=%d out=%v", code, out)
+	}
+	data := out["data"].(map[string]any)
+	if data["pong"] != true || data["loggedIn"] != true {
+		t.Fatalf("ping data = %v", data)
+	}
+
+	code, out = call(t, p, db, u, "GET", "/page", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("page: code=%d out=%v", code, out)
+	}
+	page := out["data"].(map[string]any)
+	blocks, ok := page["blocks"].([]any)
+	if !ok || len(blocks) == 0 {
+		t.Fatalf("page blocks = %v", page["blocks"])
+	}
+
+	code, out = call(t, p, db, u, "GET", "/missing", "")
+	if code != 404 {
+		t.Fatalf("unknown route: code=%d out=%v", code, out)
+	}
+}

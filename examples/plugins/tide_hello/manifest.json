@@ -1,0 +1,11 @@
+{
+  "id": "tide_hello",
+  "name": "Hello 示例",
+  "version": "1.0.0",
+  "description": "最小可运行插件：一个 JSON 接口、一个页面容器、一个定时钩子，演示宿主能力与权限声明。",
+  "entry": "main.js",
+  "permissions": ["config.read", "kv", "user.read"],
+  "limits": { "timeoutMs": 2000, "maxRequestBytes": 65536, "maxResponseBytes": 65536, "concurrency": 4 },
+  "schedule": { "everyMinutes": 60 },
+  "navigation": { "label": "Hello 示例", "path": "/p/tide_hello", "slot": "home" }
+}
