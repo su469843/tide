@@ -37,6 +37,7 @@ import { WhoisSupport } from "@/components/WhoisSupport"
 import { TideMark } from "@/components/TideMark"
 import { ImageLightbox } from "@/components/ImageLightbox"
 import { AutoCheckinNotice } from "@/components/AutoCheckinNotice"
+import { CheckinDialog, openCheckinDialog } from "@/components/CheckinDialog"
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -191,10 +192,8 @@ export function Layout() {
                     )}
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to={`/u/${user.id}#checkin`}>
-                    <CalendarCheck className="size-4" /> 每日签到
-                  </Link>
+                <DropdownMenuItem onSelect={() => openCheckinDialog()}>
+                  <CalendarCheck className="size-4" /> 每日签到
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/bookmarks">
@@ -232,6 +231,7 @@ export function Layout() {
         </div>
       </header>
       <AutoCheckinNotice />
+      <CheckinDialog />
 
       <main
         className={cn(

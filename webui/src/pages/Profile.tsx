@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
+import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, CalendarDays, MessageCircle, Settings, Shield, Wallet } from "lucide-react"
 import { api } from "@/lib/api"
 import type { PluginPageBlock, Post, Topic, User } from "@/lib/types"
@@ -8,7 +8,6 @@ import { usePageSEO, siteURL } from "@/components/RouteMetadata"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { UserAvatar } from "@/components/UserAvatar"
-import { CheckinCard } from "@/components/CheckinCard"
 import { PluginBlocks } from "@/components/PluginBlocks"
 import { TopicCard } from "@/components/TopicCard"
 import { Spinner } from "@/components/Spinner"
@@ -19,7 +18,6 @@ import { topicHashPath } from "@/lib/topic-link"
 export function ProfilePage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
-  const location = useLocation()
   const { user: me, site, coinName } = useApp()
   const [user, setUser] = useState<User | null>(null)
   const [topics, setTopics] = useState<Topic[]>([])
@@ -30,7 +28,6 @@ export function ProfilePage() {
   const [error, setError] = useState("")
   const [panels, setPanels] = useState<{ pluginId: string; blocks: PluginPageBlock[] }[]>([])
   const isMe = !!me && String(me.id) === id
-  const showCheckin = isMe && location.hash === "#checkin"
 
   useEffect(() => {
     const list = site?.profilePanels || []
@@ -166,11 +163,6 @@ export function ProfilePage() {
         </Button>
       )}
 
-      {showCheckin && (
-        <div id="checkin" className="scroll-mt-20">
-          <CheckinCard />
-        </div>
-      )}
 
       {isMe && (
         <Link
