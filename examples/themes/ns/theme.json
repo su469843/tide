@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "id": "ns",
+  "name": "NS 社区风",
+  "version": "0.1.0",
+  "author": "Tide",
+  "homepage": "https://bbs.hk0.cc",
+  "license": "MIT",
+  "description": "参考 NS 论坛的紧凑社区列表：浅灰底、白色圆角卡片、绿色强调与单行帖子流。",
+  "radius": "0.5rem",
+  "tokens": {
+    "light": {
+      "background": "#f3f5f7",
+      "foreground": "#1c2430",
+      "card": "#ffffff",
+      "card-foreground": "#1c2430",
+      "popover": "#ffffff",
+      "popover-foreground": "#1c2430",
+      "primary": "#16a36a",
+      "primary-foreground": "#ffffff",
+      "secondary": "#eef2f5",
+      "secondary-foreground": "#1c2430",
+      "muted": "#eef2f5",
+      "muted-foreground": "#7b8794",
+      "accent": "#e8f6ef",
+      "accent-foreground": "#0f7a4d",
+      "destructive": "#e5484d",
+      "destructive-foreground": "#ffffff",
+      "border": "#e5e9ee",
+      "input": "#dce2e8",
+      "ring": "#16a36a",
+      "coral": "#ff6b6b",
+      "surface": "#ffffff"
+    },
+    "dark": {
+      "background": "#0f1418",
+      "foreground": "#e6ebf1",
+      "card": "#161d24",
+      "card-foreground": "#e6ebf1",
+      "popover": "#161d24",
+      "popover-foreground": "#e6ebf1",
+      "primary": "#35d39a",
+      "primary-foreground": "#072418",
+      "secondary": "#1d262e",
+      "secondary-foreground": "#e6ebf1",
+      "muted": "#1d262e",
+      "muted-foreground": "#8c99a8",
+      "accent": "#17352a",
+      "accent-foreground": "#9ff0cc",
+      "destructive": "#ff6b6b",
+      "destructive-foreground": "#1a0a0a",
+      "border": "#26313a",
+      "input": "#2c3843",
+      "ring": "#35d39a",
+      "coral": "#ff8080",
+      "surface": "#131a20"
+    }
+  },
+  "css": "theme.css",
+  "settings": [
+    {
+      "key": "content-width",
+      "label": "首页版心宽度",
+      "type": "number",
+      "default": 920,
+      "min": 720,
+      "max": 1120,
+      "help": "首页列表的居中宽度（px）",
+      "group": "布局"
+    },
+    {
+      "key": "title-size",
+      "label": "帖子标题字号",
+      "type": "number",
+      "default": 16,
+      "min": 14,
+      "max": 20,
+      "help": "首页帖子标题字号（px）",
+      "group": "排版"
+    },
+    {
+      "key": "excerpt-display",
+      "label": "摘要",
+      "type": "select",
+      "default": "none",
+      "options": [
+        {
+          "value": "none",
+          "label": "隐藏（紧凑流）"
+        },
+        {
+          "value": "block",
+          "label": "显示一行"
+        }
+      ],
+      "group": "排版"
+    }
+  ],
+  "preview": "preview.jpg"
+}

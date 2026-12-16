@@ -1,0 +1,133 @@
+/* NS 社区风：浅灰底、白色卡片流、绿色强调与紧凑标题行 */
+
+/* 顶栏 */
+html[data-theme="ns"] header {
+  background: var(--card);
+  border-bottom-color: var(--border);
+}
+html[data-theme="ns"] header .mark-text {
+  color: var(--primary);
+  letter-spacing: 0.01em;
+}
+html[data-theme="ns"] header nav a[aria-current="page"] {
+  color: var(--primary);
+}
+
+/* 首页版心宽度 */
+html[data-theme="ns"] body:has(.feed-list) main > div[class~="max-w-[720px]"] {
+  max-width: calc(var(--theme-content-width, 920) * 1px);
+}
+
+/* 分类标签：激活项用主色 */
+html[data-theme="ns"] body:has(.feed-list) button[class*="after:bg-foreground"] {
+  color: var(--primary);
+}
+html[data-theme="ns"] body:has(.feed-list) button[class*="after:bg-foreground"]::after {
+  background: var(--primary);
+}
+
+/* 帖子流：白色圆角卡片 */
+html[data-theme="ns"] .feed-list {
+  margin-top: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+html[data-theme="ns"] body:has(.feed-list) div[class~="border-t"][class~="border-border"] {
+  border-top-color: transparent;
+}
+html[data-theme="ns"] .feed-list > .feed-card {
+  display: block !important;
+  padding: 14px 18px !important;
+  transition: background-color 0.16s ease;
+}
+html[data-theme="ns"] .feed-list > .feed-card:hover {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+/* 隐藏列表序号列 */
+html[data-theme="ns"] .feed-card > span[aria-hidden="true"]:not([class*="feed-"]) {
+  display: none !important;
+}
+
+/* 卡片内排版：标题第一行，元信息与互动数同一行，右侧留白更紧凑 */
+html[data-theme="ns"] .feed-card > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: center;
+}
+html[data-theme="ns"] .feed-card .feed-title {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin-top: 0;
+  font-size: calc(var(--theme-title-size, 16) * 1px);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--foreground);
+}
+html[data-theme="ns"] .feed-card > div > div:first-child {
+  grid-column: 1;
+  grid-row: 2;
+  margin-top: 0;
+  font-size: 11.5px;
+}
+html[data-theme="ns"] .feed-card > div > p {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: var(--theme-excerpt-display, none);
+  margin-top: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+html[data-theme="ns"] .feed-card > div > div.flex-wrap {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin-top: 0;
+}
+html[data-theme="ns"] .feed-card > div > div:last-child {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  margin-top: 0;
+  gap: 12px;
+  font-size: 11px;
+}
+html[data-theme="ns"] .feed-card > div > div:first-child > span:first-child {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* 移动端 */
+@media (max-width: 640px) {
+  html[data-theme="ns"] .feed-list {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+  html[data-theme="ns"] .feed-list > .feed-card {
+    padding: 13px 14px !important;
+  }
+}
+
+/* 详情页正文卡片 */
+html[data-theme="ns"] main > div[class~="max-w-[720px]"] > article {
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+html[data-theme="ns"] .markdown-body a {
+  color: var(--primary);
+}
+@media (max-width: 640px) {
+  html[data-theme="ns"] main > div[class~="max-w-[720px]"] > article {
+    padding: 14px;
+    border-radius: 10px;
+  }
+}
