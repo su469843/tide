@@ -1,4 +1,4 @@
-# NS 社区风（ns）
+# NS 社区风（ns-forum）
 
 参考 NS 论坛的紧凑社区列表风格：浅灰页面底、白色圆角卡片流、绿色强调色、标题优先的帖子行。
 
@@ -24,7 +24,7 @@
 后台上传主题 ZIP，或在仓库中引用后执行：
 
 ```bash
-./scripts/tide pack examples/themes/ns
+./scripts/tide pack examples/themes/ns-forum
 ```
 
-预览地址：`/theme-preview/ns`
+预览地址：`/theme-preview/ns-forum`
