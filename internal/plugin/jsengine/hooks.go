@@ -33,6 +33,29 @@ func hookPayloadJSON(name string, raw any) (string, error) {
 			return "", errors.New("content.link_actions 载荷无效")
 		}
 		return jsonStr(map[string]any{"html": p.HTML, "host": p.Host})
+	case plugin.HookTopicAfterCreate:
+		p, ok := raw.(plugin.TopicAfterCreatePayload)
+		if !ok || p.Topic == nil {
+			return "", errors.New("topic.after_create 载荷无效")
+		}
+		t := p.Topic
+		out := map[string]any{
+			"id": t.ID, "title": t.Title, "categoryId": t.CategoryID, "userId": t.UserID,
+			"createdAt": t.CreatedAt,
+		}
+		if r := []rune(t.RawBody); len(r) > 0 {
+			if len(r) > 300 {
+				r = r[:300]
+			}
+			out["rawBody"] = string(r)
+		}
+		if t.Category != nil {
+			out["category"] = map[string]any{"id": t.Category.ID, "name": t.Category.Name, "slug": t.Category.Slug}
+		}
+		if t.User != nil {
+			out["user"] = map[string]any{"id": t.User.ID, "username": t.User.Username, "nickname": t.User.Nickname}
+		}
+		return jsonStr(out)
 	case plugin.HookContentBeforePublish:
 		p, ok := raw.(plugin.ContentBeforePublishPayload)
 		if !ok {
@@ -103,6 +126,10 @@ func hookResult(name string, exported any) (any, error) {
 	default:
 		return exported, nil
 	}
+}
+
+func (p *Plugin) hookTopicAfterCreate(ctx context.Context, rt *plugin.Context, raw any) (any, error) {
+	return p.callHook(ctx, rt, plugin.HookTopicAfterCreate, raw)
 }
 
 func (p *Plugin) hookUserRegistered(ctx context.Context, rt *plugin.Context, raw any) (any, error) {

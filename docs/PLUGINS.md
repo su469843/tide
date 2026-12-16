@@ -314,6 +314,7 @@ Hook 结果是 `{pluginId,value}` 列表，调用方按业务需要消费。
 | `tide_music-search` | 音乐搜索 | `GET /api/plugins/tide_music-search/{search,song,url,lyric,platforms,stream}` | 聚合 QQ/网易云/酷我/酷狗/咪咕/汽水音乐，服务端缓存与限速；帖子通过 `[music](平台:歌曲ID)` 渲染播放器与同步歌词 |
 | `tide_daily-wallpaper` | 每日壁纸 | `GET /api/plugins/tide_daily-wallpaper/{today,img,history,page,status,profile}` | 从 Bing 每日壁纸取图，同源图片代理与历史归档 |
 | `tide_docs` | 文档中心 | `GET /api/plugins/tide_docs/{page,doc,list}` | Markdown 文档发布与目录导航，内容存插件 KV |
+| `tide_webhook` | 事件推送 | `topic.after_create` / `post.after_create` / `user.registered` / `checkin.after` | 把发帖、回复、注册、签到推送到 Telegram/Discord/企业微信/钉钉/飞书或通用 Webhook |
 
 重依赖能力由 Go 侧提供，JS 只做编排与读取配置：图片压缩复用 `internal/imageopt`，外链装饰复用 `internal/linkactions`，媒体代理复用宿主的 `http.proxy`（允许 http/https、多跳重定向，浏览器 UA，拨号阶段阻断内网地址）。
 

@@ -1,0 +1,20 @@
+{
+  "id": "tide_webhook",
+  "name": "事件推送",
+  "version": "1.0.0",
+  "description": "把新主题、新回复、新成员、签到事件推送到 Telegram、企业微信、钉钉、飞书、Discord 或通用 Webhook；不改内核，地址与事件在后台配置。",
+  "entry": "main.js",
+  "permissions": [
+    "config.read",
+    "config.write",
+    "http.request",
+    "kv",
+    "user.read"
+  ],
+  "limits": {
+    "timeoutMs": 5000,
+    "maxRequestBytes": 65536,
+    "maxResponseBytes": 65536,
+    "concurrency": 2
+  }
+}
