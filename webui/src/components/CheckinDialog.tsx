@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useLocation, useNavigate } from "react-router-dom"
 import { CalendarCheck, Check, Sparkles } from "lucide-react"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -47,6 +48,8 @@ export function openCheckinDialog() {
 
 export function CheckinDialog() {
   const toast = useToast()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
   const [loading, setLoading] = useState(false)
@@ -65,13 +68,12 @@ export function CheckinDialog() {
     return () => window.removeEventListener(CHECKIN_OPEN_EVENT, onOpen)
   }, [])
 
-  // 兼容旧链接 /u/<id>#checkin：打开弹层后把 hash 清掉，避免刷新又弹。
+  // 兼容旧链接 /u/<id>#checkin：SPA 内改 hash 不会重挂载，所以监听路由的 hash。
   useEffect(() => {
-    if (window.location.hash !== "#checkin") return
+    if (location.hash !== "#checkin") return
     setOpen(true)
-    const { pathname, search } = window.location
-    window.history.replaceState(null, "", pathname + search)
-  }, [])
+    navigate(location.pathname + location.search, { replace: true })
+  }, [location.hash, location.pathname, location.search, navigate])
 
   useEffect(() => {
     if (!open) return
