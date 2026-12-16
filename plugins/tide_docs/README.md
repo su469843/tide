@@ -52,3 +52,16 @@ curl -X PUT -b cookie.txt \
 ## 与论坛的关系
 
 论坛负责讨论和反馈，文档中心负责稳定阅读；帖子可以链接文档，文档可以链接反馈帖。需要 Markdown 渲染时使用页面块 `markdown`，宿主统一渲染与过滤。
+
+## 同步仓库文档
+
+`docs/` 下的 8 篇核心文档可以用脚本一次性同步进文档中心，幂等、可重复运行：
+
+```bash
+./scripts/docs-sync.sh
+
+# 或复用已有管理员会话
+TIDE_BASE_URL=https://bbs.hk0.cc TIDE_COOKIE='tide_sess=<token>' ./scripts/docs-sync.sh
+```
+
+脚本会改写文内相对 `.md` 链接为 `/p/tide_docs?slug=...`，并在退出时清理临时会话。
