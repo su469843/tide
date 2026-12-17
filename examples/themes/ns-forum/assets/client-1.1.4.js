@@ -9,6 +9,17 @@ body.nsk-live #root { display: none !important; }
 body.nsk-live .iconpark-icon { display: inline-block; }
 body.nsk-live .site-title img, body.nsk-live .logo-link img { display: inline-block; vertical-align: middle; }
 body.nsk-live .post-content img { display: inline; }
+body.nsk-live #nsk-body-left .post-list .post-list-item > a { flex: 0 0 40px; width: 40px; }
+body.nsk-live #nsk-body-left .post-list .post-list-item .post-list-content { flex: 1 1 0; min-width: 0; }
+body.nsk-live #nsk-body-left .post-list .post-list-item .post-title { display: flex; align-items: flex-start; min-width: 0; }
+body.nsk-live #nsk-body-left .post-list .post-list-item .post-title > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; text-overflow: ellipsis; word-break: break-word; min-width: 0; }
+body.nsk-live #nsk-body-left .post-list .post-list-item .post-title > span { flex: 0 0 auto; }
+@media screen and (min-width: 501px) {
+  body.nsk-live #nsk-body-left .post-list .post-list-item .post-list-content { padding-right: 70px; }
+}
+@media screen and (max-width: 500px) {
+  body.nsk-live #nsk-body-left .post-list .post-list-item .post-title > a { -webkit-line-clamp: 2; }
+}
 body.nsk-live .avatar-normal { object-fit: cover; background-color: var(--bg-sub-color); }
 body.nsk-live .avatar { object-fit: cover; }
 body.nsk-live { min-height: 100vh; }
@@ -959,7 +970,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
     return `<li class="post-list-item${extraClass ? " " + extraClass : ""}">
       <a href="/u/${u.id || 0}" title="${name}">${avatarImg(u)}</a>
       <div class="post-list-content">
-        <div role="heading" aria-level="3" class="post-title"><a href="/t/${t.id}">${esc(t.title)}</a> ${pin}</div>
+        <div role="heading" aria-level="3" class="post-title"><a href="/t/${t.id}" title="${esc(t.title)}">${esc(t.title)}</a> ${pin}</div>
         <div class="post-info">
           <span class="info-item info-author">${icon("user")} <a href="/u/${u.id || 0}">${name}</a></span>
           <span class="info-item info-views">${icon("eyes")} <span title="${Number(t.views || 0)} views">${Number(t.views || 0)}</span></span>
