@@ -1,1 +1,2 @@
-/* NS 社区风：前台界面由 assets/client-1.0.0.js 按 NodeSeek 结构整体渲染，令牌用于其它前台页面。 */
+/* NS 社区风：客户端接管前台页面前先隐藏 Tide 原生根节点，避免切换闪屏；不支持的路由由客户端加 .nsk-fallback 放行。 */
+html[data-theme="ns-forum"]:not(.nsk-fallback) #root { display: none !important; }

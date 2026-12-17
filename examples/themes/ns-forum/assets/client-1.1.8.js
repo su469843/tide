@@ -604,6 +604,8 @@ body.nsk-live .code-copy-btn:hover { background: rgba(0, 0, 0, 0.18); color: #ff
 body.nsk-live .dark-layout .code-copy-btn { color: #ddd; background: rgba(255, 255, 255, 0.1); }
 body.nsk-live .dark-layout .code-copy-btn:hover { background: rgba(255, 255, 255, 0.2); }
 body.nsk-live .code-copy-btn.copied { background: #2ecc71; color: #fff; }
+body.dark-layout .nsk-modal .nsk-modal-row { border-bottom-color: rgba(255, 255, 255, 0.1); }
+body.dark-layout .nsk-modal .nsk-modal-row b { color: #999; }
 
 `;
   const ref = window.TideTheme && window.TideTheme.__ns || {};
@@ -838,6 +840,7 @@ body.nsk-live .code-copy-btn.copied { background: #2ecc71; color: #fff; }
     seq++;
     cleanupNodes();
     teardownStyles();
+    document.documentElement.classList.add("nsk-fallback");
   }
   function syncBodyTheme() {
     const dark = isDark();
@@ -1001,10 +1004,14 @@ body.nsk-live .code-copy-btn.copied { background: #2ecc71; color: #fff; }
     return `<div id="fast-nav-button-group" data-nsk><div id="back-to-top" class="nav-item-btn" role="button" title="回到顶部">${icon("up")}</div><div id="back-to-parent" class="nav-item-btn" role="button" title="返回上一级">${icon("back")}</div><div id="back-to-bottom" class="nav-item-btn" role="button" title="回到底部">${icon("down")}</div></div>`;
   }
   function footerHtml() {
+    const icon = (name) => `<svg class="iconpark-icon" style="width:32px;height:32px;color:#999"><use href="#nsk-${name}"></use></svg>`;
     return `<footer data-nsk><div class="contain">
-      <div class="col"><div class="group-head-link">站内导航</div><ul><a href="/about"><li>关于本站</li></a><a href="/tags"><li>标签</li></a><a href="/apps"><li>应用中心</li></a><a href="/feed.xml"><li>RSS订阅</li></a><a href="/sitemap.xml"><li>sitemap</li></a></ul></div>
-      <div class="col"><div class="group-head-link">文档与扩展</div><ul><a href="/p/tide_docs"><li>文档中心</li></a><a href="/p/tide_docs?slug=plugins"><li>插件开发</li></a><a href="/p/tide_docs?slug=themes"><li>主题开发</li></a><a href="/p/tide_daily-wallpaper"><li>每日壁纸</li></a><a href="/more"><li>更多入口</li></a></ul></div>
-      <div class="col"><div class="group-head-link">项目</div><ul><a href="https://gitea.com/xkd/bbs" target="_blank" rel="noopener external nofollow"><li>Gitea 仓库</li></a><a href="/api/site" target="_blank"><li>站点信息 API</li></a></ul></div>
+      <div class="col pc"><div class="group-head-link">相关网站</div><ul><a href="https://gitea.com/xkd/bbs" target="_blank" rel="noopener external nofollow"><li>Gitea 仓库</li></a><a href="/p/tide_docs" target="_blank"><li>文档中心</li></a><a href="/apps" target="_blank"><li>应用中心</li></a></ul></div>
+      <div class="col pc"><div class="group-head-link">站内导航</div><ul><a href="/about"><li>关于本站</li></a><a href="/c/theme"><li>主题版块</li></a><a href="/tags"><li>标签</li></a><a href="/feed.xml"><li>RSS订阅</li></a><a href="/sitemap.xml"><li>sitemap</li></a></ul></div>
+      <div class="col"><div class="group-head-link">主题与文档</div><ul><a href="/apps"><li>应用中心</li></a><a href="/p/tide_docs"><li>文档中心</li></a><a href="/p/tide_docs?slug=plugins"><li>插件开发</li></a><a href="/p/tide_docs?slug=themes"><li>主题开发</li></a><a href="/p/tide_daily-wallpaper"><li>每日壁纸</li></a></ul></div>
+      <div class="col pc"><div class="group-head-link">项目</div><ul><a href="https://gitea.com/xkd/bbs" target="_blank" rel="noopener external nofollow"><li>源码仓库</li></a><a href="/api/site" target="_blank"><li>站点信息 API</li></a><a href="/more"><li>更多入口</li></a></ul></div>
+      <div class="col social"><div class="group-head-link">联系我们</div><ul><li><a href="https://gitea.com/xkd/bbs" target="_blank" rel="noopener external nofollow" title="Gitea">${icon("link")}</a></li><li><a href="/feed.xml" title="RSS">${icon("cooperative-handshake")}</a></li></ul></div>
+      <div class="foot"><div style="text-align:center;color:#999;padding:5px 0;">Copyright © 2026 Tide · MIT License</div></div>
     </div></footer>`;
   }
   function pagerHtml(route, totalPages, current, cls, urlFor) {
@@ -1260,7 +1267,7 @@ body.nsk-live .code-copy-btn.copied { background: #2ecc71; color: #fff; }
       cachedApi("/auth/me").catch(() => null),
       cachedApi("/categories"),
       api("/topics?" + sp.toString()),
-      api("/topics?" + hotParams.toString()).catch(() => ({ items: [] })),
+      cachedApi("/topics?" + hotParams.toString(), 30000).catch(() => ({ items: [] })),
     ]);
     if (token !== seq) return;
     const categories = cats.items || [];
@@ -1727,6 +1734,7 @@ body.nsk-live .code-copy-btn.copied { background: #2ecc71; color: #fff; }
     const token = ++seq;
     const route = parseRoute();
     if (!route) { teardown(); return; }
+    document.documentElement.classList.remove("nsk-fallback");
     ensureStyle();
     document.body.classList.add("nsk-live", "bg1");
     syncBodyTheme();
