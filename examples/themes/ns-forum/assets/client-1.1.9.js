@@ -908,7 +908,7 @@ body.dark-layout .nsk-modal .nsk-modal-row b { color: #999; }
     const active = route.type === "list" ? route.category : "";
     const rows = categories.map((c) => `<a href="/c/${encodeURIComponent(c.slug)}" class="${active === c.slug ? "selected" : ""}"><p>${icon(categoryIcon(c.slug))} <span>${esc(c.name)}</span></p></a>`).join("");
     const account = me
-      ? `<div class="user-card-container welcome-new"><h4>你好，${esc(displayName(me))}!</h4><p style="line-height:1.5">欢迎回到 ${esc(site.name || "潮汐 Tide")}。</p><div class="P"><a href="/u/${me.id}" class="btn" style="color:white;margin-right:5px;">个人主页</a> <a href="/settings" class="btn" style="color:white">设置</a></div></div>`
+      ? `<div class="user-card-container welcome-new"><h4>你好，${esc(displayName(me))}!</h4><p style="line-height:1.5">欢迎回到 ${esc(site.name || "潮汐 Tide")}。</p><div class="P"><a href="/u/${me.id}" class="btn" style="color:white;margin-right:5px;">个人主页</a> <a href="/settings" class="btn" style="color:white;margin-right:5px;">设置</a> <a href="/login" class="btn" data-nsk-logout style="color:white">退出</a></div></div>`
       : `<div class="user-card-container welcome-new"><h4>你好啊，陌生人!</h4><p style="line-height:1.5">我的朋友，看起来你是新来的，如果想参与到讨论中，点击下面的按钮！</p><p></p><div class="P"><a href="/login" rel="nofollow" class="btn" style="color:white;margin-right:5px;">登录</a> <a href="/register" rel="nofollow" class="btn" style="color:white">注册</a></div></div>`;
     return `<div class="nsk-drawer-root" data-nsk><div class="global-mask" style="display:none"></div><div id="left-slide-panel" style="left:-100%" role="dialog" aria-modal="true" aria-label="版块菜单" aria-hidden="true" inert>${account}<div class="category-mobile"><h2>${icon("all-application-73gj9dff")} <span>所有板块</span></h2><div>${rows}</div></div></div></div>`;
   }
@@ -988,7 +988,7 @@ body.dark-layout .nsk-modal .nsk-modal-row b { color: #999; }
     ];
     const quickItems = quick.map(([href, ic, label]) => `<li><a href="${href}">${icon(ic)} <span>${label}</span></a></li>`).join("");
     const welcome = me
-      ? `<div class="nsk-panel"><h4>你好，${esc(displayName(me))}!</h4><div class="small-margin">欢迎回到 ${esc(site.name || "潮汐 Tide")}。</div><div class="small-margin"><a href="/u/${me.id}" class="btn" style="color:white;margin-right:5px;">个人主页</a> <a href="/settings" class="btn" style="color:white">设置</a></div></div>`
+      ? `<div class="nsk-panel"><h4>你好，${esc(displayName(me))}!</h4><div class="small-margin">欢迎回到 ${esc(site.name || "潮汐 Tide")}。</div><div class="small-margin"><a href="/u/${me.id}" class="btn" style="color:white;margin-right:5px;">个人主页</a> <a href="/settings" class="btn" style="color:white;margin-right:5px;">设置</a> <a href="/login" class="btn" data-nsk-logout style="color:white">退出</a></div></div>`
       : `<div class="nsk-panel"><h4>你好啊，陌生人!</h4><div class="small-margin">我的朋友，看起来你是新来的，如果想参与到讨论中，点击下面的按钮！</div><div class="small-margin"><a href="/login" rel="nofollow" class="btn" style="color:white;margin-right:5px;">登录</a> <a href="/register" rel="nofollow" class="btn" style="color:white">注册</a></div></div>`;
     const categoryList = `<div class="nsk-panel category-list"><h4 aria-level="2">${icon("all-application-73gj9dff")} <span>所有版块</span></h4><ul>${(categories || []).map((c) => `<li><a href="/c/${encodeURIComponent(c.slug)}">${icon(categoryIcon(c.slug))} <span>${esc(c.name)}</span></a></li>`).join("")}</ul></div>`;
     const users = site.stats && site.stats.users ? site.stats.users : 0;
@@ -1088,6 +1088,11 @@ body.dark-layout .nsk-modal .nsk-modal-row b { color: #999; }
   }
   function bindCommon(site) {
     $$(".color-theme-switcher").forEach((el) => el.addEventListener("click", toggleTheme));
+    $$("[data-nsk-logout]").forEach((link) => link.addEventListener("click", async (e) => {
+      e.preventDefault();
+      try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch (err) {}
+      go("/");
+    }));
     $$("form.search-box").forEach((form) => form.addEventListener("submit", (e) => {
       e.preventDefault();
       const input = form.querySelector("input[name=q]");
@@ -1392,7 +1397,10 @@ body.dark-layout .nsk-modal .nsk-modal-row b { color: #999; }
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json || json.ok === false) throw new Error((json && json.error) || "登录失败");
-        if (json.data && json.data.twoFactorRequired) throw new Error("需要两步验证，请使用 Tide 原生登录页完成");
+        if (json.data && json.data.twoFactorRequired) {
+          showTwoFactor(login, json.data.challenge || "");
+          return;
+        }
         const next = new URLSearchParams(location.search).get("next") || "/";
         go(next);
       } catch (err) {
@@ -1400,6 +1408,41 @@ body.dark-layout .nsk-modal .nsk-modal-row b { color: #999; }
         if (btn) btn.disabled = false;
       }
     });
+    function showTwoFactor(loginForm, challenge) {
+      const panel = loginForm.closest("#login-panel");
+      if (!panel) return;
+      panel.innerHTML = `<form class="pure-form pure-form-stacked" data-nsk-2fa>
+        <fieldset>
+          <legend>两步验证</legend>
+          <label for="stacked-otp">验证码 / 恢复码</label>
+          <input id="stacked-otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="000000 或 xxxx-xxxx">
+          <div class="nsk-form-error" data-nsk-auth-error style="display:none"></div>
+          <div class="login-btn-group"><button type="submit" class="pure-button"> 验证 </button><span><a href="/login">返回登录</a></span></div>
+        </fieldset>
+      </form>`;
+      const form = panel.querySelector("[data-nsk-2fa]");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const code = (form.querySelector("#stacked-otp").value || "").trim();
+        if (!code) { authError(form, "请输入验证码或恢复码"); return; }
+        const btn = form.querySelector("button[type=submit]");
+        if (btn) btn.disabled = true;
+        try {
+          const res = await fetch("/api/auth/2fa/verify", {
+            method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ challenge, code }),
+          });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json || json.ok === false) throw new Error((json && json.error) || "验证失败");
+          const next = new URLSearchParams(location.search).get("next") || "/";
+          go(next);
+        } catch (err) {
+          authError(form, err.message || "验证失败");
+          if (btn) btn.disabled = false;
+        }
+      });
+    }
     const reg = $("[data-nsk-register]");
     if (reg) reg.addEventListener("submit", async (e) => {
       e.preventDefault();
