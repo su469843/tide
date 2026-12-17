@@ -1661,7 +1661,7 @@ body.dark-layout .nsk-modal .nsk-modal-row b { color: #999; }
     const cat = topic.category || {};
     const u = topic.user || {};
     const name = esc(displayName(u));
-    const pinned = topic.pinned ? ` <span title="置顶">${icon("pin", "width:15px;height:15px")}</span>` : "";
+    const pinned = topic.pinned ? ` <span title="置顶"><svg class="iconpark-icon pined circle-icon" style="width:15px;height:15px"><use href="#nsk-pin"></use></svg></span>` : "";
     const gated = topic.gated;
     const body = gated
       ? `<div class="nsk-error">${esc(topic.gatedReason || "登录后可见主题内容")}</div>`
