@@ -11,15 +11,6 @@ body.nsk-live .site-title img, body.nsk-live .logo-link img { display: inline-bl
 body.nsk-live .post-content img { display: inline; }
 body.nsk-live #nsk-body-left .post-list .post-list-item > a { flex: 0 0 40px; width: 40px; }
 body.nsk-live #nsk-body-left .post-list .post-list-item .post-list-content { flex: 1 1 0; min-width: 0; }
-body.nsk-live #nsk-body-left .post-list .post-list-item .post-title { display: flex; align-items: flex-start; min-width: 0; }
-body.nsk-live #nsk-body-left .post-list .post-list-item .post-title > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; text-overflow: ellipsis; word-break: break-word; min-width: 0; }
-body.nsk-live #nsk-body-left .post-list .post-list-item .post-title > span { flex: 0 0 auto; }
-@media screen and (min-width: 501px) {
-  body.nsk-live #nsk-body-left .post-list .post-list-item .post-list-content { padding-right: 70px; }
-}
-@media screen and (max-width: 500px) {
-  body.nsk-live #nsk-body-left .post-list .post-list-item .post-title > a { -webkit-line-clamp: 2; }
-}
 body.nsk-live .avatar-normal { object-fit: cover; background-color: var(--bg-sub-color); }
 body.nsk-live .avatar { object-fit: cover; }
 body.nsk-live { min-height: 100vh; }
@@ -627,15 +618,32 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
     }
     location.href = path;
   }
-  function pad(n) { return String(n).padStart(2, "0"); }
-  function dateTitle(iso) {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return "";
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const DATE_FMT = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  function parseDate(value) {
+    if (!value) return null;
+    if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+    let s = String(value).trim();
+    if (!s) return null;
+    if (!/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s)) {
+      s = s.replace(" ", "T");
+      if (!s.includes("T")) s += "T00:00:00";
+      s += "+08:00";
+    }
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
   }
-  function timeAgo(iso) {
-    const t = new Date(iso).getTime();
-    if (!isFinite(t)) return "";
+  function dateTitle(value) {
+    const d = parseDate(value);
+    return d ? DATE_FMT.format(d).replace(",", "") : "";
+  }
+  function dateAttr(value) {
+    const d = parseDate(value);
+    return d ? d.toISOString() : "";
+  }
+  function timeAgo(value) {
+    const d = parseDate(value);
+    if (!d) return "";
+    const t = d.getTime();
     const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
     if (sec < 60) return sec + "s ago";
     const min = Math.floor(sec / 60);
@@ -674,6 +682,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       tutorials: "school",
       "wallpaper-phone": "pic-one",
       "wallpaper-desktop": "dashboard-one",
+      theme: "optimize",
     };
     return map[slug] || "all-application-73gj9dff";
   }
@@ -976,7 +985,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
           <span class="info-item info-views">${icon("eyes")} <span title="${Number(t.views || 0)} views">${Number(t.views || 0)}</span></span>
           <span title="${Number(t.replyCount || 0)} comments" class="info-item info-comments-count">${icon("comments")} <span title="${Number(t.replyCount || 0)} comments">${Number(t.replyCount || 0)}</span></span>
           ${lastId ? `<span class="info-item info-last-commenter">${lastIcon} <a href="/u/${lastId}">${lastUser ? esc(displayName(lastUser)) : ("用户" + lastId)}</a></span>` : ""}
-          <a href="/t/${t.id}" class="info-item info-last-comment-time"><time title="${dateTitle(t.lastPostAt || t.createdAt)}" datetime="${esc(t.lastPostAt || t.createdAt || "")}">${timeAgo(t.lastPostAt || t.createdAt)}</time></a>
+          <a href="/t/${t.id}" class="info-item info-last-comment-time"><time title="${dateTitle(t.lastPostAt || t.createdAt)}" datetime="${esc(dateAttr(t.lastPostAt || t.createdAt))}">${timeAgo(t.lastPostAt || t.createdAt)}</time></a>
           ${lastMobile ? "" : `<a href="/c/${encodeURIComponent(cat.slug || "")}" class="info-item post-category">${esc(cat.name || "")}</a>`}
         </div>
       </div>
@@ -1227,7 +1236,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       <div class="avatar-wrapper"><a title="${name}" href="/u/${u && u.id ? u.id : 0}">${avatarImg(u)}</a></div>
       <div>
         <div class="author-info"><a href="/u/${u && u.id ? u.id : 0}" class="author-name">${name}</a>${role}${extraHtml || ""}</div>
-        <div class="content-info"><span class="date-created"><time title="${dateTitle(iso)}" datetime="${esc(iso)}">${timeAgo(iso)}</time></span>${edited}</div>
+        <div class="content-info"><span class="date-created"><time title="${dateTitle(iso)}" datetime="${esc(dateAttr(iso))}">${timeAgo(iso)}</time></span>${edited}</div>
       </div>
       <div class="floor-link-wrapper"><a href="#${floor}" class="floor-link">#${floor}</a></div>
     </div>`;
@@ -1250,6 +1259,8 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
   }
   function bindAuth() {
     const login = $("[data-nsk-login]");
+    const sms = document.querySelector("[data-nsk-sms]");
+    if (sms) sms.addEventListener("click", (e) => { e.preventDefault(); alert("短信动态验证暂未开放，请使用密码登录。"); });
     if (login) login.addEventListener("submit", async (e) => {
       e.preventDefault();
       const identity = (login.querySelector("#stacked-email").value || "").trim();
@@ -1282,6 +1293,10 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       const confirm = reg.querySelector("#password-reinput").value || "";
       if (!username || !email || !password) { authError(reg, "请填写用户名、邮箱和密码"); return; }
       if (password !== confirm) { authError(reg, "两次输入的密码不一致"); return; }
+      const method = reg.querySelector("input[name=contact-method]:checked");
+      if (method && method.value === "phone") { authError(reg, "手机号验证暂未开放，请选择邮箱验证"); return; }
+      const agree = reg.querySelector("#agree-tos");
+      if (agree && !agree.checked) { authError(reg, "请先勾选同意服务条款协议"); return; }
       const btn = reg.querySelector("button[type=submit]");
       if (btn) btn.disabled = true;
       try {
@@ -1330,9 +1345,9 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
     };
     let content = "";
     if (section === "discussions") {
-      content = `<div class="discussion-wrapper">${topics.length ? topics.map((t) => `<a class="discussion-item" href="/t/${t.id}"><p>${esc(t.title || "")}</p><p>${timeAgo(t.lastPostAt || t.createdAt)}</p></a>`).join("") : `<p>暂无主题</p>`}</div>`;
+      content = `<div class="discussion-wrapper">${topics.length ? topics.map((t) => `<a class="discussion-item" href="/t/${t.id}"><p>${esc(t.title || "")}</p><p><time title="${dateTitle(t.lastPostAt || t.createdAt)}" datetime="${esc(dateAttr(t.lastPostAt || t.createdAt))}">${timeAgo(t.lastPostAt || t.createdAt)}</time></p></a>`).join("") : `<p>暂无主题</p>`}</div>`;
     } else if (section === "comments") {
-      content = `<div class="discussion-wrapper">${replies.length ? replies.map((r) => `<a class="discussion-item" href="/t/${r.topicId || 0}"><p>${esc(r.excerpt || r.rawBody || r.body || "")}</p><p>${timeAgo(r.createdAt)}</p></a>`).join("") : `<p>暂无评论</p>`}</div>`;
+      content = `<div class="discussion-wrapper">${replies.length ? replies.map((r) => `<a class="discussion-item" href="/t/${r.topicId || 0}"><p>${esc(r.excerpt || r.rawBody || r.body || "")}</p><p><time title="${dateTitle(r.createdAt)}" datetime="${esc(dateAttr(r.createdAt))}">${timeAgo(r.createdAt)}</time></p></a>`).join("") : `<p>暂无评论</p>`}</div>`;
     } else {
       const cards = [
         `<div class="card-item">${icon("stopwatch-start")}<div class="name">加入天数</div><div class="value">${joinDays}</div></div>`,
@@ -1388,7 +1403,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
             <label for="stacked-password">密码</label>
             <input type="password" id="stacked-password" name="password" placeholder="Password" autocomplete="current-password">
             <div class="nsk-form-error" data-nsk-auth-error style="display:none"></div>
-            <div class="login-btn-group"><button type="submit" class="pure-button"> 登录 </button><span><a href="/forgot-password" style="margin-right: 8px;">忘记密码？</a></span></div>
+            <div class="login-btn-group"><button type="submit" class="pure-button"> 登录 </button><span><a href="/forgot-password" style="margin-right: 8px;">邮箱动态验证</a><a href="/login" style="margin-right: 8px;" data-nsk-sms>短信动态验证</a></span></div>
           </fieldset>
         </form>
       </div></div>`;
@@ -1427,9 +1442,27 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
           <input id="password-reinput" type="password" autocomplete="new-password">
         </fieldset>
         <fieldset>
-          <legend>邮箱</legend>
-          <input id="stacked-email" type="email" autocomplete="email">
+          <legend>选择联系方式</legend>
+          <div class="contact-methods">
+            <label class="pure-radio"><input type="radio" name="contact-method" value="email" checked><span>邮箱验证</span></label>
+            <label class="pure-radio"><input type="radio" name="contact-method" value="phone"><span>手机号验证</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>邮箱验证</legend>
+          <input id="stacked-email" type="email" placeholder="Email" autocomplete="email">
           <span class="pure-form-message"> 用于登录、找回密码和通知 </span>
+        </fieldset>
+        <fieldset>
+          <legend>邀请码</legend>
+          <input id="invite-code" type="text" placeholder="可选">
+          <div class="pure-form-message"> 选填，Tide 当前不使用邀请码 </div>
+        </fieldset>
+        <fieldset>
+          <legend>服务协议</legend>
+          <input id="agree-tos" type="checkbox">
+          <label for="agree-tos"> 同意 </label>
+          <a id="TermsOfService" href="/about"> 服务条款协议 </a>
         </fieldset>
         <div class="nsk-form-error" data-nsk-auth-error style="display:none"></div>
         <button type="submit" class="btn">提交注册</button>
@@ -1486,7 +1519,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       <div class="avatar-wrapper"><a title="${name}" href="/u/${u.id || 0}">${avatarImg(u)}</a></div>
       <div>
         <div class="author-info"><a href="/u/${u.id || 0}" class="author-name">${name}</a><span class="is-poster role-tag nsk-badge">楼主</span>${u.role === "admin" ? `<span class="role-tag role-admin nsk-badge">管理员</span>` : ""}</div>
-        <div class="content-info"><span class="date-created"><time title="${dateTitle(topic.createdAt)}" datetime="${esc(topic.createdAt || "")}">${timeAgo(topic.createdAt)}</time></span>${opEdited} <span class="content-category"> in <a href="/c/${encodeURIComponent(cat.slug || "")}">${esc(cat.name || "")}</a></span></div>
+        <div class="content-info"><span class="date-created"><time title="${dateTitle(topic.createdAt)}" datetime="${esc(dateAttr(topic.createdAt))}">${timeAgo(topic.createdAt)}</time></span>${opEdited} <span class="content-category"> in <a href="/c/${encodeURIComponent(cat.slug || "")}">${esc(cat.name || "")}</a></span></div>
       </div>
       <div class="floor-link-wrapper"><a href="#0" class="floor-link">#0</a></div>
     </div>`;
