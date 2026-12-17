@@ -593,6 +593,18 @@ body.nsk-live .post-content .tide-toc .tide-toc-3 { padding-left: 1rem; font-siz
 .nsk-modal .nsk-modal-row b { flex: 0 0 84px; color: #888; font-weight: 400; }
 .nsk-modal .nsk-modal-row span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 
+@media screen and (max-width: 500px) {
+  body.nsk-live .mobile-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  body.nsk-live .mobile-nav::-webkit-scrollbar { display: none; }
+  body.nsk-live .mobile-nav li { flex: 0 0 auto; }
+}
+
+body.nsk-live .code-copy-btn { color: #666; background: rgba(0, 0, 0, 0.06); }
+body.nsk-live .code-copy-btn:hover { background: rgba(0, 0, 0, 0.18); color: #fff; }
+body.nsk-live .dark-layout .code-copy-btn { color: #ddd; background: rgba(255, 255, 255, 0.1); }
+body.nsk-live .dark-layout .code-copy-btn:hover { background: rgba(255, 255, 255, 0.2); }
+body.nsk-live .code-copy-btn.copied { background: #2ecc71; color: #fff; }
+
 `;
   const ref = window.TideTheme && window.TideTheme.__ns || {};
   let seq = 0;
@@ -1191,6 +1203,27 @@ body.nsk-live .post-content .tide-toc .tide-toc-3 { padding-left: 1rem; font-siz
     $$(".post-content img").forEach((img) => {
       if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
       if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
+    });
+    $$(".post-content pre").forEach((pre) => {
+      if (pre.parentElement && pre.parentElement.classList.contains("code-copy-wrapper")) return;
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-copy-wrapper";
+      pre.parentNode.insertBefore(wrapper, pre);
+      wrapper.appendChild(pre);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "code-copy-btn";
+      btn.title = "复制代码";
+      btn.setAttribute("aria-label", "复制代码");
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>';
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(pre.innerText);
+          btn.classList.add("copied");
+          setTimeout(() => btn.classList.remove("copied"), 1200);
+        } catch (e) {}
+      });
+      wrapper.appendChild(btn);
     });
     $$(".tide-whois-btn").forEach((btn) => btn.addEventListener("click", (e) => {
       e.preventDefault();
