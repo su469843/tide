@@ -9,6 +9,8 @@ body.nsk-live #root { display: none !important; }
 body.nsk-live .iconpark-icon { display: inline-block; }
 body.nsk-live .site-title img, body.nsk-live .logo-link img { display: inline-block; vertical-align: middle; }
 body.nsk-live .post-content img { display: inline; }
+body.nsk-live .avatar-normal { object-fit: cover; background-color: var(--bg-sub-color); }
+body.nsk-live .avatar { object-fit: cover; }
 body.nsk-live { min-height: 100vh; }
 .topic-carousel-item { display: none !important; }
 .topic-carousel-item.is-active { display: flex !important; }
@@ -634,12 +636,23 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
   }
   function displayName(u) {
     if (!u) return "匿名";
-    return String(u.nickname || u.username || ("用户" + (u.id || "")));
+    if (u.nickname) return String(u.nickname);
+    if (u.username) return String(u.username);
+    if (u.status === "disabled") return "已注销";
+    return "用户" + (u.id || "");
+  }
+  function avatarFallback(u) {
+    const id = Number(u && u.id) || 0;
+    return "/avatars/tide/" + ((((id - 1) % 57) + 57) % 57) + ".png";
   }
   function avatarOf(u) {
     if (u && u.avatar) return u.avatar;
-    const n = u && u.id ? (Number(u.id) % 8) + 1 : 1;
-    return "/avatars/0" + n + ".svg";
+    return avatarFallback(u);
+  }
+  function avatarImg(u, cls) {
+    const id = Number(u && u.id) || 0;
+    const fallback = avatarFallback(u);
+    return `<img src="${esc(avatarOf(u))}" alt="${esc(displayName(u))}" data-uid="${id}" class="${cls || "avatar-normal"}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}'">`;
   }
   function categoryIcon(slug) {
     const map = {
@@ -889,7 +902,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
     const categoryList = `<div class="nsk-panel category-list"><h4 aria-level="2">${icon("all-application-73gj9dff")} <span>所有版块</span></h4><ul>${(categories || []).map((c) => `<li><a href="/c/${encodeURIComponent(c.slug)}">${icon(categoryIcon(c.slug))} <span>${esc(c.name)}</span></a></li>`).join("")}</ul></div>`;
     const users = site.stats && site.stats.users ? site.stats.users : 0;
     const newcomers = (newUsers || []).length
-      ? `<h4 aria-level="2">🎉欢迎新用户🎉</h4><div class="nsk-new-member-board">${newUsers.slice(0, 8).map((u) => `<div class="new-member-item"><a href="/u/${u.id}" title="${esc(displayName(u))}"><img src="${esc(avatarOf(u))}" class="avatar-normal" loading="lazy" decoding="async" alt="${esc(displayName(u))}"></a><div>${esc(displayName(u))}</div></div>`).join("")}</div>`
+      ? `<h4 aria-level="2">🎉欢迎新用户🎉</h4><div class="nsk-new-member-board">${newUsers.slice(0, 8).map((u) => `<div class="new-member-item"><a href="/u/${u.id}" title="${esc(displayName(u))}">${avatarImg(u)}</a><div>${esc(displayName(u))}</div></div>`).join("")}</div>`
       : "";
     return `${welcome}
       <div class="nsk-panel quick-access"><h4 aria-level="2">${icon("rocket-one")} <span>快捷功能区</span></h4><ul role="nav">${quickItems}</ul></div>
@@ -939,12 +952,12 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
     const u = t.user || {};
     const cat = t.category || {};
     const name = esc(displayName(u));
-    const pin = t.pinned ? `<span title="置顶">${icon("pin", "width:15px;height:15px")}</span>` : "";
+    const pin = t.pinned ? `<span title="置顶"><svg class="iconpark-icon pined circle-icon" style="width:15px;height:15px"><use href="#nsk-pin"></use></svg></span>` : "";
     const lastIcon = icon("lightning");
     const lastId = t.lastPostUserId || 0;
     const lastUser = t.__lastUser || (u.id && u.id === lastId ? u : null);
     return `<li class="post-list-item${extraClass ? " " + extraClass : ""}">
-      <a href="/u/${u.id || 0}" title="${name}"><img src="${esc(avatarOf(u))}" alt="${name}" class="avatar-normal" loading="lazy" decoding="async"></a>
+      <a href="/u/${u.id || 0}" title="${name}">${avatarImg(u)}</a>
       <div class="post-list-content">
         <div role="heading" aria-level="3" class="post-title"><a href="/t/${t.id}">${esc(t.title)}</a> ${pin}</div>
         <div class="post-info">
@@ -1200,7 +1213,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       }
     }
     return `<div class="nsk-content-meta-info">
-      <div class="avatar-wrapper"><a title="${name}" href="/u/${u && u.id ? u.id : 0}"><img src="${esc(avatarOf(u))}" alt="${name}" class="avatar-normal" loading="lazy" decoding="async"></a></div>
+      <div class="avatar-wrapper"><a title="${name}" href="/u/${u && u.id ? u.id : 0}">${avatarImg(u)}</a></div>
       <div>
         <div class="author-info"><a href="/u/${u && u.id ? u.id : 0}" class="author-name">${name}</a>${role}${extraHtml || ""}</div>
         <div class="content-info"><span class="date-created"><time title="${dateTitle(iso)}" datetime="${esc(iso)}">${timeAgo(iso)}</time></span>${edited}</div>
@@ -1324,7 +1337,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
     const roleBadge = u.role === "admin" ? `<span class="MItem role-tag role-admin">管理</span>` : "";
     const profileHtml = `<div class="nsk-container">
       <div class="head-container">
-        <img src="${esc(avatarOf(u))}" alt="avatar of user" class="avatar" loading="lazy" decoding="async">
+        ${avatarImg(u, "avatar")}
         <div class="word"><h1 class="username">${name} ${roleBadge}</h1><p>${esc(u.bio || "")}</p></div>
       </div>
       <div class="selector">${tab("general", "概况")}${tab("discussions", "主题帖")}${tab("comments", "评论")}${content}</div>
@@ -1459,7 +1472,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       }
     }
     const opMeta = `<div class="nsk-content-meta-info">
-      <div class="avatar-wrapper"><a title="${name}" href="/u/${u.id || 0}"><img src="${esc(avatarOf(u))}" alt="${name}" class="avatar-normal" loading="lazy" decoding="async"></a></div>
+      <div class="avatar-wrapper"><a title="${name}" href="/u/${u.id || 0}">${avatarImg(u)}</a></div>
       <div>
         <div class="author-info"><a href="/u/${u.id || 0}" class="author-name">${name}</a><span class="is-poster role-tag nsk-badge">楼主</span>${u.role === "admin" ? `<span class="role-tag role-admin nsk-badge">管理员</span>` : ""}</div>
         <div class="content-info"><span class="date-created"><time title="${dateTitle(topic.createdAt)}" datetime="${esc(topic.createdAt || "")}">${timeAgo(topic.createdAt)}</time></span>${opEdited} <span class="content-category"> in <a href="/c/${encodeURIComponent(cat.slug || "")}">${esc(cat.name || "")}</a></span></div>
