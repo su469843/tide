@@ -567,6 +567,32 @@ body.dark-layout .sub-pill:not(.active):hover {
 
 html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
 
+/* detail post rendering */
+body.nsk-live .post-content p, body.nsk-live .post-content li, body.nsk-live .post-content a, body.nsk-live .post-content td, body.nsk-live .post-content th { overflow-wrap: anywhere; word-break: break-word; }
+body.nsk-live .post-content pre, body.nsk-live .post-content pre * { overflow-wrap: normal; word-break: normal; }
+body.nsk-live .post-content .tide-media { display: block; margin: 1.35em 0; }
+body.nsk-live .post-content .tide-media iframe,
+body.nsk-live .post-content .tide-media video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 72vh; border: 0; border-radius: 8px; background: #000; object-fit: contain; box-shadow: 0 18px 46px -28px rgba(0, 0, 0, 0.55); }
+body.nsk-live .post-content .tide-media-audio { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.85rem 1rem; border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 8px; background: var(--bg-sub-color); }
+body.nsk-live .post-content .tide-media audio { display: block; width: 100%; height: 42px; accent-color: #2ea44f; }
+body.nsk-live .post-content .tide-media-music audio { margin: 8px 0; }
+body.nsk-live .post-content .tide-toc summary { cursor: pointer; }
+body.nsk-live .post-content .tide-toc summary::-webkit-details-marker { display: none; }
+body.nsk-live .post-content .tide-toc summary::before { content: "▸"; display: inline-block; margin-right: 0.45rem; transition: transform 0.15s ease; }
+body.nsk-live .post-content .tide-toc[open] summary::before { transform: rotate(90deg); }
+body.nsk-live .post-content .tide-toc ul { margin: 0; padding: 0 1rem 0.85rem 1.9rem; }
+body.nsk-live .post-content .tide-toc li { margin: 0.2rem 0; }
+body.nsk-live .post-content .tide-toc .tide-toc-3 { padding-left: 1rem; font-size: 0.85rem; }
+
+/* detail widgets */
+.nsk-modal-mask { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.25); }
+.nsk-modal { width: min(520px, 100%); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 16px 20px; border-radius: 8px; background: var(--bg-main-color); color: var(--text-color); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15); }
+.nsk-modal h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; font-size: 16px; }
+.nsk-modal .nsk-modal-close { cursor: pointer; color: #888; }
+.nsk-modal .nsk-modal-row { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px dashed rgba(0, 0, 0, 0.08); font-size: 13px; line-height: 1.5; }
+.nsk-modal .nsk-modal-row b { flex: 0 0 84px; color: #888; font-weight: 400; }
+.nsk-modal .nsk-modal-row span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+
 `;
   const ref = window.TideTheme && window.TideTheme.__ns || {};
   let seq = 0;
@@ -871,6 +897,36 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       : `<div class="user-card-container welcome-new"><h4>你好啊，陌生人!</h4><p style="line-height:1.5">我的朋友，看起来你是新来的，如果想参与到讨论中，点击下面的按钮！</p><p></p><div class="P"><a href="/login" rel="nofollow" class="btn" style="color:white;margin-right:5px;">登录</a> <a href="/register" rel="nofollow" class="btn" style="color:white">注册</a></div></div>`;
     return `<div class="nsk-drawer-root" data-nsk><div class="global-mask" style="display:none"></div><div id="left-slide-panel" style="left:-100%" role="dialog" aria-modal="true" aria-label="版块菜单" aria-hidden="true" inert>${account}<div class="category-mobile"><h2>${icon("all-application-73gj9dff")} <span>所有板块</span></h2><div>${rows}</div></div></div></div>`;
   }
+  function openWhois(domain) {
+    let mask = document.getElementById("nsk-whois-mask");
+    if (!mask) {
+      mask = document.createElement("div");
+      mask.id = "nsk-whois-mask";
+      mask.className = "nsk-modal-mask";
+      mask.setAttribute("data-nsk", "");
+      document.body.appendChild(mask);
+      mask.addEventListener("click", (e) => { if (e.target === mask) mask.remove(); });
+    }
+    mask.innerHTML = `<div class="nsk-modal"><h3><span>WHOIS ${esc(domain)}</span><span class="nsk-modal-close">×</span></h3><div class="nsk-modal-row"><span>正在查询注册信息…</span></div></div>`;
+    mask.querySelector(".nsk-modal-close").addEventListener("click", () => mask.remove());
+    api("/tools/whois?domain=" + encodeURIComponent(domain)).then((data) => {
+      const d = data || {};
+      const row = (label, value) => `<div class="nsk-modal-row"><b>${label}</b><span>${esc(value || "—")}</span></div>`;
+      const statuses = Array.isArray(d.statuses) && d.statuses.length ? d.statuses.join(" / ") : "";
+      const ns = Array.isArray(d.nameservers) && d.nameservers.length ? d.nameservers.join(" / ") : "";
+      mask.querySelector(".nsk-modal").innerHTML = `<h3><span>WHOIS ${esc(d.domain || domain)}</span><span class="nsk-modal-close">×</span></h3>
+        ${row("注册商", d.registrar)}${row("注册人", d.registrant || "未公开")}
+        ${row("注册时间", d.registered ? dateTitle(d.registered) : "")}${row("更新时间", d.updated ? dateTitle(d.updated) : "")}${row("到期时间", d.expires ? dateTitle(d.expires) : "")}
+        ${row("域名状态", statuses)}${row("DNS 服务器", ns)}
+        <div class="nsk-modal-row"><span style="color:#888;font-size:12px">数据来自公开 RDAP 查询，仅供参考。</span></div>`;
+      mask.querySelector(".nsk-modal-close").addEventListener("click", () => mask.remove());
+    }).catch((e) => {
+      const el = mask.querySelector(".nsk-modal");
+      if (el) el.innerHTML = `<h3><span>WHOIS ${esc(domain)}</span><span class="nsk-modal-close">×</span></h3><div class="nsk-modal-row"><span>${esc(e.message || "查询失败")}</span></div>`;
+      const close = mask.querySelector(".nsk-modal-close");
+      if (close) close.addEventListener("click", () => mask.remove());
+    });
+  }
   function searchOverlayHtml(categories) {
     const pills = (categories || []).map((c) => `<button type="button" class="sub-pill" data-search-cat="${esc(c.slug)}">${esc(c.name)}</button>`).join("");
     return `<div class="search-overlay" style="display:none" role="dialog" aria-modal="true" aria-label="搜索">
@@ -1122,6 +1178,26 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
       disposers.push(() => window.removeEventListener("scroll", syncNav));
       syncNav();
     }
+    $$(".tide-media-music[data-src]").forEach((el) => {
+      if (el.querySelector("audio")) return;
+      const src = el.getAttribute("data-src");
+      if (!src) return;
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "metadata";
+      audio.src = src;
+      el.appendChild(audio);
+    });
+    $$(".post-content img").forEach((img) => {
+      if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
+      if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
+    });
+    $$(".tide-whois-btn").forEach((btn) => btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const domain = btn.getAttribute("data-domain");
+      if (domain) openWhois(domain);
+    }));
     const imageBox = document.querySelector(".image-box");
     if (imageBox) {
       imageBox.addEventListener("click", () => { imageBox.style.display = "none"; imageBox.innerHTML = ""; });
@@ -1532,7 +1608,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
         ${commentMenuHtml(topic.id, "topic", detail.liked, topic.likeCount, !!detail.bookmarked)}
       </div>
       <div class="comment-container">
-        ${allPosts.length > 0 ? `<div style="padding: 2px 0; display: flex; justify-content: flex-end;">${pagerHtml(route, totalCommentPages, topicPage, "post-top-pager", (p) => "/t/" + topic.id + (p > 1 ? "?page=" + p : ""))}</div>` : ""}
+        ${allPosts.length > 0 && totalCommentPages > 1 ? `<div style="padding: 2px 0; display: flex; justify-content: flex-end;">${pagerHtml(route, totalCommentPages, topicPage, "post-top-pager", (p) => "/t/" + topic.id + (p > 1 ? "?page=" + p : ""))}</div>` : ""}
         <ul class="comments">
         ${posts.map((p) => {
           const pu = p.user || {};
@@ -1545,7 +1621,7 @@ html.nsk-search-open, body.nsk-search-open { overflow: hidden !important; }
         }).join("")}
       </ul>
       ${allPosts.length === 0 ? `<div class="nsk-empty">还没有评论</div>` : ""}
-      ${allPosts.length > 0 ? `<div style="padding: 2px 0; display: flex; justify-content: flex-end;">${pagerHtml(route, totalCommentPages, topicPage, "post-bottom-pager", (p) => "/t/" + topic.id + (p > 1 ? "?page=" + p : ""))}</div>` : ""}
+      ${allPosts.length > 0 && totalCommentPages > 1 ? `<div style="padding: 2px 0; display: flex; justify-content: flex-end;">${pagerHtml(route, totalCommentPages, topicPage, "post-bottom-pager", (p) => "/t/" + topic.id + (p > 1 ? "?page=" + p : ""))}</div>` : ""}
       ${me ? `<form class="md-editor" data-nsk-reply-form data-topic="${topic.id}">
         <div class="tab-select">评论</div>
         <div class="mde-toolbar"></div>
