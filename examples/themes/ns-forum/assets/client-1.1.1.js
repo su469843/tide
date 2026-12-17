@@ -13,8 +13,8 @@ body.nsk-live { min-height: 100vh; }
 .topic-carousel-item { display: none !important; }
 .topic-carousel-item.is-active { display: flex !important; }
 .topic-carousel-wrapper { position: relative; }
-.post-info { white-space: nowrap; }
-.post-list-content { white-space: nowrap; padding-right: 5px; }
+.topic-carousel-item .post-info { white-space: nowrap; }
+.topic-carousel-item .post-list-content { white-space: nowrap; padding-right: 5px; }
 .topic-carousel-panel { position: relative; overflow: hidden; min-height: 52px; }
 .topic-carousel-item { border-bottom: 0 !important; padding-bottom: 0 !important; position: absolute !important; top: 0; left: 0; width: 100%; box-sizing: border-box; }
 .carousel-mask { min-height: 52px; position: absolute; top: 0; right: 0; width: 20px; background: linear-gradient(to right, transparent, var(--bg-main-color) 50%, var(--bg-main-color)); }
@@ -24,7 +24,6 @@ body.nsk-live { min-height: 100vh; }
 .current-carousel-index-item { background-color: rgba(0, 0, 0, 0.2); }
 .dark-layout .topic-carousel-index-item { background-color: rgba(255, 255, 255, 0.1); }
 .dark-layout .current-carousel-index-item { background-color: rgba(255, 255, 255, 0.2); }
-.topic-carousel-item .post-info { white-space: nowrap; }
 .comment-menu { display: flex; justify-content: flex-end; align-items: center; }
 .comment-menu .menu-item { color: #999; margin-right: 15px; cursor: pointer; }
 .comment-menu .menu-item > svg, .comment-menu .menu-item > span { vertical-align: middle; }
@@ -611,7 +610,7 @@ html.nsk-drawer-open, body.nsk-drawer-open { overflow: hidden !important; oversc
           <span class="info-item info-views">${icon("eyes")} <span title="${Number(t.views || 0)} views">${Number(t.views || 0)}</span></span>
           <span title="${Number(t.replyCount || 0)} comments" class="info-item info-comments-count">${icon("comments")} <span title="${Number(t.replyCount || 0)} comments">${Number(t.replyCount || 0)}</span></span>
           <a href="/t/${t.id}" class="info-item info-last-comment-time">${lastIcon} <time title="${dateTitle(t.lastPostAt || t.createdAt)}" datetime="${esc(t.lastPostAt || t.createdAt || "")}">${timeAgo(t.lastPostAt || t.createdAt)}</time></a>
-          <a href="/c/${encodeURIComponent(cat.slug || "")}" class="info-item post-category">${esc(cat.name || "")}</a>
+          ${lastMobile ? "" : `<a href="/c/${encodeURIComponent(cat.slug || "")}" class="info-item post-category">${esc(cat.name || "")}</a>`}
         </div>
       </div>
     </li>`;
