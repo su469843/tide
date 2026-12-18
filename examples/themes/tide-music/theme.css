@@ -225,3 +225,22 @@ body.tm-live button { cursor: pointer; }
   .tm-shell { padding-bottom: 126px; }
   .tm-footer { padding: 0 14px 22px; }
 }
+/* Lucide icon sizing (matches bot.bbs.lc icon library: lucide-react 0.469.0) */
+.tm-icon { width: 16px; height: 16px; flex: 0 0 auto; display: inline-block; vertical-align: middle; }
+.tm-icon-xs { width: 12px; height: 12px; }
+.tm-icon-sm { width: 14px; height: 14px; }
+.tm-brand-mark .tm-icon { width: 16px; height: 16px; }
+.tm-search .tm-icon { width: 14px; height: 14px; color: var(--tm-dim); }
+.tm-compose-link .tm-icon { width: 13px; height: 13px; }
+.tm-btn .tm-icon { width: 14px; height: 14px; }
+.tm-play-main .tm-icon { width: 15px; height: 15px; }
+.tm-player-control .tm-icon { width: 16px; height: 16px; }
+.tm-player-cover .tm-icon { width: 20px; height: 20px; color: var(--tm-muted); }
+.tm-hero-cover .tm-icon { width: 42px; height: 42px; color: rgba(255, 255, 255, 0.75); }
+.tm-post-cover .tm-icon { width: 26px; height: 26px; color: #fff; }
+.tm-sleeve .tm-icon { width: 16px; height: 16px; color: var(--tm-muted); }
+.tm-playlist-mark .tm-icon { width: 15px; height: 15px; }
+.tm-badge .tm-icon { width: 10px; height: 10px; }
+.tm-post-actions span, .tm-post-actions a, .tm-inline-play { display: inline-flex; align-items: center; gap: 4px; }
+.tm-inline-play .tm-icon { width: 11px; height: 11px; }
+.tm-track-actions .tm-icon { width: 14px; height: 14px; }
