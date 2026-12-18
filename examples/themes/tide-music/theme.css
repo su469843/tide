@@ -367,3 +367,13 @@ body.tm-now-open { overflow: hidden; }
   .tm-queue-panel { width: min(320px, 100vw); }
 }
 .tm-now-head-actions { display: flex; align-items: center; gap: 4px; }
+/* player bar inline progress layout (matches labup player) */
+.tm-player { grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr) minmax(0, 0.9fr); gap: 18px; align-items: center; }
+.tm-player-center { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.tm-player-btns { flex: 0 0 auto; justify-content: flex-start; }
+.tm-progress { flex: 1 1 auto; min-width: 0; margin-top: 0; }
+@media (max-width: 680px) {
+  .tm-player { grid-template-columns: minmax(0, 1fr) auto; }
+  .tm-player-center { grid-column: 1 / -1; grid-row: 2; display: flex; justify-content: center; }
+  .tm-progress { display: none; }
+}
