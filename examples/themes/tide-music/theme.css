@@ -687,3 +687,13 @@ html.dark {
   .tm-auth-card { padding: 24px 18px 20px; border-radius: 16px; }
   .tm-auth-title { font-size: 20px; }
 }
+/* mobile header: avatar fixed top-right */
+@media (max-width: 680px) {
+  .tm-search-toggle { margin-left: auto; }
+  .tm-account { margin-left: 0; }
+}
+/* lyrics containers have no outer border */
+.tm-lyrics-card { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.tm-lyrics-card:hover { background: transparent !important; }
+.tm-now-sheet.is-lyrics, .tm-now-sheet.is-lyrics .tm-now-body, .tm-now-sheet.is-lyrics .tm-now-lyric-stage, .tm-now-sheet.is-lyrics .tm-now-lyrics, .tm-now-sheet.is-lyrics .tm-now-lyric-head { border: 0 !important; box-shadow: none !important; }
+.tm-now-sheet.is-lyrics { background: transparent !important; }
