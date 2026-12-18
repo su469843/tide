@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
-  "description": "音乐站专属主题：暗色沉浸布局、歌单与曲目浏览、底部播放器、曲目详情与评论。",
+  "description": "音乐社区站主题（shadcn/Tailwind 风格）：社区动态、音乐版块与文章版块区分、歌单、底部播放器、曲目详情与评论。",
   "radius": "0.75rem",
   "tokens": {
     "light": {
@@ -57,7 +57,16 @@
     }
   },
   "css": "theme.css",
-  "settings": [],
-  "client": "assets/client-0.1.0.js",
+  "settings": [
+    {
+      "key": "music-categories",
+      "label": "音乐版块",
+      "type": "categories",
+      "default": "music",
+      "help": "勾选的版块按歌曲/歌单展示，其余版块按文章展示",
+      "group": "内容分类"
+    }
+  ],
+  "client": "assets/client-0.2.0.js",
   "preview": "preview.jpg"
 }
