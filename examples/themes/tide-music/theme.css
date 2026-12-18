@@ -377,3 +377,25 @@ body.tm-now-open { overflow: hidden; }
   .tm-player-center { grid-column: 1 / -1; grid-row: 2; display: flex; justify-content: center; }
   .tm-progress { display: none; }
 }
+/* true fullscreen player + lyrics mode (qingyin/labup style) */
+.tm-now-playing { padding: 0; background: var(--tm-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tm-now-sheet { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.tm-now-head { background: var(--tm-panel); }
+.tm-now-body { width: 100%; max-width: 1180px; margin: 0 auto; }
+.tm-now-art { width: min(32vw, 330px); }
+.tm-now-sheet.is-lyrics .tm-now-body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; width: min(920px, 100%); padding: 28px 24px 80px; overflow-y: auto; grid-template-columns: none; }
+.tm-now-sheet.is-lyrics .tm-now-left { display: none; }
+.tm-now-sheet.is-lyrics .tm-now-right { width: 100%; min-height: 0; padding: 0; overflow: visible; }
+.tm-now-sheet.is-lyrics .tm-now-lyrics-title { justify-content: center; margin-bottom: 18px; }
+.tm-now-sheet.is-lyrics .tm-now-lyrics { width: 100%; max-height: none; padding: 0 0 60px; overflow: visible; text-align: center; }
+.tm-now-sheet.is-lyrics .tm-lyric-line { padding: 8px 0; font-size: 20px; line-height: 2.2; }
+.tm-now-sheet.is-lyrics .tm-lyric-line.is-active { transform: none; }
+.tm-lyrics-card { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.tm-lyrics-card:hover { border-color: rgba(124, 58, 237, 0.35); background: var(--tm-muted-panel); }
+.tm-lyrics-open { display: inline-flex; align-items: center; gap: 4px; color: var(--tm-muted); font-size: 11px; }
+@media (max-width: 680px) {
+  .tm-now-sheet { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
+  .tm-now-body { max-width: none; }
+  .tm-now-sheet.is-lyrics .tm-now-body { padding: 18px 18px 60px; }
+  .tm-now-sheet.is-lyrics .tm-lyric-line { font-size: 16px; line-height: 2; }
+}

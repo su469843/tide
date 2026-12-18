@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -67,6 +67,6 @@
       "group": "内容分类"
     }
   ],
-  "client": "assets/client-0.2.9.js",
+  "client": "assets/client-0.2.10.js",
   "preview": "preview.jpg"
 }
