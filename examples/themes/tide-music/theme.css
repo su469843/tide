@@ -486,3 +486,38 @@ body.tm-now-open { overflow: hidden; }
   .tm-mobile-progress { display: flex; }
   .tm-shell { padding-bottom: 130px; }
 }
+/* premium custom sliders */
+.tm-progress input[type="range"], .tm-mobile-progress input[type="range"], .tm-now-progress input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 999px; outline: none; cursor: pointer; background: linear-gradient(to right, var(--tm-accent) 0 var(--tm-pct, 0%), var(--tm-line) var(--tm-pct, 0%) 100%); }
+.tm-progress input[type="range"]::-webkit-slider-runnable-track, .tm-mobile-progress input[type="range"]::-webkit-slider-runnable-track, .tm-now-progress input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: transparent; border-radius: 999px; }
+.tm-progress input[type="range"]::-webkit-slider-thumb, .tm-mobile-progress input[type="range"]::-webkit-slider-thumb, .tm-now-progress input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; margin-top: -3.5px; border-radius: 50%; background: var(--tm-accent); border: 2px solid var(--tm-panel); box-shadow: 0 0 0 2px var(--tm-accent-soft); opacity: 0; transition: opacity 0.15s, transform 0.15s; }
+.tm-progress:hover input[type="range"]::-webkit-slider-thumb, .tm-progress input[type="range"]:focus-visible::-webkit-slider-thumb, .tm-now-progress input[type="range"]::-webkit-slider-thumb { opacity: 1; }
+.tm-progress input[type="range"]::-moz-range-track, .tm-mobile-progress input[type="range"]::-moz-range-track, .tm-now-progress input[type="range"]::-moz-range-track { height: 4px; background: var(--tm-line); border-radius: 999px; }
+.tm-progress input[type="range"]::-moz-range-progress, .tm-mobile-progress input[type="range"]::-moz-range-progress, .tm-now-progress input[type="range"]::-moz-range-progress { height: 4px; background: var(--tm-accent); border-radius: 999px; }
+.tm-progress input[type="range"]::-moz-range-thumb, .tm-mobile-progress input[type="range"]::-moz-range-thumb, .tm-now-progress input[type="range"]::-moz-range-thumb { width: 9px; height: 9px; border: 2px solid var(--tm-panel); border-radius: 50%; background: var(--tm-accent); }
+.tm-now-progress input[type="range"] { height: 5px; }
+/* refined full lyrics stage with progress/controls kept */
+.tm-now-sheet.is-lyrics .tm-now-body { flex-direction: column; overflow: hidden; }
+.tm-now-sheet.is-lyrics .tm-now-lyric-stage { order: 1; flex: 1; min-height: 0; display: flex; }
+.tm-now-sheet.is-lyrics .tm-now-stage { order: 2; flex: 0 0 auto; display: flex; padding: 0; }
+.tm-now-sheet.is-lyrics .tm-now-stage > .tm-now-art,
+.tm-now-sheet.is-lyrics .tm-now-stage > .tm-now-title,
+.tm-now-sheet.is-lyrics .tm-now-stage > .tm-now-artist,
+.tm-now-sheet.is-lyrics .tm-now-stage > .tm-now-compact { display: none; }
+.tm-now-sheet.is-lyrics .tm-now-lyric-head { max-width: 540px; margin: 0 auto 8px; justify-content: center; border-color: transparent; background: transparent; padding: 8px 12px; }
+.tm-now-sheet.is-lyrics .tm-now-mini-art { width: 42px; height: 42px; border-radius: 10px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12); }
+.tm-now-sheet.is-lyrics .tm-now-lyric-head-copy { text-align: left; }
+.tm-now-sheet.is-lyrics .tm-now-lyrics { flex: 1; overflow-y: auto; width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 0 48px; text-align: center; mask-image: linear-gradient(to bottom, transparent 0, #000 10%, #000 90%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10%, #000 90%, transparent 100%); }
+.tm-now-sheet.is-lyrics .tm-lyric-line { padding: 7px 0; color: var(--tm-dim); font-size: 16px; line-height: 2.15; transition: color 0.2s, font-weight 0.2s, transform 0.2s; }
+.tm-now-sheet.is-lyrics .tm-lyric-line.is-active { color: var(--tm-accent); font-size: 18px; font-weight: 600; transform: none; }
+.tm-now-sheet.is-lyrics .tm-now-progress { max-width: 540px; margin: 6px auto 0; }
+.tm-now-sheet.is-lyrics .tm-now-controls { margin-top: 8px; padding-bottom: 2px; }
+@media (max-width: 680px) {
+  .tm-now-sheet.is-lyrics .tm-now-lyrics { padding: 18px 0 24px; }
+  .tm-now-sheet.is-lyrics .tm-lyric-line { font-size: 15px; line-height: 2; }
+  .tm-now-sheet.is-lyrics .tm-lyric-line.is-active { font-size: 17px; }
+}
+.tm-page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.tm-page-head > div { min-width: 0; }
+@media (max-width: 680px) {
+  .tm-compose-link { display: inline-flex !important; }
+}
