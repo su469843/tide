@@ -210,6 +210,12 @@ function handle(req) {
       var track = byID(query, "url")
       return ok(track)
     }
+    if (path === "/cover") {
+      var coverTrack = target(query)
+      var coverSong = upstream({ type: "song", platform: coverTrack.platform, id: coverTrack.id })
+      if (!coverSong || !coverSong.cover) return fail(404, "暂无封面")
+      return { proxy: coverSong.cover }
+    }
     if (path === "/lyric") {
       var item = target(query)
       var lyric = upstream({ type: "lyric", platform: item.platform, id: item.id })

@@ -631,3 +631,5 @@ html.dark {
   .tm-compose-grid { grid-template-columns: 1fr; }
   .tm-compose-actions { bottom: 126px; }
 }
+.tm-field-help { color: var(--tm-dim); font-size: 11px; line-height: 1.5; }
+.tm-lyrics-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.7; }

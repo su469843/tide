@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.2.15",
+  "version": "0.2.16",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
-  "description": "音乐社区站主题（shadcn/Tailwind 风格）：社区动态、音乐版块与文章版块区分、歌单、底部播放器、曲目详情与评论。",
+  "description": "音乐社区站主题：歌曲/文章分区、清音式播放器与歌词、配色设置。推荐安装配套「音乐搜索」插件以解析 QQ/网易/酷我/酷狗/咪咕/汽水音源；不安装也可直接用本地上传音频。",
   "radius": "0.75rem",
   "tokens": {
     "light": {
@@ -113,8 +113,16 @@
       "default": "#09090b",
       "group": "配色",
       "help": "深色模式页面背景"
+    },
+    {
+      "key": "download-media",
+      "label": "下载到本地媒体库",
+      "type": "switch",
+      "default": true,
+      "group": "媒体",
+      "help": "解析后缓存封面与音频到浏览器本地；关闭后只在线播放"
     }
   ],
-  "client": "assets/client-0.2.15.js",
+  "client": "assets/client-0.2.16.js",
   "preview": "preview.jpg"
 }
