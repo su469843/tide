@@ -1,9 +1,17 @@
 {
   "id": "tide_music-search",
   "name": "音乐搜索",
-  "version": "1.0.0",
-  "description": "搜索、播放与展示第三方音乐平台的歌曲、封面和歌词。",
+  "version": "1.0.1",
+  "description": "搜索、播放与展示第三方音乐平台的歌曲、封面和歌词；修复汽水与网易源搜索对接 api.hk0.cc。",
   "entry": "main.js",
-  "permissions": ["http.request", "http.proxy"],
-  "limits": {"timeoutMs": 12000, "maxRequestBytes": 65536, "maxResponseBytes": 4194304, "concurrency": 4}
+  "permissions": [
+    "http.request",
+    "http.proxy"
+  ],
+  "limits": {
+    "timeoutMs": 12000,
+    "maxRequestBytes": 65536,
+    "maxResponseBytes": 4194304,
+    "concurrency": 4
+  }
 }

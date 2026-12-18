@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -16,8 +16,8 @@
       "card-foreground": "#09090b",
       "popover": "#ffffff",
       "popover-foreground": "#09090b",
-      "primary": "#0a84ff",
-      "primary-foreground": "#ffffff",
+      "primary": "#18181b",
+      "primary-foreground": "#fafafa",
       "secondary": "#f4f4f5",
       "secondary-foreground": "#18181b",
       "muted": "#f4f4f5",
@@ -28,7 +28,7 @@
       "destructive-foreground": "#ffffff",
       "border": "#e4e4e7",
       "input": "#e4e4e7",
-      "ring": "#0a84ff",
+      "ring": "#18181b",
       "coral": "#ef4444",
       "surface": "#ffffff"
     },
@@ -39,8 +39,8 @@
       "card-foreground": "#e8eaf0",
       "popover": "#141923",
       "popover-foreground": "#e8eaf0",
-      "primary": "#0a84ff",
-      "primary-foreground": "#ffffff",
+      "primary": "#fafafa",
+      "primary-foreground": "#09090b",
       "secondary": "#1a2030",
       "secondary-foreground": "#e8eaf0",
       "muted": "#1a2030",
@@ -51,7 +51,7 @@
       "destructive-foreground": "#1a0a0a",
       "border": "#252c3b",
       "input": "#2c3548",
-      "ring": "#0a84ff",
+      "ring": "#fafafa",
       "coral": "#ff6b6b",
       "surface": "#111621"
     }
@@ -65,8 +65,56 @@
       "default": "music",
       "help": "勾选的版块按歌曲/歌单展示，其余版块按文章展示",
       "group": "内容分类"
+    },
+    {
+      "key": "primary-color",
+      "label": "浅色主色",
+      "type": "color",
+      "default": "#18181b",
+      "group": "配色",
+      "help": "浅色模式按钮、播放按钮、进度条主色"
+    },
+    {
+      "key": "primary-color-dark",
+      "label": "深色主色",
+      "type": "color",
+      "default": "#fafafa",
+      "group": "配色",
+      "help": "深色模式按钮、播放按钮、进度条主色"
+    },
+    {
+      "key": "accent-color",
+      "label": "浅色强调色",
+      "type": "color",
+      "default": "#18181b",
+      "group": "配色",
+      "help": "浅色模式歌词高亮、链接、选中态"
+    },
+    {
+      "key": "accent-color-dark",
+      "label": "深色强调色",
+      "type": "color",
+      "default": "#fafafa",
+      "group": "配色",
+      "help": "深色模式歌词高亮、链接、选中态"
+    },
+    {
+      "key": "background-color",
+      "label": "浅色页面背景",
+      "type": "color",
+      "default": "#fafafa",
+      "group": "配色",
+      "help": "浅色模式页面背景"
+    },
+    {
+      "key": "background-color-dark",
+      "label": "深色页面背景",
+      "type": "color",
+      "default": "#09090b",
+      "group": "配色",
+      "help": "深色模式页面背景"
     }
   ],
-  "client": "assets/client-0.2.14.js",
+  "client": "assets/client-0.2.15.js",
   "preview": "preview.jpg"
 }
