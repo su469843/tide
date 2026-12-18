@@ -309,8 +309,8 @@ function MobileNav() {
   ]
   const enabled = site?.theme?.fabItems
   const items = enabled && enabled.length > 0 ? allItems.filter((it) => enabled.includes(it.key)) : allItems
-  // 应用中心是手机悬浮菜单的固定入口，不受主题开关与插件影响。
-  const fabItems = [{ key: "apps", label: "应用中心", icon: LayoutGrid, to: "/apps" }, ...items]
+  // 应用中心是手机悬浮菜单的固定入口，始终排在最后。
+  const fabItems = [...items, { key: "apps", label: "应用中心", icon: LayoutGrid, to: "/apps" }]
   const horizontalFab = site?.theme?.fabLayout === "horizontal"
 
   const glass =

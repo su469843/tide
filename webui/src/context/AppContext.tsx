@@ -255,6 +255,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 }
 
+export function AppContextBridge({ site, user = null, children }: { site: SiteInfo | null; user?: User | null; children: ReactNode }) {
+  const value = useMemo<AppState>(
+    () => ({
+      site,
+      user,
+      coinName: site?.coinName || "金币",
+      loading: false,
+      dark: document.documentElement.classList.contains("dark"),
+      toggleDark: () => {},
+      refreshSite: async () => {},
+      refreshUser: async () => {},
+      setUser: () => {},
+    }),
+    [site, user],
+  )
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
+}
+
 export function useApp() {
   const ctx = useContext(AppContext)
   if (!ctx) throw new Error("useApp must be used within AppProvider")
