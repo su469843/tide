@@ -441,3 +441,48 @@ body.tm-now-open { overflow: hidden; }
   .tm-now-sheet.is-lyrics .tm-now-body { padding: 0 16px 24px; }
   .tm-now-sheet.is-lyrics .tm-now-lyrics { padding-bottom: 60px; }
 }
+/* exact collapsed mini player layout */
+.tm-player { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: block; min-height: 0; padding: 0 8px 8px; background: transparent; border-top: 0; backdrop-filter: none; -webkit-backdrop-filter: none; grid-template-columns: none; gap: 0; }
+.tm-player-inner { width: 100%; max-width: 1152px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--tm-line); border-radius: 18px; background: var(--tm-panel); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.14); }
+@media (min-width: 640px) { .tm-player { padding: 0 16px 16px; } .tm-player-inner { padding: 12px 16px; gap: 16px; } }
+.tm-player audio { display: none; }
+.tm-player-info { flex: 1 1 0; width: auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+@media (min-width: 640px) { .tm-player-info { flex: 0 0 240px; width: 240px; } }
+.tm-player-cover { width: 44px; height: 44px; border-radius: 11px; }
+.tm-player-title { font-size: 13.5px; }
+.tm-player-artist { margin-top: 3px; font-size: 12px; }
+.tm-hide-mobile { display: none !important; }
+@media (min-width: 640px) { .tm-hide-mobile { display: inline-flex !important; } }
+.tm-player .tm-player-control { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tm-muted); display: inline-flex; align-items: center; justify-content: center; }
+.tm-player .tm-player-control:hover { background: var(--tm-panel-2); color: var(--tm-text); }
+.tm-player-center { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
+.tm-player-btns { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; justify-content: flex-start; }
+@media (min-width: 640px) { .tm-player-btns { gap: 6px; } }
+.tm-player .tm-play-main { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--tm-primary); color: var(--tm-primary-fg); }
+.tm-player .tm-play-main .tm-icon { width: 15px; height: 15px; }
+.tm-progress { display: none; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; margin: 0; }
+@media (min-width: 768px) { .tm-progress { display: flex; } }
+.tm-progress > span { flex: 0 0 36px; width: 36px; color: var(--tm-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tm-progress #tm-cur { text-align: right; }
+.tm-progress #tm-dur { text-align: left; }
+.tm-progress input { flex: 1; min-width: 0; accent-color: var(--tm-accent); }
+.tm-player-right { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; justify-content: flex-end; }
+.tm-volume-pop { position: relative; display: none; align-items: center; }
+@media (min-width: 1024px) { .tm-volume-pop { display: flex; } }
+.tm-volume-popup { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; padding: 12px; border: 1px solid var(--tm-line); border-radius: 16px; background: var(--tm-panel); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.tm-volume-pop:hover .tm-volume-popup, .tm-volume-pop:focus-within .tm-volume-popup { opacity: 1; pointer-events: auto; }
+.tm-volume-popup input { writing-mode: vertical-lr; direction: rtl; width: 20px; height: 92px; accent-color: var(--tm-accent); }
+.tm-mobile-progress { display: flex; flex: 0 0 100%; width: 100%; height: 4px; margin-top: 10px; }
+.tm-mobile-progress input { width: 100%; height: 4px; accent-color: var(--tm-accent); }
+@media (min-width: 768px) { .tm-mobile-progress { display: none; } }
+.tm-fav-btn.is-liked { color: var(--tm-accent); }
+.tm-fav-btn.is-liked .tm-icon { fill: currentColor; }
+@media (max-width: 680px) {
+  .tm-player { display: block; padding: 0 8px 8px; }
+  .tm-player-center { grid-column: auto; grid-row: auto; flex: 0 0 auto; display: flex; }
+  .tm-progress { display: none; }
+  .tm-player-right { display: flex; }
+  .tm-player-right input { display: none; }
+  .tm-mobile-progress { display: flex; }
+  .tm-shell { padding-bottom: 130px; }
+}
