@@ -301,3 +301,14 @@ html.dark {
   .tm-lyrics-card { padding: 14px; margin-bottom: 16px; }
   .tm-lyrics-text { max-height: 200px; font-size: 12px; line-height: 1.9; }
 }
+.tm-track-row.is-active { background: var(--tm-accent-soft); }
+.tm-track-row.is-active .tm-track-title { color: var(--tm-accent); font-weight: 600; }
+.tm-track-row.is-active .tm-icon-btn { border-color: var(--tm-accent); color: var(--tm-accent); }
+@media (max-width: 680px) {
+  .tm-nav { display: flex; flex: 0 0 auto; overflow: visible; gap: 1px; }
+  .tm-nav a { padding: 6px 8px; font-size: 12px; }
+  .tm-compose-link { display: none; }
+}
+@media (max-width: 360px) {
+  .tm-brand > span:last-child { display: none; }
+}
