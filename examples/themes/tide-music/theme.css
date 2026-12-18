@@ -697,3 +697,36 @@ html.dark {
 .tm-lyrics-card:hover { background: transparent !important; }
 .tm-now-sheet.is-lyrics, .tm-now-sheet.is-lyrics .tm-now-body, .tm-now-sheet.is-lyrics .tm-now-lyric-stage, .tm-now-sheet.is-lyrics .tm-now-lyrics, .tm-now-sheet.is-lyrics .tm-now-lyric-head { border: 0 !important; box-shadow: none !important; }
 .tm-now-sheet.is-lyrics { background: transparent !important; }
+/* music theme profile */
+.tm-profile-hero { display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; padding: 22px; margin-bottom: 14px; border: 1px solid var(--tm-line); border-radius: var(--tm-radius); background: var(--tm-panel); }
+.tm-profile-avatar-wrap { flex: 0 0 auto; }
+.tm-profile-avatar { width: 84px; height: 84px; border-radius: 20px; object-fit: cover; border: 1px solid var(--tm-line); background: var(--tm-panel-2); }
+.tm-profile-copy { flex: 1; min-width: 200px; }
+.tm-profile-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm-profile-name-row h1 { margin: 0; color: var(--tm-text); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.tm-profile-role { padding: 2px 7px; border-radius: 999px; background: var(--tm-accent-soft); color: var(--tm-accent); font-size: 10px; font-weight: 600; }
+.tm-profile-bio { margin: 8px 0 10px; color: var(--tm-muted); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.tm-profile-meta { display: flex; flex-wrap: wrap; gap: 12px; color: var(--tm-dim); font-size: 11px; }
+.tm-profile-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm-profile-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tm-profile-stat { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border: 1px solid var(--tm-line); border-radius: 10px; background: var(--tm-panel); }
+.tm-profile-stat b { color: var(--tm-text); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.tm-profile-stat span { color: var(--tm-dim); font-size: 11px; }
+.tm-profile-tabs { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; padding: 3px; margin-bottom: 14px; overflow-x: auto; border: 1px solid var(--tm-line); border-radius: 9px; background: var(--tm-panel); }
+.tm-profile-tab { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--tm-muted); font-size: 12px; white-space: nowrap; }
+.tm-profile-tab .tm-icon { width: 13px; height: 13px; }
+.tm-profile-tab.is-active { background: var(--tm-panel-2); color: var(--tm-text); font-weight: 600; }
+.tm-profile-tab span { color: var(--tm-dim); font-size: 10px; }
+.tm-profile-panel[hidden] { display: none !important; }
+.tm-profile-replies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tm-profile-reply { padding: 14px 16px; border: 1px solid var(--tm-line); border-radius: 10px; background: var(--tm-panel); }
+.tm-profile-reply-body { color: var(--tm-text); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.tm-profile-reply-meta { display: flex; gap: 12px; margin-top: 8px; color: var(--tm-dim); font-size: 11px; }
+.tm-profile-reply-meta a { color: var(--tm-muted); }
+@media (max-width: 680px) {
+  .tm-profile-hero { padding: 16px; gap: 14px; }
+  .tm-profile-avatar { width: 68px; height: 68px; border-radius: 16px; }
+  .tm-profile-name-row h1 { font-size: 19px; }
+  .tm-profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tm-profile-actions { width: 100%; }
+}
