@@ -288,3 +288,16 @@ html.dark {
 .tm-track-hero { background: linear-gradient(135deg, var(--tm-panel) 0%, var(--tm-panel-2) 100%); }
 .tm-body { color: var(--tm-text); }
 .tm-hero-card { background: linear-gradient(135deg, var(--tm-panel) 0%, var(--tm-panel-2) 62%, var(--tm-accent-soft) 100%); }
+.tm-feed-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.tm-feed-tabs::-webkit-scrollbar { display: none; }
+.tm-feed-tabs a { flex: 0 0 auto; }
+.tm-lyrics-card { margin-bottom: 20px; padding: 18px 20px; border: 1px solid var(--tm-line); border-radius: var(--tm-radius); background: var(--tm-panel); }
+.tm-lyrics-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.tm-lyrics-head h2 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--tm-text); font-size: 14px; font-weight: 600; }
+.tm-lyrics-head > span { color: var(--tm-dim); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; }
+.tm-lyrics-text { max-height: 230px; overflow-y: auto; padding-right: 6px; color: var(--tm-text); font-size: 13px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tm-lyrics-text.is-empty { color: var(--tm-dim); font-size: 12px; }
+@media (max-width: 680px) {
+  .tm-lyrics-card { padding: 14px; margin-bottom: 16px; }
+  .tm-lyrics-text { max-height: 200px; font-size: 12px; line-height: 1.9; }
+}
