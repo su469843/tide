@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -16,8 +16,8 @@
       "card-foreground": "#09090b",
       "popover": "#ffffff",
       "popover-foreground": "#09090b",
-      "primary": "#18181b",
-      "primary-foreground": "#fafafa",
+      "primary": "#0a84ff",
+      "primary-foreground": "#ffffff",
       "secondary": "#f4f4f5",
       "secondary-foreground": "#18181b",
       "muted": "#f4f4f5",
@@ -28,7 +28,7 @@
       "destructive-foreground": "#ffffff",
       "border": "#e4e4e7",
       "input": "#e4e4e7",
-      "ring": "#7c3aed",
+      "ring": "#0a84ff",
       "coral": "#ef4444",
       "surface": "#ffffff"
     },
@@ -39,8 +39,8 @@
       "card-foreground": "#e8eaf0",
       "popover": "#141923",
       "popover-foreground": "#e8eaf0",
-      "primary": "#1ed760",
-      "primary-foreground": "#06170d",
+      "primary": "#0a84ff",
+      "primary-foreground": "#ffffff",
       "secondary": "#1a2030",
       "secondary-foreground": "#e8eaf0",
       "muted": "#1a2030",
@@ -51,7 +51,7 @@
       "destructive-foreground": "#1a0a0a",
       "border": "#252c3b",
       "input": "#2c3548",
-      "ring": "#1ed760",
+      "ring": "#0a84ff",
       "coral": "#ff6b6b",
       "surface": "#111621"
     }
@@ -67,6 +67,6 @@
       "group": "内容分类"
     }
   ],
-  "client": "assets/client-0.2.13.js",
+  "client": "assets/client-0.2.14.js",
   "preview": "preview.jpg"
 }
