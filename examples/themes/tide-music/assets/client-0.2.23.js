@@ -146,7 +146,7 @@
             <p class="tm-profile-bio">${u(s.bio||"\u8FD9\u4E2A\u4EBA\u5F88\u795E\u79D8\uFF0C\u8FD8\u6CA1\u6709\u5199\u7B80\u4ECB\u3002")}</p>
             <div class="tm-profile-meta">${x?`<span>\u52A0\u5165\u4E8E ${x}</span>`:""}<span>${Number(s.topicCount||0)} \u4E3B\u9898</span><span>${Number(s.postCount||0)} \u56DE\u590D</span></div>
           </div>
-          <div class="tm-profile-actions">${m?`<a class="tm-btn tm-btn-primary" href="${v("/new")}">${f("plus")} \u53D1\u5E03</a><a class="tm-btn" href="${v("/settings")}">\u7F16\u8F91\u8D44\u6599</a><a class="tm-btn" href="${v("/bookmarks")}">\u6536\u85CF</a><a class="tm-btn" href="${v("/wallet")}">\u94B1\u5305</a><a class="tm-btn" href="${v("/notifications")}">\u901A\u77E5</a>`:`<a class="tm-btn" href="${v("/")}">\u8FD4\u56DE\u793E\u533A</a>`}</div>
+          <div class="tm-profile-actions">${m?`<a class="tm-btn tm-btn-primary" href="${v("/new")}">${f("plus")} \u53D1\u5E03</a><a class="tm-btn" href="${v("/settings")}" title="\u7F16\u8F91\u8D44\u6599">\u7F16\u8F91</a><a class="tm-btn" href="${v("/bookmarks")}">\u6536\u85CF</a><a class="tm-btn" href="${v("/wallet")}">\u94B1\u5305</a><a class="tm-btn" href="${v("/notifications")}">\u901A\u77E5</a>`:`<a class="tm-btn" href="${v("/")}">\u8FD4\u56DE\u793E\u533A</a>`}</div>
         </section>
         <section class="tm-profile-stats">
           <div class="tm-profile-stat"><b>${h.length}</b><span>\u6B4C\u66F2</span></div>

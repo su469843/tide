@@ -819,3 +819,20 @@ html.dark {
   .tm-profile-stat b { font-size: 17px; }
   .tm-profile-tabs { position: static; width: 100%; }
 }
+/* profile equal-width actions and tabs */
+.tm-profile-actions { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.tm-profile-actions .tm-btn { width: 100%; height: 32px; min-width: 0; padding: 0 4px; gap: 2px; justify-content: center; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.tm-profile-actions .tm-btn .tm-icon { width: 12px; height: 12px; flex: 0 0 auto; }
+.tm-profile-actions .tm-btn:only-child { grid-column: 1 / -1; }
+.tm-profile-tabs { width: 100%; max-width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+.tm-profile-tab { width: 100%; min-width: 0; justify-content: center; padding: 8px 4px; text-align: center; }
+.tm-profile-tab span { flex: 0 0 auto; }
+@media (max-width: 860px) {
+  .tm-profile-actions { width: auto; }
+  .tm-profile-actions .tm-btn { min-width: 0; }
+  .tm-profile-hero .tm-profile-actions { flex: 0 0 100%; width: 100%; }
+}
+@media (max-width: 680px) {
+  .tm-profile-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tm-profile-actions .tm-btn { font-size: 11px; height: 32px; padding: 0 2px; }
+}
