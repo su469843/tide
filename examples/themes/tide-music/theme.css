@@ -836,3 +836,11 @@ html.dark {
   .tm-profile-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .tm-profile-actions .tm-btn { font-size: 11px; height: 32px; padding: 0 2px; }
 }
+/* queue modal backdrop + no click-through */
+.tm-queue-backdrop { position: fixed; inset: 0; z-index: 75; background: rgba(0, 0, 0, 0.28); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.tm-queue-backdrop.is-open { opacity: 1; pointer-events: auto; }
+.tm-queue-panel { pointer-events: none; }
+.tm-queue-panel.is-open { pointer-events: auto; }
+/* two-line lyric preview has no outer border */
+.tm-now-compact { border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+.tm-now-compact:hover { border-color: transparent !important; }
