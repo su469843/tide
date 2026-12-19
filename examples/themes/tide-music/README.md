@@ -2,7 +2,7 @@
 
 Tide 的音乐站主题（shadcn/Tailwind 风格）：社区动态流、歌曲/文章版块区分、歌单、底部播放器、曲目详情、歌词与评论。
 
-- 版本：0.2.24
+- 版本：0.2.25
 - 入口：`/`、`/c/:slug`、`/t/:id`、`/new`、`/login`、`/u/:id`
 - 数据：复用 Tide 现有 `/api/topics`、`/api/categories`、`/api/topics/:id` 与评论接口，不改后端
 - 音频来源：支持帖子 HTML 里的 `.tide-media-music[data-src]`、`<audio>` 标签，以及 `.tide-media-music[data-platform][data-id]` 平台歌曲块（需配套音乐插件解析）

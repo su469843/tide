@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.2.24",
+  "version": "0.2.25",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -165,6 +165,6 @@
       "help": "浏览器本地封面与音频缓存的总容量上限"
     }
   ],
-  "client": "assets/client-0.2.24.js",
+  "client": "assets/client-0.2.25.js",
   "preview": "preview.jpg"
 }
