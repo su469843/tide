@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.2.20",
+  "version": "0.2.21",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -121,8 +121,40 @@
       "default": true,
       "group": "媒体",
       "help": "解析后缓存封面与音频到浏览器本地；关闭后只在线播放"
+    },
+    {
+      "key": "track-show-hot",
+      "label": "歌曲详情显示热门话题",
+      "type": "switch",
+      "default": true,
+      "group": "歌曲详情",
+      "help": "歌曲详情页侧栏推荐几个热门话题"
+    },
+    {
+      "key": "track-show-related",
+      "label": "歌曲详情显示同歌单曲目",
+      "type": "switch",
+      "default": false,
+      "group": "歌曲详情"
+    },
+    {
+      "key": "track-show-community",
+      "label": "歌曲详情显示社区版块",
+      "type": "switch",
+      "default": false,
+      "group": "歌曲详情",
+      "help": "默认关闭，避免详情页出现大量版块"
+    },
+    {
+      "key": "track-hot-count",
+      "label": "热门话题数量",
+      "type": "number",
+      "default": 4,
+      "min": 2,
+      "max": 8,
+      "group": "歌曲详情"
     }
   ],
-  "client": "assets/client-0.2.20.js",
+  "client": "assets/client-0.2.21.js",
   "preview": "preview.jpg"
 }
