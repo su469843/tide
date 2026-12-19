@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tide-music",
   "name": "潮汐音乐",
-  "version": "0.2.21",
+  "version": "0.2.22",
   "author": "Tide",
   "homepage": "https://bbs.hk0.cc",
   "license": "MIT",
@@ -153,8 +153,18 @@
       "min": 2,
       "max": 8,
       "group": "歌曲详情"
+    },
+    {
+      "key": "media-cache-limit",
+      "label": "本地媒体缓存上限（MB）",
+      "type": "number",
+      "default": 300,
+      "min": 50,
+      "max": 2000,
+      "group": "媒体",
+      "help": "浏览器本地封面与音频缓存的总容量上限"
     }
   ],
-  "client": "assets/client-0.2.21.js",
+  "client": "assets/client-0.2.22.js",
   "preview": "preview.jpg"
 }
